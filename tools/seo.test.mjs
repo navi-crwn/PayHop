@@ -27,7 +27,7 @@ test('robots.txt points at the sitemap and keeps crawlers out of private paths',
   for (const p of ['/account', '/dashboard', '/api/', '/auth/', '/hop/']) assert.match(r, new RegExp('^Disallow: ' + p + '$', 'm'));
 });
 
-// ---- round 2: the page the server writes (internal/app/pages.go) and the app (App.svelte, Home, Legal, brand.ts) must not drift apart
+// ---- the page the server writes (internal/app/pages.go) and the app (App.svelte, Home, Legal, brand.ts) must not drift apart
 const goSrc = rd('internal/app/pages.go');
 const table = goSrc.slice(goSrc.indexOf('var publicPages = []publicPage{'), goSrc.indexOf('// privatePrefixes'));
 // per route: the dictionary keys the Go table uses for the title and the description

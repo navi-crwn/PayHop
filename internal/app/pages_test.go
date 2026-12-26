@@ -103,7 +103,7 @@ func TestPublicPagesAreReadableWithoutScripts(t *testing.T) {
 	}
 }
 
-// Round 2: the first view is visible by default (round 1 hid it and showed it only with scripts off), it is drawn
+// The first view is visible by default (it used to be hidden and shown only with scripts off), it is drawn
 // with the app's own classes, its h1 is the app's heading, and the only thing for scripts-off readers is one sentence.
 func TestFirstViewIsVisibleAndSaysWhatTheAppSays(t *testing.T) {
 	srv := builtApp(t)
