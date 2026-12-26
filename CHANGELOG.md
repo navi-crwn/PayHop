@@ -19,6 +19,7 @@ What changed in PayHop, newest release first. Each entry says what changed, wher
 - **Dashboard address.** The dashboard now lives at `/dashboard`, the same address as in the other HOP apps, so the "Dashboard" menu item, the page title and the address bar finally match. Old `/account` links and bookmarks still work and show `/dashboard`.
 - **Dashboard for visitors.** A visitor who opens the dashboard address now sees what an account adds (saved payment methods and a bill history, both encrypted and deletable), with buttons to sign in, make a payment QR or split a bill. Before, the page showed only a "Sign in" heading with no explanation.
 - **Split a bill, items.** The name and price of an item can now be changed right in the list. Before, a wrong price meant removing the item and adding it again.
+- **Plain field names.** Payment QR fields now say what they are: "Account number (IBAN)", "Bank code (SWIFT/BIC, optional)", "UPI ID (looks like name@bank)", "Bank code (6 digits)", "Your Solana wallet address" and "Token (leave empty to receive SOL)", and the EPC SEPA button reads "EU bank transfer (SEPA)". Error messages for these fields say what to do ("Copy it again from your wallet") instead of naming checksums, bytes or base58. The yellow badge on each code now reads "Check with a small amount first" instead of "Not tested in a wallet yet".
 
 ## [0.0.7] - 2026-11-16 - A Feedback link to the HOP ID form
 

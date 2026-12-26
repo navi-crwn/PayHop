@@ -6,7 +6,7 @@ import { maskId, methodBody, methodTitle, applyMethod, billBody, errorKey, METHO
 // the form fields per format live in formats.ts (TypeScript, not importable here): read the keys out of its source
 const src = readFileSync(new URL('./formats.ts', import.meta.url), 'utf8');
 const FIELDS = {};
-for (const m of src.matchAll(/\{ id: '(\w+)', label: '[^']+', group: '\w+', fields: \[([\s\S]*?)\] \}/g)) {
+for (const m of src.matchAll(/\{ id: '(\w+)', label: '[^']+',(?: labelKey: '[^']+',)? group: '\w+', fields: \[([\s\S]*?)\] \}/g)) {
   FIELDS[m[1]] = [...m[2].matchAll(/key: '(\w+)'/g)].map((x) => x[1]);
 }
 

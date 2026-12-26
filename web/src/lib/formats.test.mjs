@@ -38,3 +38,18 @@ test('every format marks its required fields, and an empty required field is wha
     assert.ok(req.includes(f), def.id + ': empty form fails on a required field, got ' + f);
   }
 });
+
+test('fields and errors use plain names: no bare IBAN/BIC/VPA/BIN/mint/base58 for people who do not know them', () => {
+  const dir = new URL('./i18n/', import.meta.url);
+  const en = JSON.parse(readFileSync(new URL('en.json', dir), 'utf8'));
+  assert.equal(en['f.iban'], 'Account number (IBAN)');
+  assert.match(en['f.bic'], /^Bank code/);
+  assert.match(en['f.bin'], /^Bank code/);
+  assert.match(en['f.vpa'], /name@bank/);
+  for (const k of ['f.spl', 'f.recipient_hint', 'err.bad_address']) assert.ok(!/mint|base58|32 bytes/i.test(en[k]), k + ': ' + en[k]);
+  assert.equal(FORMAT_BY_ID.epc.labelKey, 'fmt.epc', 'the EPC SEPA button says "EU bank transfer (SEPA)"');
+  for (const loc of ['en', 'zh-CN', 'de', 'id', 'ja', 'pt-BR', 'es', 'fr', 'ru']) {
+    const d = JSON.parse(readFileSync(new URL(loc + '.json', dir), 'utf8'));
+    assert.ok(d['fmt.epc'] && d['f.iban'] !== 'IBAN', loc);
+  }
+});

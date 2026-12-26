@@ -413,7 +413,7 @@
             {/if}
             <div class="opts" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px" role="radiogroup" aria-label={t('split.method_title')}>
               {#each methodsFor(currency) as m}
-                <button type="button" class="toggle" role="radio" aria-checked={m === method} onclick={() => (method = m)}>{FORMAT_BY_ID[m].label}</button>
+                <button type="button" class="toggle" role="radio" aria-checked={m === method} onclick={() => (method = m)}>{FORMAT_BY_ID[m].labelKey ? t(FORMAT_BY_ID[m].labelKey!) : FORMAT_BY_ID[m].label}</button>
               {/each}
             </div>
             {#if !methodsFor(currency).length}<p class="note" id="noMethod">{t('split.no_method', { cur: currency })}</p>{/if}

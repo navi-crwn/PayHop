@@ -16,6 +16,7 @@ export interface Field {
 export interface FormatDef {
   id: string;
   label: string;
+  labelKey?: string; // i18n key of a plain name for the button, when the brand name says little ("EPC SEPA")
   group: 'links' | 'bank';
   fields: Field[];
 }
@@ -58,7 +59,7 @@ export const FORMAT_DEFS: FormatDef[] = [
     { key: 'amount', label: 'f.amount_inr', ph: '250', size: 'short', num: true },
     { key: 'note', label: 'f.note', ph: '', size: '' }
   ] },
-  { id: 'epc', label: 'EPC SEPA', group: 'bank', fields: [
+  { id: 'epc', label: 'EPC SEPA', labelKey: 'fmt.epc', group: 'bank', fields: [
     { key: 'name', label: 'f.name', hint: 'f.name_hint', ph: '', size: '', req: true },
     { key: 'iban', label: 'f.iban', ph: 'DE89 3704 0044 0532 0130 00', size: '', req: true },
     { key: 'bic', label: 'f.bic', ph: '', size: 'short' },
