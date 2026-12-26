@@ -175,7 +175,6 @@
   "split.total": "Total",
   "split.charge_tax": "Pajak",
   "split.charge_tip": "Tip",
-  "split.qr": "QR",
   "split.pays": "{name} membayar {payer}",
   "split.method_title": "Bayar pembayar lewat",
   "split.method_hint": "Isi cara {payer} ingin dibayar. QR tiap orang berisi bagiannya sendiri.",
@@ -315,5 +314,16 @@
   "warn.qris_dynamic": "Ini tampaknya QRIS sekali pakai dari aplikasi kasir. Untuk dipakai berulang, gunakan QRIS cetak (statis) milik toko.",
   "home.where_id": "Indonesia",
   "home.holds_qris": "Kode QRIS merchant Anda sendiri, ditambah nominal",
-  "split.no_method": "Belum ada metode pembayaran di sini yang bisa meminta {cur}. Pilih mata uang lain untuk mendapatkan kode QR."
+  "split.no_method": "Belum ada metode pembayaran di sini yang bisa meminta {cur}. Pilih mata uang lain untuk mendapatkan kode QR.",
+  "split.copy_amount": "Salin nominal",
+  "split.copy_amount_for": "Salin nominal yang dibayar {name}",
+  "split.copy_summary": "Salin teks untuk chat",
+  "split.share": "Bagikan…",
+  "split.download_all": "Semua kode QR dalam satu gambar (PNG)",
+  "split.png_one": "Gambar (PNG)",
+  "split.sheet_title": "Bayar ke {payer} · total {total}",
+  "split.sum_head": "Pembagian tagihan, total {total}:",
+  "split.sum_line": "- {name} membayar {amount} ke {payer}",
+  "split.sum_paid": "{payer} sudah membayar tagihannya.",
+  "split.sum_qr": "Untuk membayar, pindai kode {scheme} Anda di gambar."
 }

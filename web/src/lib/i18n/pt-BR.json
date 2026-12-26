@@ -175,7 +175,6 @@
   "split.total": "Total",
   "split.charge_tax": "Imposto",
   "split.charge_tip": "Gorjeta",
-  "split.qr": "QR",
   "split.pays": "{name} paga {payer}",
   "split.method_title": "Pagar quem pagou com",
   "split.method_hint": "Informe como {payer} quer receber. O QR de cada pessoa contém a parte dela.",
@@ -315,5 +314,16 @@
   "warn.qris_dynamic": "Parece um QRIS de uso único de um app de caixa. Para usar várias vezes, pegue o QRIS impresso (estático) da loja.",
   "home.where_id": "Indonésia",
   "home.holds_qris": "Seu próprio código de comerciante QRIS, com o valor adicionado",
-  "split.no_method": "Nenhuma das formas de pagamento aqui pode pedir {cur} ainda. Escolha outra moeda para ter QR codes."
+  "split.no_method": "Nenhuma das formas de pagamento aqui pode pedir {cur} ainda. Escolha outra moeda para ter QR codes.",
+  "split.copy_amount": "Copiar valor",
+  "split.copy_amount_for": "Copiar o valor que {name} paga",
+  "split.copy_summary": "Copiar texto para o chat",
+  "split.share": "Compartilhar…",
+  "split.download_all": "Todos os QR codes em uma imagem (PNG)",
+  "split.png_one": "Imagem (PNG)",
+  "split.sheet_title": "Pagar {payer} · total {total}",
+  "split.sum_head": "Conta dividida, total {total}:",
+  "split.sum_line": "- {name} paga {amount} para {payer}",
+  "split.sum_paid": "{payer} pagou a conta.",
+  "split.sum_qr": "Para pagar, escaneie o seu código {scheme} na imagem."
 }

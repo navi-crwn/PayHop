@@ -5,8 +5,12 @@
   import { build, splitBill, parseAmount, formatMinor, exponent, formats, HopPayError } from '../pay';
   import { FORMAT_BY_ID, emptyValues, defaultCurrency } from '../formats';
   import { readQrFromFile } from '../scan';
-  import { makeQr } from '../qr';
-  import { isSample, sampleValues, livePayload } from '../sample.js';
+  import { makeQr, qrPng, qrSheetPng } from '../qr';
+  import { account } from '../account.svelte';
+  import { saved, loadSaved } from '../saved.svelte';
+  import { methodTitle, applyMethod } from '../saved-model.js';
+  import { splitSummary } from '../split-share.js';
+  import { isSample, sampleValues, livePayload, pngText } from '../sample.js';
   import Icon from '../Icon.svelte';
 
   const t = (k: string, v?: Record<string, string | number>) => i18n.t(k, v);
@@ -40,7 +44,6 @@
   });
   let payerId = $state('');
   let roundTo = $state('0');
-  let pick = $state('');
   let method = $state('paypal');
   // a currency the chosen method cannot ask for: switch to the first method that can (QRIS for IDR), if there is one
   $effect(() => {
@@ -77,7 +80,6 @@
     tax = '';
     tip = '';
     roundTo = '0';
-    pick = '';
     currency = idr ? 'IDR' : 'EUR';
     method = idr ? 'qris' : 'epc';
     mvals[method] = { ...mvals[method], ...sampleValues(method) };
@@ -86,7 +88,6 @@
     people = [];
     items = [];
     payerId = '';
-    pick = '';
     currency = defaultCurrency(i18n.locale);
     mvals[method] = emptyValues()[method];
   }
@@ -205,22 +206,99 @@
   );
   const pctBad = $derived(taxBp === null || tipBp === null);
 
-  const share = $derived.by(() => {
-    if (!calc || !payer) return null;
+  // every person who owes something gets their own code, all shown at once (no picking one at a time)
+  type Share = { p: { id: string; name: string; due: number }; error?: string; out?: ReturnType<typeof build>; payload?: string; qr?: ReturnType<typeof makeQr> };
+  const shares = $derived.by((): Share[] => {
+    if (!calc || !payer) return [];
     const others = calc.people.filter((p: { id: string; due: number }) => p.id !== calc.payerId && p.due > 0);
-    const p = others.find((x: { id: string }) => x.id === pick) ?? others[0];
-    if (!p) return null;
     const f = formats[method as keyof typeof formats];
-    if (f.currencies && !f.currencies.includes(currency)) return { p, error: t('err.currency_unsupported') };
-    try {
-      const params = { ...mvals[method], amount: formatMinor(p.due, currency), currency };
-      const out = build(method, params);
-      return { p, out, qr: makeQr(livePayload(exampleOn, out.payload), t('gen.qr_label')) };
-    } catch (e) {
-      if (e instanceof HopPayError) return { p, error: errText(e.code) };
-      throw e;
-    }
+    return others.map((p: Share['p']): Share => {
+      if (f.currencies && !f.currencies.includes(currency)) return { p, error: t('err.currency_unsupported') };
+      try {
+        const out = build(method, { ...mvals[method], amount: formatMinor(p.due, currency), currency });
+        const payload = livePayload(exampleOn, out.payload);
+        return { p, out, payload, qr: makeQr(payload, t('gen.qr_label')) };
+      } catch (e) {
+        if (e instanceof HopPayError) return { p, error: errText(e.code) };
+        throw e;
+      }
+    });
   });
+  const shareErr = $derived(shares.find((x) => x.error)?.error ?? '');
+  const ready = $derived(shares.filter((x) => x.out && x.qr));
+
+  // sharing the result: a chat text, the system share sheet, one picture with every code, or one person's picture
+  let copiedWhat = $state('');
+  function flash(what: string) {
+    copiedWhat = what;
+    setTimeout(() => (copiedWhat === what ? (copiedWhat = '') : null), 1600);
+  }
+  const summary = $derived(
+    calc && payer
+      ? splitSummary({
+          total: money(calc.total),
+          payer: payer.name,
+          scheme: ready[0]?.out?.display.scheme ?? '',
+          sample: exampleOn,
+          rows: calc.people.filter((p: Share['p']) => p.id !== calc.payerId && p.due > 0).map((p: Share['p']) => ({ name: p.name, amount: money(p.due), payload: shares.find((x) => x.p.id === p.id)?.payload }))
+        }, t)
+      : ''
+  );
+  async function copyText(text: string, what: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      flash(what);
+    } catch {
+      /* clipboard blocked: the amounts are on screen */
+    }
+  }
+  const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+  async function shareAll() {
+    const files: File[] = [];
+    if (ready.length) {
+      const f = new File([await sheet()], 'payhop-split.png', { type: 'image/png' });
+      if (navigator.canShare?.({ files: [f] })) files.push(f);
+    }
+    try {
+      await navigator.share(files.length ? { text: summary, files } : { text: summary });
+    } catch {
+      /* closed by the person, or not allowed: nothing to do */
+    }
+  }
+  // the picture prints who pays and the receiver name in the code itself, so "check the name" can be checked
+  const cardText = (x: Share) => pngText(x.out!.display, money(x.p.due), exampleOn, t);
+  function sheet(): Promise<Blob> {
+    return qrSheetPng(t('split.sheet_title', { payer: payer?.name ?? '', total: calc ? money(calc.total) : '' }), ready.map((x) => ({ text: x.payload!, t: { ...cardText(x), name: t('split.pays', { name: x.p.name, payer: x.out!.display.receiverName }) } })));
+  }
+  function saveBlob(b: Blob, name: string) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(b);
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+  const fileSlug = (s: string) => s.normalize('NFKD').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase().slice(0, 32) || 'person';
+  async function downloadAll() {
+    if (ready.length) saveBlob(await sheet(), `payhop-split${exampleOn ? '-sample' : ''}.png`);
+  }
+  async function downloadOne(x: Share) {
+    saveBlob(await qrPng(x.payload!, { ...cardText(x), name: t('split.pays', { name: x.p.name, payer: x.out!.display.receiverName }) }), `payhop-split-${fileSlug(x.p.name)}.png`);
+  }
+
+  // a signed-in person can fill "pay the payer with" from a saved method (only those that work with the currency)
+  const canUseSaved = $derived(account.ready && account.signedIn);
+  $effect(() => {
+    if (canUseSaved && !saved.loaded) void loadSaved();
+  });
+  const savedHere = $derived(saved.methods.filter((m) => methodsFor(currency).includes(m.format)));
+  function pickSaved(e: Event) {
+    const el = e.currentTarget as HTMLSelectElement;
+    const m = saved.methods.find((x) => x.id === Number(el.value));
+    el.value = '';
+    if (!m || !mvals[m.format]) return;
+    method = m.format;
+    mvals[m.format] = applyMethod(mvals[m.format], m);
+  }
 </script>
 
 <div class="wrap page">
@@ -251,8 +329,8 @@
             <tbody>
               {#each items as it, idx (it.id)}
                 <tr>
-                  <td>{it.name}</td>
-                  <td class="p num" class:bad={parsed[idx]?.err}>{parsed[idx]?.err ? it.price : money(parsed[idx]?.m ?? 0)}</td>
+                  <td class="nm"><input class="input input--cell" aria-label={t('split.item')} bind:value={it.name} maxlength="40"></td>
+                  <td class="p"><input class="input input--cell num" aria-label={t('split.price')} bind:value={it.price} inputmode="decimal" aria-invalid={parsed[idx]?.err ? 'true' : undefined}></td>
                   <td>
                     <div class="who-t">
                       <button type="button" class="toggle" aria-pressed={!it.shares.length && !it.orphan} onclick={() => { it.shares = []; it.orphan = false; }}>{t('split.everyone')}</button>
@@ -311,7 +389,7 @@
                   <div class="s num">{t('split.items_amt', { a: money(p.subtotal), b: money(p.charges) })}{#if p.roundingDelta}&nbsp;·&nbsp;{t('split.rounding', { a: (p.roundingDelta > 0 ? '+' : '-') + money(Math.abs(p.roundingDelta)) })}{/if}</div>
                 </div>
                 <div class="amt num">{money(p.due)}</div>
-                {#if isPayer || p.due <= 0}<span></span>{:else}<button class="btn btn--sm btn--outline" onclick={() => (pick = p.id)}><Icon name="qr" />{t('split.qr')}</button>{/if}
+                {#if isPayer || p.due <= 0}<span></span>{:else}<button class="btn btn--sm btn--ghost" aria-label={t('split.copy_amount_for', { name: p.name })} onclick={() => copyText(formatMinor(p.due, currency), 'amt' + p.id)}><Icon name="copy" />{copiedWhat === 'amt' + p.id ? t('gen.copied') : t('split.copy_amount')}</button>{/if}
               </div>
             {/each}
             <div class="kv" style="margin-top:8px"><span>{t('split.subtotal')}</span><b class="num">{money(calc.subtotal)}</b></div>
@@ -324,6 +402,15 @@
           <div class="method-box">
             <h2 style="margin-bottom:8px">{t('split.method_title')}</h2>
             <p class="hint" style="margin:0 0 10px">{t('split.method_hint', { payer: payer?.name ?? '' })}</p>
+            {#if canUseSaved && savedHere.length}
+              <div class="field field--narrow" style="margin-bottom:12px">
+                <label class="lbl" for="splitSaved">{t('gen.use_saved')}</label>
+                <select class="select" id="splitSaved" onchange={pickSaved}>
+                  <option value="">{t('gen.use_saved_pick')}</option>
+                  {#each savedHere as m (m.id)}<option value={m.id}>{methodTitle(m)}</option>{/each}
+                </select>
+              </div>
+            {/if}
             <div class="opts" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px" role="radiogroup" aria-label={t('split.method_title')}>
               {#each methodsFor(currency) as m}
                 <button type="button" class="toggle" role="radio" aria-checked={m === method} onclick={() => (method = m)}>{FORMAT_BY_ID[m].label}</button>
@@ -345,23 +432,31 @@
             </div>
           </div>
 
-          {#if share}
-            <div id="shareQr">
-              {#if exampleOn}<div class="sample-badge" id="sampleBadge" role="note">{t('sample.badge')}</div><p class="hint" id="sampleUnpayable" style="margin:0 0 8px">{t('sample.unpayable')}</p>{/if}
-              {#if share.error}
-                <p class="note">{t('split.no_qr', { reason: share.error })}</p>
-              {:else if share.out && share.qr}
-                <div class="mini-qr">
-                  <div class="qrcard">{@html share.qr.svg}</div>
-                  <div>
-                    <div class="n">{t('split.pays', { name: share.p.name, payer: payer?.name ?? '' })}</div>
-                    <div class="amt2">{money(share.p.due)}</div>
-                    <span class="chip">{share.out.display.scheme}</span> <span class="chip chip--warn">{t('gen.not_tested')}</span>
+          <div id="shareQr">
+            {#if exampleOn && shares.length}<div class="sample-badge" id="sampleBadge" role="note">{t('sample.badge')}</div><p class="hint" id="sampleUnpayable" style="margin:0 0 8px">{t('sample.unpayable')}</p>{/if}
+            {#if shareErr}
+              <p class="note">{t('split.no_qr', { reason: shareErr })}</p>
+            {:else if ready.length}
+              <div class="share-bar" id="shareBar">
+                <button class="btn btn--sm btn--primary" id="copySummary" onclick={() => copyText(summary, 'sum')}><Icon name="copy" />{copiedWhat === 'sum' ? t('gen.copied') : t('split.copy_summary')}</button>
+                {#if canShare}<button class="btn btn--sm btn--outline" id="shareAll" onclick={shareAll}>{t('split.share')}</button>{/if}
+                <button class="btn btn--sm btn--outline" id="downloadAll" onclick={downloadAll}><Icon name="down" />{t('split.download_all')}</button>
+              </div>
+              <div class="qr-list" id="qrList">
+                {#each ready as x (x.p.id)}
+                  <div class="mini-qr" data-person={x.p.name}>
+                    <div class="qrcard">{@html x.qr!.svg}</div>
+                    <div>
+                      <div class="n">{t('split.pays', { name: x.p.name, payer: payer?.name ?? '' })}</div>
+                      <div class="amt2 num">{money(x.p.due)}</div>
+                      <span class="chip">{x.out!.display.scheme}</span> <span class="chip chip--warn">{t('gen.not_tested')}</span>
+                      <div class="actions" style="margin-top:8px"><button class="btn btn--sm btn--ghost" onclick={() => downloadOne(x)}><Icon name="down" />{t('split.png_one')}</button></div>
+                    </div>
                   </div>
-                </div>
-              {/if}
-            </div>
-          {/if}
+                {/each}
+              </div>
+            {/if}
+          </div>
         {/if}
       </div>
     </div>

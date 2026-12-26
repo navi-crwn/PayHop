@@ -175,7 +175,6 @@
   "split.total": "Gesamt",
   "split.charge_tax": "Steuer",
   "split.charge_tip": "Trinkgeld",
-  "split.qr": "QR",
   "split.pays": "{name} zahlt an {payer}",
   "split.method_title": "Den Zahler bezahlen mit",
   "split.method_hint": "Trage ein, wie {payer} bezahlt werden möchte. Der QR jeder Person enthält ihren eigenen Anteil.",
@@ -315,5 +314,16 @@
   "warn.qris_dynamic": "Das sieht nach einem einmaligen QRIS aus einer Kassen-App aus. Für wiederholte Nutzung nimm den gedruckten (statischen) QRIS des Geschäfts.",
   "home.where_id": "Indonesien",
   "home.holds_qris": "Dein eigener QRIS-Händlercode, mit Betrag",
-  "split.no_method": "Keine der Zahlungsarten hier kann bisher {cur} anfordern. Wähle eine andere Währung, um QR-Codes zu bekommen."
+  "split.no_method": "Keine der Zahlungsarten hier kann bisher {cur} anfordern. Wähle eine andere Währung, um QR-Codes zu bekommen.",
+  "split.copy_amount": "Betrag kopieren",
+  "split.copy_amount_for": "Den Betrag von {name} kopieren",
+  "split.copy_summary": "Text für den Chat kopieren",
+  "split.share": "Teilen…",
+  "split.download_all": "Alle QR-Codes als ein Bild (PNG)",
+  "split.png_one": "Bild (PNG)",
+  "split.sheet_title": "{payer} zurückzahlen · gesamt {total}",
+  "split.sum_head": "Rechnung aufgeteilt, gesamt {total}:",
+  "split.sum_line": "- {name} zahlt {payer} {amount}",
+  "split.sum_paid": "{payer} hat die Rechnung bezahlt.",
+  "split.sum_qr": "Zum Bezahlen scanne deinen {scheme}-Code im Bild."
 }

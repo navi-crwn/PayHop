@@ -556,3 +556,10 @@ dialog.confirm .actions { justify-content: flex-end; }
 @media (prefers-reduced-motion: reduce) { .shell, .shell * { transition: none !important; animation: none !important; } }
 .guest-list { margin: 0 0 20px; padding-left: 20px; display: grid; gap: 8px; max-width: 46rem; color: var(--muted); }
 .scan-btn { margin-top: 8px; width: fit-content; cursor: pointer; position: relative; }
+/* Split: item rows are edited in place; every person's code is listed, with the share buttons above */
+.input--cell { height: 32px; padding: 0 8px; font-size: 14px; }
+.items .nm { min-width: 7rem; }
+.share-bar { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; }
+.qr-list { display: grid; gap: 4px; }
+.qr-list .mini-qr { padding-top: 12px; border-top: 1px solid var(--line); }
+.qr-list .mini-qr:first-child { border-top: 0; }

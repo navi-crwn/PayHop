@@ -175,7 +175,6 @@
   "split.total": "Total",
   "split.charge_tax": "Taxe",
   "split.charge_tip": "Pourboire",
-  "split.qr": "QR",
   "split.pays": "{name} paie {payer}",
   "split.method_title": "Payer celui qui a payé avec",
   "split.method_hint": "Indiquez comment {payer} veut être payé. Le QR de chaque personne contient sa propre part.",
@@ -315,5 +314,16 @@
   "warn.qris_dynamic": "Cela ressemble à un QRIS à usage unique issu d’une application de caisse. Pour un usage répété, prenez le QRIS imprimé (statique) du commerce.",
   "home.where_id": "Indonésie",
   "home.holds_qris": "Votre propre code marchand QRIS, avec le montant ajouté",
-  "split.no_method": "Aucun des moyens de paiement proposés ne peut encore demander des {cur}. Choisissez une autre devise pour obtenir des codes QR."
+  "split.no_method": "Aucun des moyens de paiement proposés ne peut encore demander des {cur}. Choisissez une autre devise pour obtenir des codes QR.",
+  "split.copy_amount": "Copier le montant",
+  "split.copy_amount_for": "Copier le montant que paie {name}",
+  "split.copy_summary": "Copier le texte pour la discussion",
+  "split.share": "Partager…",
+  "split.download_all": "Tous les codes QR en une image (PNG)",
+  "split.png_one": "Image (PNG)",
+  "split.sheet_title": "Rembourser {payer} · total {total}",
+  "split.sum_head": "Addition partagée, total {total} :",
+  "split.sum_line": "- {name} paie {amount} à {payer}",
+  "split.sum_paid": "{payer} a payé l’addition.",
+  "split.sum_qr": "Pour payer, scannez votre code {scheme} sur l’image."
 }

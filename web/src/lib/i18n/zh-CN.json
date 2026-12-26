@@ -175,7 +175,6 @@
   "split.total": "合计",
   "split.charge_tax": "税",
   "split.charge_tip": "小费",
-  "split.qr": "二维码",
   "split.pays": "{name} 付给 {payer}",
   "split.method_title": "用以下方式付给付款人",
   "split.method_hint": "填写 {payer} 想收款的方式。每个人的二维码里是各自的份额。",
@@ -315,5 +314,16 @@
   "warn.qris_dynamic": "这看起来是收银应用生成的一次性 QRIS。如需重复使用，请使用店铺打印的（静态）QRIS。",
   "home.where_id": "印度尼西亚",
   "home.holds_qris": "你自己的 QRIS 商户码，并加上金额",
-  "split.no_method": "这里的收款方式暂时都不支持 {cur}。请选择其他货币以生成二维码。"
+  "split.no_method": "这里的收款方式暂时都不支持 {cur}。请选择其他货币以生成二维码。",
+  "split.copy_amount": "复制金额",
+  "split.copy_amount_for": "复制 {name} 要付的金额",
+  "split.copy_summary": "复制聊天用文字",
+  "split.share": "分享…",
+  "split.download_all": "所有二维码合成一张图片（PNG）",
+  "split.png_one": "图片（PNG）",
+  "split.sheet_title": "还给 {payer} · 合计 {total}",
+  "split.sum_head": "分账，合计 {total}：",
+  "split.sum_line": "- {name} 付给 {payer} {amount}",
+  "split.sum_paid": "{payer} 已付账单。",
+  "split.sum_qr": "付款时，请扫描图片中你的 {scheme} 码。"
 }

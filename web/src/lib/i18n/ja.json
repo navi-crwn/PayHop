@@ -175,7 +175,6 @@
   "split.total": "合計",
   "split.charge_tax": "税",
   "split.charge_tip": "チップ",
-  "split.qr": "QR",
   "split.pays": "{name}から{payer}へ",
   "split.method_title": "支払った人への支払い方法",
   "split.method_hint": "{payer}の受け取り方法を入力してください。各自のQRにはその人の分が入ります。",
@@ -315,5 +314,16 @@
   "warn.qris_dynamic": "レジアプリの一回限りの QRIS のようです。繰り返し使うには、店舗の印刷された（静的な）QRIS を使ってください。",
   "home.where_id": "インドネシア",
   "home.holds_qris": "自分の QRIS 加盟店コードに金額を加えたもの",
-  "split.no_method": "ここにある支払い方法はまだ {cur} に対応していません。QR コードを作るには別の通貨を選んでください。"
+  "split.no_method": "ここにある支払い方法はまだ {cur} に対応していません。QR コードを作るには別の通貨を選んでください。",
+  "split.copy_amount": "金額をコピー",
+  "split.copy_amount_for": "{name} の支払額をコピー",
+  "split.copy_summary": "チャット用のテキストをコピー",
+  "split.share": "共有…",
+  "split.download_all": "すべての QR コードを 1 枚の画像に（PNG）",
+  "split.png_one": "画像（PNG）",
+  "split.sheet_title": "{payer} に支払う · 合計 {total}",
+  "split.sum_head": "割り勘、合計 {total}：",
+  "split.sum_line": "- {name} → {payer}：{amount}",
+  "split.sum_paid": "{payer} が支払いました。",
+  "split.sum_qr": "支払うには、画像の自分の {scheme} コードを読み取ってください。"
 }
