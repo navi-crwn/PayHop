@@ -69,6 +69,18 @@ test('account page lists methods and bills with a delete button each, and never 
   assert.ok(!h.includes('BCD'), 'the QR text of a bill reached the list');
 });
 
+test('account page: saved methods and bill history are two tabs, methods first, the other panel hidden', () => {
+  reset();
+  saved.bills = Array.from({ length: 40 }, (_, i) => ({ id: i + 1, format: 'paypal', receiver: 'R' + i, amount: '1', currency: 'USD', payload: 'x', note: '', created_at: 1700000000 }));
+  const h = html(Dashboard);
+  assert.match(h, /role="tablist" aria-label="Your saved items"/);
+  assert.match(h, /id="tab-methods"[^>]*aria-selected="true"/);
+  assert.match(h, /id="tab-history"[^>]*aria-selected="false"/);
+  assert.match(h, /<div[^>]*id="methods"[^>]*role="tabpanel"(?![^>]*hidden)/);
+  assert.match(h, /<div[^>]*id="history"[^>]*role="tabpanel"[^>]*hidden/);
+  assert.match(h, /Bill history(<!--[^>]*-->)*<span class="chip">40<\/span>/);
+});
+
 test('account page warns about items the key cannot open, and still allows deleting', () => {
   reset();
   saved.unreadable = 2;

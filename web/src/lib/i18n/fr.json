@@ -199,6 +199,7 @@
   "dash.methods_t": "Moyens de paiement enregistrés",
   "dash.methods_p": "Les moyens que vous avez choisi d’enregistrer. Chacun est chiffré sur notre serveur et vous pouvez le supprimer à tout moment.",
   "dash.history_t": "Historique des additions",
+  "dash.tabs": "Ce que vous avez enregistré",
   "dash.history_p": "Les {n} dernières factures que vous avez choisi d’enregistrer.",
   "cl.title": "Journal des modifications",
   "cl.sub": "Ce qui a changé dans PayHop, du plus récent au plus ancien.",

@@ -199,6 +199,7 @@
   "dash.methods_t": "已保存的收款方式",
   "dash.methods_p": "你选择保存的付款方式。每一项都在我们的服务器上加密，你可以随时删除。",
   "dash.history_t": "账单历史",
+  "dash.tabs": "你保存的内容",
   "dash.history_p": "你选择保存的最近 {n} 张账单。",
   "cl.title": "更新日志",
   "cl.sub": "PayHop 的更新内容，最新的在前。",

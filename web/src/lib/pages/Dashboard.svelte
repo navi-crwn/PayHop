@@ -15,9 +15,28 @@
   let failed = $state(false);
   let busy = $state(false);
 
-  onMount(async () => {
-    const r = await loadSaved();
-    failed = !r.ok;
+  // The saved methods and the bill history are two tabs, so a long history no longer makes the page
+  // several screens tall. The tab is in the address (#methods, #history): a link or a reload opens the same one.
+  type Tab = 'methods' | 'history';
+  const fromHash = (): Tab => (typeof location !== 'undefined' && location.hash === '#history' ? 'history' : 'methods');
+  let tab = $state<Tab>(fromHash());
+  function pick(next: Tab) {
+    tab = next;
+    history.replaceState(history.state, '', location.pathname + location.search + '#' + next);
+  }
+  // arrow keys move between the tabs, as in any tab list
+  function tabKey(e: KeyboardEvent) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    pick(tab === 'methods' ? 'history' : 'methods');
+    document.getElementById('tab-' + tab)?.focus();
+  }
+
+  onMount(() => {
+    const onHash = () => (tab = fromHash());
+    window.addEventListener('hashchange', onHash);
+    void loadSaved().then((r) => (failed = !r.ok));
+    return () => window.removeEventListener('hashchange', onHash);
   });
 
   const date = (s: number) => new Date(s * 1000).toLocaleDateString(i18n.locale, { year: 'numeric', month: 'short', day: 'numeric' });
@@ -58,8 +77,13 @@
   {/if}
   {#if saved.unreadable > 0}<p class="note" role="status">{t('saved.unreadable', { n: saved.unreadable })}</p>{/if}
 
-  <div class="cards">
-    <section class="card" id="methods" aria-labelledby="methodsT">
+  <div class="dash-tabs" role="tablist" aria-label={t('dash.tabs')}>
+    <button type="button" role="tab" id="tab-methods" aria-controls="methods" aria-selected={tab === 'methods'} tabindex={tab === 'methods' ? 0 : -1} onclick={() => pick('methods')} onkeydown={tabKey}>{t('dash.methods_t')}{#if saved.enabled}<span class="chip">{saved.methods.length}</span>{/if}</button>
+    <button type="button" role="tab" id="tab-history" aria-controls="history" aria-selected={tab === 'history'} tabindex={tab === 'history' ? 0 : -1} onclick={() => pick('history')} onkeydown={tabKey}>{t('dash.history_t')}{#if saved.enabled}<span class="chip">{saved.bills.length}</span>{/if}</button>
+  </div>
+
+  <div class="cards dash-panels">
+    <div class="card" id="methods" role="tabpanel" aria-labelledby="tab-methods" hidden={tab !== 'methods'}>
       <div class="card-h"><h2 id="methodsT">{t('dash.methods_t')}</h2>{#if saved.enabled}<span class="chip">{t('dash.count', { n: saved.methods.length, max: saved.maxMethods })}</span>{/if}</div>
       <p class="hint" style="margin:0 0 12px">{t('dash.methods_p')}</p>
       {#if saved.enabled && saved.methods.length}
@@ -77,9 +101,9 @@
       {:else if saved.enabled && saved.loaded}
         <p class="empty">{t('dash.methods_empty')}</p>
       {/if}
-    </section>
+    </div>
 
-    <section class="card" id="history" aria-labelledby="historyT">
+    <div class="card" id="history" role="tabpanel" aria-labelledby="tab-history" hidden={tab !== 'history'}>
       <div class="card-h"><h2 id="historyT">{t('dash.history_t')}</h2>{#if saved.enabled}<span class="chip">{t('dash.count', { n: saved.bills.length, max: saved.keepBills })}</span>{/if}</div>
       <p class="hint" style="margin:0 0 12px">{t('dash.history_p', { n: saved.keepBills })}</p>
       {#if saved.enabled && saved.bills.length}
@@ -97,7 +121,7 @@
       {:else if saved.enabled && saved.loaded}
         <p class="empty">{t('dash.history_empty')}</p>
       {/if}
-    </section>
+    </div>
   </div>
 
   {#if saved.enabled}

@@ -199,6 +199,7 @@
   "dash.methods_t": "Métodos de pagamento salvos",
   "dash.methods_p": "Métodos que você escolheu salvar. Cada um é criptografado no nosso servidor e você pode excluí-lo a qualquer momento.",
   "dash.history_t": "Histórico de contas",
+  "dash.tabs": "O que você salvou",
   "dash.history_p": "As últimas {n} cobranças que você escolheu salvar.",
   "cl.title": "Histórico de alterações",
   "cl.sub": "O que mudou no PayHop, do mais recente ao mais antigo.",
