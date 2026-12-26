@@ -7,7 +7,7 @@
   import { readTheme as readThemePref, saveTheme, saveLang, langFromQuery, readPalette, savePalette, PALETTES, browserCtx } from './lib/prefs.js';
   import { BRAND } from './lib/brand';
   import { FAMILY, familyHref } from './lib/family';
-  import { feedbackUrl } from './lib/feedback.js';
+  import { feedbackUrl, hubBase } from './lib/feedback.js';
   import Icon from './lib/Icon.svelte';
   import FamilySwitcher from './lib/FamilySwitcher.svelte';
   import Home from './lib/pages/Home.svelte';
@@ -172,6 +172,8 @@
   const dash = $derived(signedIn && known(path) && path !== '/');
   // the logo and the "back" button lead a signed-in person to the dashboard, a guest to the public start page
   const homeHref = $derived(signedIn ? '/dashboard' : '/');
+  // "Part of HEL.ink" links to the hub this PayHop is connected to; without one it is plain text
+  const partHub = $derived(hubBase(account.hubUrl));
   const hubHref = $derived(signedIn && account.hubUrl ? account.hubUrl.replace(/\/+$/, '') + '/dashboard' : HUB);
   // the Feedback link opens the HOP ID form in a new tab; with no hub address it is empty and nothing is drawn
   const feedback = $derived(feedbackUrl(account.hubUrl, path, account.version));
@@ -259,7 +261,7 @@
 {/snippet}
 
 {#snippet partOf()}
-  <div class="ft-part"><img src={FAMILY.find((f) => f.slug === "hub")?.mark} alt="" width="20" height="20"><span>{t('ft.part')} <a href={HUB} rel="noopener">Hop Easy Link</a></span></div>
+  <div class="ft-part"><img src={FAMILY.find((f) => f.slug === "hub")?.mark} alt="" width="20" height="20"><span>{t('ft.part')} {#if partHub}<a href={partHub} rel="noopener">HEL.ink</a>{:else}HEL.ink{/if}</span></div>
 {/snippet}
 
 {#if dash}
