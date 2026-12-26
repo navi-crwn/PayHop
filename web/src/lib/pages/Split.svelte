@@ -11,6 +11,7 @@
   import { methodTitle, applyMethod } from '../saved-model.js';
   import { splitSummary } from '../split-share.js';
   import { isSample, sampleValues, livePayload, pngText } from '../sample.js';
+  import { readKeep, setKeep, saveDraft, loadDraft, clearDraft, maxSeq } from '../split-draft.js';
   import Icon from '../Icon.svelte';
 
   const t = (k: string, v?: Record<string, string | number>) => i18n.t(k, v);
@@ -66,6 +67,48 @@
     }
   }
   let mvals = $state(emptyValues());
+
+  // "Keep this bill on this device": off unless the person turns it on; the bill (never the payment details)
+  // is then kept in this browser's localStorage and comes back after a reload (lib/split-draft.js).
+  const noStore = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+  const store: Storage | typeof noStore = (() => { try { return localStorage; } catch { return noStore; } })();
+  let keep = $state(readKeep(store));
+  let restored = $state(false);
+  {
+    const d = loadDraft(store, { currencies: CURRENCIES, methods: METHODS });
+    if (d) {
+      seq = maxSeq(d);
+      people = d.people;
+      items = d.items;
+      tax = d.tax;
+      tip = d.tip;
+      if (d.currency) currency = d.currency;
+      payerId = d.payerId;
+      roundTo = d.roundTo;
+      if (d.method) method = d.method;
+      restored = true;
+    }
+  }
+  $effect(() => {
+    if (keep) saveDraft(store, { people, items, tax, tip, currency, payerId, roundTo, method });
+  });
+  function toggleKeep(e: Event) {
+    keep = (e.currentTarget as HTMLInputElement).checked;
+    setKeep(store, keep);
+    if (!keep) restored = false;
+  }
+  function clearBill() {
+    clearDraft(store);
+    people = [];
+    items = [];
+    tax = '';
+    tip = '';
+    payerId = '';
+    roundTo = '0';
+    currency = defaultCurrency(i18n.locale);
+    mvals[method] = emptyValues()[method];
+    restored = false;
+  }
 
   // The example bill: A, B and C share three dishes, A paid, and the method is a sample (lib/sample.js), so the
   // "QR per person" box shows at once. It is marked as a sample there; nothing here is ever saved. Indonesian visitors
@@ -372,6 +415,13 @@
         </div>
         {#if pctBad}<p class="err">{errText('percent_format')}</p>{/if}
         <p class="hint">{t('split.round_hint')}</p>
+      </div>
+
+      <div class="card" id="draftCard">
+        <label class="check"><input type="checkbox" id="keepDraft" checked={keep} onchange={toggleKeep}><span>{t('split.keep')}</span></label>
+        <p class="hint" style="margin:6px 0 0 28px">{t('split.keep_hint')}</p>
+        {#if keep && restored && (people.length || items.length)}<p class="note" id="draftRestored" style="margin:10px 0 0">{t('split.keep_restored')}</p>{/if}
+        {#if keep && (people.length || items.length)}<button type="button" class="btn btn--ghost btn--sm" id="clearDraft" style="margin-top:10px" onclick={clearBill}>{t('split.keep_clear')}</button>{/if}
       </div>
     </div>
 
