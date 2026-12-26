@@ -47,8 +47,9 @@ export const SAMPLE_ID_KEYS = {
   solana: ['recipient', 'label'],
   upi: ['vpa', 'name'],
   epc: ['name', 'iban'],
-  promptpay: ['name', 'phone'],
-  vietqr: ['name', 'account'],
+  // the number and account are placeholders people may really have, so only the DEMO name marks a sample
+  promptpay: ['name'],
+  vietqr: ['name'],
   qris: ['qris']
 };
 

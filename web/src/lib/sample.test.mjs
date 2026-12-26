@@ -165,3 +165,9 @@ test('the format list in formats.ts and the sample table agree: a sample names a
   const src = rd('./formats.ts');
   for (const fmt of Object.keys(SAMPLES)) assert.ok(src.includes("id: '" + fmt + "'"));
 });
+
+test('typing a real number that happens to equal the placeholder is not sample mode', () => {
+  assert.equal(isSample('promptpay', { name: 'Somchai', phone: '0812345678', amount: '' }), false);
+  assert.equal(isSample('vietqr', { name: 'Nguyen Van A', bin: '970436', account: '0000000000', amount: '' }), false);
+  assert.equal(isSample('promptpay', { name: SAMPLE_NAME, phone: '0899999999' }), true, 'the DEMO name still marks it');
+});
