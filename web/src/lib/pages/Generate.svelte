@@ -220,7 +220,7 @@
               <b>{t('fmt.' + g)}</b>
               <div class="opts" role="radiogroup" aria-label={t('fmt.' + g)}>
                 {#each FORMAT_DEFS.filter((f) => f.group === g) as f}
-                  <button type="button" class="toggle" role="radio" aria-checked={f.id === fmt} data-fmt={f.id} onclick={() => pickFmt(f.id)}>{f.label}</button>
+                  <button type="button" class="toggle" role="radio" aria-checked={f.id === fmt} data-fmt={f.id} onclick={() => pickFmt(f.id)}>{f.labelKey ? t(f.labelKey) : f.label}</button>
                 {/each}
               </div>
             </div>
