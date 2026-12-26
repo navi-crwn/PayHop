@@ -3,13 +3,23 @@
    code becomes a message key. Used by lib/saved.svelte.ts and the pages; tested in saved-model.test.mjs. */
 
 import { isSample, SAMPLE_NAME } from './sample.js';
+import { parseTlv } from './pay/index.js';
+
+/** The merchant name (tag 59) of a QRIS text, or '' when it cannot be read. */
+export function qrisMerchant(text) {
+  try {
+    return parseTlv(String(text ?? '').replace(/[\r\n\t]+/g, '').trim()).find((f) => f.tag === '59')?.value.trim() ?? '';
+  } catch {
+    return '';
+  }
+}
 
 export const MAX_METHODS = 20;
 export const KEEP_BILLS = 200;
 
 /** The brand names are not translated, so they live here. */
 export const FORMAT_NAMES = {
-  paypal: 'PayPal.me', cashapp: 'Cash App', venmo: 'Venmo', solana: 'Solana Pay', upi: 'UPI', epc: 'EPC SEPA', promptpay: 'PromptPay', vietqr: 'VietQR'
+  paypal: 'PayPal.me', cashapp: 'Cash App', venmo: 'Venmo', solana: 'Solana Pay', upi: 'UPI', epc: 'EPC SEPA', promptpay: 'PromptPay', vietqr: 'VietQR', qris: 'QRIS'
 };
 
 /** The receiver details a method keeps. The amount, note and reference belong to one bill, not to the method. */
@@ -21,11 +31,12 @@ export const METHOD_KEYS = {
   upi: ['vpa', 'name'],
   epc: ['name', 'iban', 'bic'],
   promptpay: ['name', 'phone'],
-  vietqr: ['name', 'bin', 'account']
+  vietqr: ['name', 'bin', 'account'],
+  qris: ['qris']
 };
 
 /** The field that identifies the receiver of each format. */
-export const ID_KEY = { paypal: 'user', cashapp: 'cashtag', venmo: 'user', solana: 'recipient', upi: 'vpa', epc: 'iban', promptpay: 'phone', vietqr: 'account' };
+export const ID_KEY = { paypal: 'user', cashapp: 'cashtag', venmo: 'user', solana: 'recipient', upi: 'vpa', epc: 'iban', promptpay: 'phone', vietqr: 'account', qris: 'qris' };
 
 /** "DE89 3704 0044 0532 0130 00" -> "DE••••000": enough to recognise it, not enough to copy it from the screen. */
 export function maskId(value) {
@@ -51,6 +62,11 @@ export function methodBody(format, values, label, consent) {
 /** What a saved method is called in a list: its own name, or the format and the masked id. */
 export function methodTitle(m) {
   if (m.label) return m.label;
+  if (m.format === 'qris') {
+    // the merchant name inside the code says more than a masked 150-character string
+    const merchant = qrisMerchant(m.values?.qris);
+    if (merchant) return 'QRIS · ' + merchant;
+  }
   const id = maskId(m.values?.[ID_KEY[m.format]]);
   return FORMAT_NAMES[m.format] + (id ? ' · ' + id : '');
 }

@@ -46,7 +46,7 @@
   "home.s1_post": "la personne voulue",
   "home.s1_sub": "Un QR de paiement erroné est difficile à rattraper. Chaque écran met d’abord le nom du bénéficiaire.",
   "home.b1_t": "Huit formats pour commencer",
-  "home.b1_p": "Des liens et virements bancaires dont la structure est publique. Les schémas de QR bancaires comme QRIS et Pix viendront après des tests sur de vrais QR.",
+  "home.b1_p": "Des liens et virements bancaires à la structure publique, et le QRIS à partir de votre propre code marchand. D’autres QR bancaires comme Pix suivront après des tests sur de vrais codes QR.",
   "home.b2_t": "Le nom est toujours affiché",
   "home.b2_p": "Avant de télécharger, vous confirmez le bénéficiaire. Les caractères cachés et de droite à gauche sont supprimés des noms, et le nom est imprimé sous le QR.",
   "home.b2_chip": "1 caractère caché supprimé",
@@ -302,5 +302,18 @@
   "dash.guest_methods": "Les moyens de paiement que vous utilisez souvent, pour ne pas les retaper.",
   "dash.guest_history": "Un historique des factures que vous choisissez de garder.",
   "dash.guest_private": "Les deux sont chiffrés, réservés à votre compte et supprimables à tout moment.",
-  "dash.guest_nosso": "Ce PayHop n’est relié à aucun site HOP ID : la connexion n’est donc pas disponible ici."
+  "dash.guest_nosso": "Ce PayHop n’est relié à aucun site HOP ID : la connexion n’est donc pas disponible ici.",
+  "f.qris": "Votre code QRIS",
+  "f.qris_hint": "Choisissez une photo ou une capture du QRIS fourni par votre banque ou votre portefeuille, ou collez son texte. PayHop n’ajoute que le montant ; les données du commerçant restent exactement celles de votre code.",
+  "f.amount_idr": "Montant en roupies (facultatif)",
+  "scan.btn": "Lire depuis une image",
+  "scan.none": "Aucun code QR trouvé dans cette image. Essayez une photo plus nette ou une capture d’écran.",
+  "err.qris_required": "Ajoutez votre code QRIS : choisissez-en une image ou collez son texte.",
+  "err.qris_bad": "Ce n’est pas un code QRIS complet : une partie manque ou a été modifiée. Relisez-le depuis l’image.",
+  "err.qris_not_qris": "Ce code QR n’est pas un code marchand QRIS indonésien.",
+  "warn.qris_amount_replaced": "Votre code contenait déjà un montant ; il a été remplacé par celui que vous avez saisi.",
+  "warn.qris_dynamic": "Cela ressemble à un QRIS à usage unique issu d’une application de caisse. Pour un usage répété, prenez le QRIS imprimé (statique) du commerce.",
+  "home.where_id": "Indonésie",
+  "home.holds_qris": "Votre propre code marchand QRIS, avec le montant ajouté",
+  "split.no_method": "Aucun des moyens de paiement proposés ne peut encore demander des {cur}. Choisissez une autre devise pour obtenir des codes QR."
 }

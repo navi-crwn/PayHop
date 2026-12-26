@@ -46,7 +46,7 @@
   "home.s1_post": "orang yang Anda maksud",
   "home.s1_sub": "QR pembayaran yang salah sulit dibatalkan. Setiap layar menaruh nama penerima di depan.",
   "home.b1_t": "Delapan format untuk memulai",
-  "home.b1_p": "Tautan dan transfer bank yang strukturnya terbuka. Skema QR bank seperti QRIS dan Pix menyusul setelah diuji dengan QR sungguhan.",
+  "home.b1_p": "Tautan dan transfer bank yang strukturnya terbuka, serta QRIS dari kode merchant Anda sendiri. Skema QR bank lain seperti Pix menyusul setelah diuji dengan QR sungguhan.",
   "home.b2_t": "Nama selalu ditampilkan",
   "home.b2_p": "Sebelum mengunduh, Anda mengonfirmasi penerima. Karakter tersembunyi dan kanan-ke-kiri pada nama dibuang, dan nama dicetak di bawah QR.",
   "home.b2_chip": "1 karakter tersembunyi dihapus",
@@ -302,5 +302,18 @@
   "dash.guest_methods": "Metode pembayaran yang sering Anda pakai, jadi tidak perlu diketik ulang.",
   "dash.guest_history": "Riwayat tagihan yang Anda pilih untuk disimpan.",
   "dash.guest_private": "Keduanya dienkripsi, hanya untuk akun Anda, dan bisa dihapus kapan saja.",
-  "dash.guest_nosso": "PayHop ini belum terhubung ke situs HOP ID, jadi fitur masuk tidak tersedia di sini."
+  "dash.guest_nosso": "PayHop ini belum terhubung ke situs HOP ID, jadi fitur masuk tidak tersedia di sini.",
+  "f.qris": "Kode QRIS Anda",
+  "f.qris_hint": "Pilih foto atau tangkapan layar QRIS dari bank atau dompet digital Anda, atau tempel teksnya. PayHop hanya menambahkan nominal; data merchant tetap sama persis seperti di kode Anda.",
+  "f.amount_idr": "Nominal dalam rupiah (opsional)",
+  "scan.btn": "Baca dari gambar",
+  "scan.none": "Tidak ada kode QR di gambar ini. Coba foto yang lebih jelas atau tangkapan layar.",
+  "err.qris_required": "Tambahkan kode QRIS Anda: pilih gambarnya atau tempel teksnya.",
+  "err.qris_bad": "Ini bukan kode QRIS yang utuh: ada bagian yang hilang atau berubah. Baca ulang dari gambarnya.",
+  "err.qris_not_qris": "Kode QR ini bukan kode QRIS merchant Indonesia.",
+  "warn.qris_amount_replaced": "Kode Anda sudah berisi nominal; nominal itu diganti dengan yang Anda ketik.",
+  "warn.qris_dynamic": "Ini tampaknya QRIS sekali pakai dari aplikasi kasir. Untuk dipakai berulang, gunakan QRIS cetak (statis) milik toko.",
+  "home.where_id": "Indonesia",
+  "home.holds_qris": "Kode QRIS merchant Anda sendiri, ditambah nominal",
+  "split.no_method": "Belum ada metode pembayaran di sini yang bisa meminta {cur}. Pilih mata uang lain untuk mendapatkan kode QR."
 }

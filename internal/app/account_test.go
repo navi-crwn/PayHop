@@ -507,3 +507,15 @@ func TestRejectsOversizedAndOddInput(t *testing.T) {
 }
 
 var _ = db.ErrLimit
+
+// PAYHOP-01: a QRIS merchant code can be saved as a method, and its text (up to the
+// 512 characters EMVCo allows) fits in one field.
+func TestQRISMethodCanBeSaved(t *testing.T) {
+	_, srv, _ := newSavedApp(t)
+	c := noRedirect()
+	signIn(t, c, srv.URL, "1", "Ana", "j-1", "")
+	body := map[string]any{"format": "qris", "consent": true, "values": map[string]string{"qris": "00020101021126" + strings.Repeat("0", 480)}}
+	if code, out := call(t, c, "POST", srv.URL+"/api/v1/methods", body); code != 200 && code != 201 {
+		t.Fatalf("save qris: %d %v", code, out)
+	}
+}

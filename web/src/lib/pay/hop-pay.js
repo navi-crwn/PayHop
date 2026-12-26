@@ -5,8 +5,9 @@
  *   HopPay.splitBill(spec)       -> per-person amounts in minor units, exact sum
  *   HopPay.crc16(text)           -> CRC-16/CCITT-FALSE (anchor: crc16("123456789") === 0x29B1)
  *
- * Formats here: paypal, cashapp, venmo, solana, upi, epc, and the EMVCo pair promptpay and vietqr (tag layout from
- * secondary sources, built from typed identifiers only). No other EMVCo scheme (QRIS, Pix, ...) until real fixtures exist.
+ * Formats here: paypal, cashapp, venmo, solana, upi, epc, the EMVCo pair promptpay and vietqr (tag layout from
+ * secondary sources, built from typed identifiers only), and qris, which never invents a merchant: it takes the
+ * merchant's own static QRIS and only sets the amount (see FORMATS.qris). No other EMVCo scheme (Pix, ...) yet.
  * Every format is untested in a real wallet: `display.tested` is always false.
  */
 
@@ -378,6 +379,49 @@ FORMATS.vietqr = {
     return {
       payload: emvFinish(fields),
       display: display('VietQR', { receiverName: name, receiverNameKind: 'legal', receiverId: bin + ' ' + mask(account), amount, currency: 'VND', country: 'VN' }),
+    };
+  },
+};
+
+// QRIS (Indonesia), merchant-presented, EMVCo TLV. A QRIS cannot be made from typed details: its merchant IDs (the
+// NMID in tag 51 and the acquirer's template in 26-45) are issued by the merchant's bank or wallet. So PayHop takes the
+// merchant's own STATIC code (the text inside the printed QRIS) and only adds an amount, the way the "QRIS with amount"
+// of Indonesian cashier apps does: tag 01 becomes 12 (dynamic), tag 54 holds the amount in whole rupiah, placed in tag
+// order, and tag 63 is computed again. Everything else is copied unchanged. With no amount the code is returned as it
+// was. Checked before use: the CRC (so a mistyped code is refused), version 01, country ID, currency 360, a tag 51
+// template with the national identifier ID.CO.QRIS.WWW, and a merchant name (59).
+const QRIS_GUI = 'ID.CO.QRIS.WWW';
+FORMATS.qris = {
+  group: 2, confidence: 'medium', country: 'ID', currencies: ['IDR'],
+  build(p, w) {
+    const raw = String(p.qris || '').replace(/[\r\n\t]+/g, '').trim(); // line breaks from copying; spaces are part of names
+    if (!raw) fail('qris_required', 'qris');
+    if (!checkCrc(raw)) fail('qris_bad', 'qris', 'not a complete QRIS code (the checksum does not match)');
+    let list;
+    try { list = parseTlv(raw); } catch { fail('qris_bad', 'qris'); }
+    const get = (tag) => list.find((f) => f.tag === tag)?.value;
+    let t51 = null;
+    try { t51 = get('51') != null ? Object.fromEntries(parseTlv(get('51')).map((f) => [f.tag, f.value])) : null; } catch { t51 = null; }
+    if (get('00') !== '01' || get('58') !== 'ID' || get('53') !== '360' || !t51 || t51['00'] !== QRIS_GUI) fail('qris_not_qris', 'qris');
+    const merchant = cleanText(get('59'), 'name', w, 99);
+    if (!merchant) fail('qris_not_qris', 'qris');
+    const minor = parseAmount(p.amount, 'IDR', w);
+    const had = get('54');
+    let fields = list.filter((f) => f.tag !== '63');
+    let amount = had ?? null;
+    if (minor) {
+      amount = formatMinor(minor, 'IDR');
+      if (had != null) w.push('qris_amount_replaced');
+      fields = fields.filter((f) => f.tag !== '54').map((f) => (f.tag === '01' ? { tag: '01', value: '12' } : f));
+      const at = fields.findIndex((f) => Number(f.tag) > 54);
+      fields.splice(at < 0 ? fields.length : at, 0, { tag: '54', value: amount });
+    } else if (get('01') === '12') {
+      w.push('qris_dynamic'); // a one-time code from a cashier app: ask the merchant for the printed static one
+    }
+    const nmid = String(t51['02'] || '');
+    return {
+      payload: emvFinish(fields.map((f) => tlv(f.tag, f.value))),
+      display: display('QRIS', { receiverName: merchant, receiverNameKind: 'legal', receiverId: nmid ? mask(nmid) : '', amount, currency: 'IDR', country: 'ID' }),
     };
   },
 };

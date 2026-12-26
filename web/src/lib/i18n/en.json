@@ -46,7 +46,7 @@
   "home.s1_post": "pay who you meant",
   "home.s1_sub": "A wrong payment QR is hard to undo. Every screen puts the receiver's name first.",
   "home.b1_t": "Eight formats to start",
-  "home.b1_p": "Links and bank transfers whose structure is public. Bank-QR schemes such as QRIS and Pix come after we test them on real QR codes.",
+  "home.b1_p": "Links and bank transfers whose structure is public, and QRIS from your own merchant code. Other bank-QR schemes such as Pix come after we test them on real QR codes.",
   "home.b2_t": "The name is always shown",
   "home.b2_p": "Before you can download, you confirm the receiver. Hidden and right-to-left characters in names are stripped, and the name is printed under the QR.",
   "home.b2_chip": "1 hidden character removed",
@@ -302,5 +302,18 @@
   "dash.guest_methods": "Payment methods you use often, so you don't type them again.",
   "dash.guest_history": "A history of the bills you chose to keep.",
   "dash.guest_private": "Both are encrypted, private to your account, and can be deleted at any time.",
-  "dash.guest_nosso": "This PayHop is not connected to a HOP ID site, so signing in is not available here."
+  "dash.guest_nosso": "This PayHop is not connected to a HOP ID site, so signing in is not available here.",
+  "f.qris": "Your QRIS code",
+  "f.qris_hint": "Pick a photo or screenshot of the QRIS your bank or wallet gave you, or paste its text. PayHop only adds the amount; the merchant details stay exactly as in your code.",
+  "f.amount_idr": "Amount in rupiah (optional)",
+  "scan.btn": "Read from a picture",
+  "scan.none": "No QR code was found in this picture. Try a sharper photo or a screenshot.",
+  "err.qris_required": "Add your QRIS code: pick a picture of it or paste its text.",
+  "err.qris_bad": "This is not a complete QRIS code: part of it is missing or was changed. Read it again from the picture.",
+  "err.qris_not_qris": "This QR code is not an Indonesian QRIS merchant code.",
+  "warn.qris_amount_replaced": "Your code already had an amount; it was replaced by the one you typed.",
+  "warn.qris_dynamic": "This looks like a one-time QRIS from a cashier app. For repeated use, take the printed (static) QRIS of the shop.",
+  "home.where_id": "Indonesia",
+  "home.holds_qris": "Your own QRIS merchant code, with the amount added",
+  "split.no_method": "None of the payment methods here can ask for {cur} yet. Pick another currency to get QR codes."
 }

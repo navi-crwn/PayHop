@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as H from './index.js';
 import jsQR from 'jsqr';
+import { SAMPLE_QRIS } from '../sample.js';
 import qrcode from 'qrcode-generator';
 
 const U = (...cp) => String.fromCodePoint(...cp);
@@ -134,6 +135,7 @@ test('T12 every format returns a complete display and tested=false', () => {
     epc: { name: 'Ana', iban: 'DE89370400440532013000', amount: '5' },
     promptpay: { name: 'Ana', phone: '0812345678', amount: '5' },
     vietqr: { name: 'Ana', bin: '970436', account: '123456', amount: '5000' },
+    qris: { qris: SAMPLE_QRIS, amount: '5000' },
   };
   assert.deepEqual(Object.keys(cases).sort(), Object.keys(H.formats).sort());
   for (const [f, p] of Object.entries(cases)) {
@@ -141,7 +143,7 @@ test('T12 every format returns a complete display and tested=false', () => {
     assert.ok(r.payload.length > 0 && r.display.receiverName && r.display.scheme && r.display.currency, f);
     assert.equal(r.display.tested, false, f);
   }
-  throwsCode(() => H.build('qris', {}), 'unknown_format');
+  throwsCode(() => H.build('pix', {}), 'unknown_format');
 });
 
 // ---- Split bill

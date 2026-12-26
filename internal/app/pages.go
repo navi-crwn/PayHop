@@ -70,7 +70,7 @@ var publicPages = []publicPage{
 		Path: "/generate", Nav: "hero.cta_qr", Title: "gen.title", Desc: "gen.sub", H1: []string{"gen.title"}, Lead: "gen.sub", ListTitle: "home.th_holds",
 		Items: []pageItem{
 			{"", "home.holds_paypal"}, {"", "home.holds_cashapp"}, {"", "home.holds_venmo"}, {"", "home.holds_solana"},
-			{"", "home.holds_upi"}, {"", "home.holds_epc"}, {"", "home.holds_promptpay"}, {"", "home.holds_vietqr"},
+			{"", "home.holds_upi"}, {"", "home.holds_epc"}, {"", "home.holds_promptpay"}, {"", "home.holds_vietqr"}, {"", "home.holds_qris"},
 		},
 	},
 	{

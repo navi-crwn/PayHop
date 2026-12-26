@@ -88,3 +88,12 @@ test('the dashboard lives at /dashboard, like the other HOP apps; /account is an
   assert.ok(app.includes('href="/dashboard" aria-current'), 'the sidebar "Dashboard" opens /dashboard');
   assert.ok(app.includes('id="guestDash"') && app.includes("t('dash.guest_p')"), 'a guest gets an explanation, not a bare "Sign in" heading');
 });
+
+test('split offers QRIS for rupiah, PromptPay for baht and VietQR for dong (PAYHOP-01)', async () => {
+  const split = rd('web/src/lib/pages/Split.svelte');
+  const methods = [...split.match(/const METHODS = \[([^\]]+)\]/)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  const curs = [...split.match(/const CURRENCIES = \[([^\]]+)\]/)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  const { formats } = await import('../web/src/lib/pay/index.js');
+  for (const c of curs) assert.ok(methods.some((m) => formats[m].currencies.includes(c)), c + ' has at least one QR method in Split');
+  assert.ok(methods.includes('qris') && curs.includes('IDR'));
+});
