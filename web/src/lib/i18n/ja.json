@@ -296,5 +296,11 @@
   "gen.fill": "項目を入力すると QR コードが作られます。",
   "gen.fix_field": "「{field}」を確認するとコードが表示されます。",
   "gen.why_fix": "先にフォームを入力してください。コードはまだできていません。",
-  "gen.why_consent": "保存するには上のボックスにチェックを入れてください。"
+  "gen.why_consent": "保存するには上のボックスにチェックを入れてください。",
+  "dash.guest_title": "PayHop ダッシュボード",
+  "dash.guest_p": "支払い QR の作成と割り勘はアカウントなしで使えます。PayHop に情報を覚えておいてほしい場合は、HOP ID でログインしてください。",
+  "dash.guest_methods": "よく使う支払い方法を保存して、毎回入力しなくて済みます。",
+  "dash.guest_history": "保存することにした請求の履歴。",
+  "dash.guest_private": "どちらも暗号化され、あなたのアカウントだけのもので、いつでも削除できます。",
+  "dash.guest_nosso": "この PayHop は HOP ID サイトに接続されていないため、ここではログインできません。"
 }

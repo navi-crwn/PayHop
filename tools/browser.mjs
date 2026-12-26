@@ -37,7 +37,7 @@ const SAVED = { enabled: true, max_methods: 20, keep_bills: 200, unreadable: 0, 
   methods: [{ id: 1, format: 'paypal', label: 'PayPal personal', values: { user: 'helena' }, created_at: 1760000000, consent_at: 1760000000 }] };
 
 const browser = await chromium.launch(process.env.SMOKE_CHANNEL ? { channel: process.env.SMOKE_CHANNEL } : {});
-async function open({ width, height = 900, lang = 'en', scheme = 'light', path = '/account', cookies = [], member = true, announcement = null, me = null }) {
+async function open({ width, height = 900, lang = 'en', scheme = 'light', path = '/dashboard', cookies = [], member = true, announcement = null, me = null }) {
   const ctx = await browser.newContext({ viewport: { width, height }, colorScheme: scheme });
   await ctx.addCookies([{ name: 'hop_lang', value: lang, url: BASE }, { name: 'hop_theme', value: scheme, url: BASE }, ...cookies.map((c) => ({ ...c, url: BASE }))]);
   const page = await ctx.newPage();
@@ -221,7 +221,7 @@ try {
     if (w < 1024) { await page.click('.shell-burger'); await page.waitForTimeout(450); }
     const [tab] = await Promise.all([ctx.waitForEvent('page'), page.click('.shell-side-foot a[href*="/feedback?"]')]);
     check(`feedback ${w}: the click opens a new tab on the hub form for payhop, from=dashboard`, tab.url() === FB('dashboard'), tab.url());
-    check(`feedback ${w}: the dashboard tab stays where it was`, new URL(page.url()).pathname === '/account');
+    check(`feedback ${w}: the dashboard tab stays where it was`, new URL(page.url()).pathname === '/dashboard');
     await ctx.close();
   }
   // ---- the screen name never carries an address, a query or an id: a deep link with ids still sends only the name ----

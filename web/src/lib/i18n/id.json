@@ -296,5 +296,11 @@
   "gen.fill": "Isi kolom di formulir untuk membuat kode QR Anda.",
   "gen.fix_field": "Periksa kolom “{field}” untuk melihat kode.",
   "gen.why_fix": "Lengkapi formulir dulu: kodenya belum siap.",
-  "gen.why_consent": "Centang kotak di atas untuk menyimpan."
+  "gen.why_consent": "Centang kotak di atas untuk menyimpan.",
+  "dash.guest_title": "Dasbor PayHop Anda",
+  "dash.guest_p": "Membuat QR pembayaran dan membagi tagihan bisa tanpa akun. Masuk dengan HOP ID jika Anda juga ingin PayHop mengingat beberapa hal untuk Anda:",
+  "dash.guest_methods": "Metode pembayaran yang sering Anda pakai, jadi tidak perlu diketik ulang.",
+  "dash.guest_history": "Riwayat tagihan yang Anda pilih untuk disimpan.",
+  "dash.guest_private": "Keduanya dienkripsi, hanya untuk akun Anda, dan bisa dihapus kapan saja.",
+  "dash.guest_nosso": "PayHop ini belum terhubung ke situs HOP ID, jadi fitur masuk tidak tersedia di sini."
 }

@@ -89,14 +89,15 @@ var publicPages = []publicPage{
 }
 
 // privatePrefixes are never for a search index; robots.txt keeps crawlers out of them too.
-var privatePrefixes = []string{"/api/", "/auth/", "/hop/", "/account"}
+var privatePrefixes = []string{"/api/", "/auth/", "/hop/", "/account", "/dashboard"}
 
 // appRoutes are the extension-less addresses the browser app owns: the public
-// pages above plus "/" and the private "/account" — exactly the ROUTES of
+// pages above plus "/" and the private "/dashboard" (and its old address
+// "/account", where the sign-in still lands) — exactly the ROUTES of
 // web/src/lib/router.svelte.ts. Any other extension-less address is not part of
 // the app and is answered with a real 404 (see shell).
 var appRoutes = func() map[string]bool {
-	m := map[string]bool{"/": true, "/account": true}
+	m := map[string]bool{"/": true, "/dashboard": true, "/account": true}
 	for _, p := range publicPages {
 		m[p.Path] = true
 	}
@@ -401,7 +402,7 @@ func appData(page []byte, origin string) string {
 }
 
 // shell is the HTML of an app route and the status it is served with: a public
-// one as built above, "/" and "/account" as the bare shell, both 200. Any other
+// one as built above, "/", "/dashboard" and "/account" as the bare shell, all 200. Any other
 // address is not a route of the app: it gets the bare shell with a real 404, so
 // crawlers and caches see the truth while the app still mounts and draws its
 // own not-found view. The shell is marked so it is not indexed as a copy of the

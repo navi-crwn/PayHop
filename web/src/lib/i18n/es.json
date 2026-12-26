@@ -296,5 +296,11 @@
   "gen.fill": "Rellena los campos para crear tu código QR.",
   "gen.fix_field": "Revisa «{field}» para ver el código.",
   "gen.why_fix": "Primero completa el formulario: el código aún no está listo.",
-  "gen.why_consent": "Marca la casilla de arriba para guardar."
+  "gen.why_consent": "Marca la casilla de arriba para guardar.",
+  "dash.guest_title": "Tu panel de PayHop",
+  "dash.guest_p": "Crear un QR de pago y dividir una cuenta funcionan sin cuenta. Inicia sesión con tu HOP ID si además quieres que PayHop recuerde cosas por ti:",
+  "dash.guest_methods": "Los métodos de pago que usas a menudo, para no volver a escribirlos.",
+  "dash.guest_history": "Un historial de las cuentas que decidas guardar.",
+  "dash.guest_private": "Ambos se cifran, son privados de tu cuenta y puedes borrarlos cuando quieras.",
+  "dash.guest_nosso": "Este PayHop no está conectado a un sitio HOP ID, así que aquí no se puede iniciar sesión."
 }

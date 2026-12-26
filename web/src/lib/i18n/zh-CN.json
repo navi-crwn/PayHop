@@ -296,5 +296,11 @@
   "gen.fill": "填写各字段即可生成二维码。",
   "gen.fix_field": "请检查“{field}”，即可看到二维码。",
   "gen.why_fix": "请先填写表单：二维码还没有生成。",
-  "gen.why_consent": "勾选上方的复选框即可保存。"
+  "gen.why_consent": "勾选上方的复选框即可保存。",
+  "dash.guest_title": "你的 PayHop 控制台",
+  "dash.guest_p": "生成收款二维码和分账无需账户。如果还想让 PayHop 帮你记住一些内容，请用 HOP ID 登录：",
+  "dash.guest_methods": "保存常用的收款方式，无需重复输入。",
+  "dash.guest_history": "你选择保留的账单记录。",
+  "dash.guest_private": "两者都经过加密，仅属于你的账户，并可随时删除。",
+  "dash.guest_nosso": "此 PayHop 未连接 HOP ID 网站，因此无法在这里登录。"
 }

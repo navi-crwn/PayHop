@@ -296,5 +296,11 @@
   "gen.fill": "Fülle die Felder aus, um deinen QR-Code zu erstellen.",
   "gen.fix_field": "Prüfe „{field}“, um den Code zu sehen.",
   "gen.why_fix": "Fülle zuerst das Formular aus: Der Code ist noch nicht fertig.",
-  "gen.why_consent": "Setze oben das Häkchen, um zu speichern."
+  "gen.why_consent": "Setze oben das Häkchen, um zu speichern.",
+  "dash.guest_title": "Dein PayHop-Dashboard",
+  "dash.guest_p": "Zahlungs-QR-Codes und das Aufteilen einer Rechnung funktionieren ohne Konto. Melde dich mit deiner HOP-ID an, wenn PayHop sich außerdem etwas für dich merken soll:",
+  "dash.guest_methods": "Zahlungswege, die du oft nutzt, damit du sie nicht neu eintippen musst.",
+  "dash.guest_history": "Einen Verlauf der Rechnungen, die du behalten willst.",
+  "dash.guest_private": "Beides ist verschlüsselt, nur für dein Konto sichtbar und jederzeit löschbar.",
+  "dash.guest_nosso": "Dieses PayHop ist mit keiner HOP-ID-Seite verbunden, darum ist eine Anmeldung hier nicht möglich."
 }
