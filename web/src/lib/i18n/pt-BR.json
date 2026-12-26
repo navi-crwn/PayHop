@@ -180,6 +180,7 @@
   "split.method_title": "Pagar quem pagou com",
   "split.method_hint": "Informe como {payer} quer receber. O QR de cada pessoa contém a parte dela.",
   "split.no_qr": "Sem QR para esta pessoa: {reason}",
+  "split.orphan": "ninguém mais divide este item. Escolha quem paga, ou Todos.",
   "split.warn_round": "O arredondamento precisa de alguém que pagou.",
   "split.warn_round_over": "O arredondamento passaria do total, por isso não foi aplicado.",
   "split.bad_price": "Informe um preço como 12.50.",

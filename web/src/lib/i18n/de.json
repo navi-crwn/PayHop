@@ -180,6 +180,7 @@
   "split.method_title": "Den Zahler bezahlen mit",
   "split.method_hint": "Trage ein, wie {payer} bezahlt werden möchte. Der QR jeder Person enthält ihren eigenen Anteil.",
   "split.no_qr": "Kein QR für diese Person: {reason}",
+  "split.orphan": "niemand teilt diesen Posten mehr. Wähle, wer ihn zahlt, oder Alle.",
   "split.warn_round": "Für das Runden wird jemand gebraucht, der bezahlt hat.",
   "split.warn_round_over": "Die Rundung würde die Summe übersteigen und wurde nicht angewendet.",
   "split.bad_price": "Gib einen Preis wie 12.50 ein.",

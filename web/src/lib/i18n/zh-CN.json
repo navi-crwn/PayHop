@@ -180,6 +180,7 @@
   "split.method_title": "用以下方式付给付款人",
   "split.method_hint": "填写 {payer} 想收款的方式。每个人的二维码里是各自的份额。",
   "split.no_qr": "无法为此人生成二维码：{reason}",
+  "split.orphan": "已没有人分摊此项。请选择由谁支付，或选“所有人”。",
   "split.warn_round": "舍入需要指定付款人。",
   "split.warn_round_over": "舍入后会超过总额，因此未应用。",
   "split.bad_price": "请输入类似 12.50 的价格。",

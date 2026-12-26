@@ -180,6 +180,7 @@
   "split.method_title": "支払った人への支払い方法",
   "split.method_hint": "{payer}の受け取り方法を入力してください。各自のQRにはその人の分が入ります。",
   "split.no_qr": "この人のQRは作成できません：{reason}",
+  "split.orphan": "この品目を分担する人がいなくなりました。支払う人か「全員」を選んでください。",
   "split.warn_round": "端数処理には支払った人の指定が必要です。",
   "split.warn_round_over": "端数処理で合計を超えてしまうため、適用しませんでした。",
   "split.bad_price": "12.50のように価格を入力してください。",

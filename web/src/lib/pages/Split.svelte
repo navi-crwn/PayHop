@@ -14,7 +14,9 @@
   const METHODS = ['paypal', 'cashapp', 'venmo', 'upi', 'epc'];
 
   interface Person { id: string; name: string }
-  interface Item { id: string; name: string; price: string; shares: string[] }
+  /** shares: who pays for it, [] = everyone. orphan: everyone it was shared by was removed, so nobody pays for it
+      until someone is chosen (an empty list would otherwise quietly mean everyone). */
+  interface Item { id: string; name: string; price: string; shares: string[]; orphan?: boolean }
 
   let seq = 0;
   const uid = (p: string) => p + ++seq;
@@ -103,7 +105,7 @@
 
   const calc = $derived.by(() => {
     if (!people.length || !items.length) return null;
-    if (parsed.some((p) => p.err) || taxBp === null || tipBp === null) return null;
+    if (parsed.some((p) => p.err) || taxBp === null || tipBp === null || items.some((i) => i.orphan)) return null;
     try {
       const charges = [
         { label: t('split.charge_tax'), percent: taxBp },
@@ -134,7 +136,11 @@
   function removePerson(p: Person) {
     if (people.length < 2) return;
     people = people.filter((x) => x.id !== p.id);
-    for (const it of items) it.shares = it.shares.filter((s) => s !== p.id);
+    for (const it of items) {
+      if (!it.shares.includes(p.id)) continue;
+      it.shares = it.shares.filter((s) => s !== p.id);
+      if (!it.shares.length) it.orphan = true;
+    }
     if (payerId === p.id) payerId = people[0].id;
   }
   function addItem() {
@@ -152,6 +158,7 @@
   }
   function toggleShare(it: Item, id: string) {
     it.shares = it.shares.includes(id) ? it.shares.filter((s) => s !== id) : [...it.shares, id];
+    it.orphan = false;
   }
 
   function errText(code: string): string {
@@ -159,7 +166,11 @@
   }
   const warnText = (w: string) => t('warn.' + w);
   const issues = $derived(
-    parsed.flatMap((p, i) => [...(p.err ? [`${items[i].name}: ${errText(p.err)}`] : []), ...p.warns.map((w) => `${items[i].name}: ${warnText(w)}`)])
+    parsed.flatMap((p, i) => [
+      ...(p.err ? [`${items[i].name}: ${errText(p.err)}`] : []),
+      ...p.warns.map((w) => `${items[i].name}: ${warnText(w)}`),
+      ...(items[i].orphan ? [`${items[i].name}: ${t('split.orphan')}`] : [])
+    ])
   );
   const pctBad = $derived(taxBp === null || tipBp === null);
 
@@ -213,7 +224,7 @@
                   <td class="p num" class:bad={parsed[idx]?.err}>{parsed[idx]?.err ? it.price : money(parsed[idx]?.m ?? 0)}</td>
                   <td>
                     <div class="who-t">
-                      <button type="button" class="toggle" aria-pressed={!it.shares.length} onclick={() => (it.shares = [])}>{t('split.everyone')}</button>
+                      <button type="button" class="toggle" aria-pressed={!it.shares.length && !it.orphan} onclick={() => { it.shares = []; it.orphan = false; }}>{t('split.everyone')}</button>
                       {#each people as p (p.id)}
                         <button type="button" class="toggle" aria-pressed={it.shares.includes(p.id)} onclick={() => toggleShare(it, p.id)}>{p.name}</button>
                       {/each}

@@ -180,6 +180,7 @@
   "split.method_title": "Pay the payer with",
   "split.method_hint": "Fill in how {payer} wants to be paid. Each person's QR holds their own share.",
   "split.no_qr": "No QR for this person: {reason}",
+  "split.orphan": "nobody shares this item any more. Choose who pays for it, or Everyone.",
   "split.warn_round": "Rounding needs someone who paid.",
   "split.warn_round_over": "Rounding would exceed the total, so it was not applied.",
   "split.bad_price": "Enter a price such as 12.50.",
