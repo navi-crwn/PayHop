@@ -80,7 +80,7 @@ test('the dark tokens for readers without scripts equal the dark theme tokens', 
   assert.deepEqual(tokens(media), tokens(dark));
 });
 
-test('the dashboard lives at /dashboard, like the other HOP apps; /account is an alias (PH2-03)', () => {
+test('the dashboard lives at /dashboard, like the other HOP apps; /account is an alias', () => {
   assert.match(router, /ALIASES[^=]*= \{ '\/account': '\/dashboard' \}/);
   assert.match(router, /history\.replaceState\(history\.state, '', normalize\(location\.pathname\)/, 'an old /account address shows /dashboard');
   const app = rd('web/src/App.svelte');
@@ -89,7 +89,7 @@ test('the dashboard lives at /dashboard, like the other HOP apps; /account is an
   assert.ok(app.includes('id="guestDash"') && app.includes("t('dash.guest_p')"), 'a guest gets an explanation, not a bare "Sign in" heading');
 });
 
-test('split offers QRIS for rupiah, PromptPay for baht and VietQR for dong (PAYHOP-01)', async () => {
+test('split offers QRIS for rupiah, PromptPay for baht and VietQR for dong', async () => {
   const split = rd('web/src/lib/pages/Split.svelte');
   const methods = [...split.match(/const METHODS = \[([^\]]+)\]/)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
   const curs = [...split.match(/const CURRENCIES = \[([^\]]+)\]/)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
