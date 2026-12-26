@@ -66,7 +66,11 @@
     // the link under the home hero: /generate?sample=1 comes up with the sample filled in
     const q = new URLSearchParams(location.search);
     if (q.has('sample')) {
-      loadSample();
+      // after the language is in, so an Indonesian visitor gets the QRIS sample
+      void i18n.loaded.then(() => {
+        if (!fmtChosen) fmt = defaultFormat(i18n.locale);
+        loadSample();
+      });
       q.delete('sample');
       const rest = q.toString();
       history.replaceState(null, '', location.pathname + (rest ? '?' + rest : '') + location.hash);

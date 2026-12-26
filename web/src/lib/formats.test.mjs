@@ -53,3 +53,12 @@ test('fields and errors use plain names: no bare IBAN/BIC/VPA/BIN/mint/base58 fo
     assert.ok(d['fmt.epc'] && d['f.iban'] !== 'IBAN', loc);
   }
 });
+
+test('?sample=1 waits for the language, so an Indonesian visitor gets the rupiah/QRIS sample, not the English one', () => {
+  for (const f of ['Generate', 'Split']) {
+    const src = readFileSync(new URL('./pages/' + f + '.svelte', import.meta.url), 'utf8');
+    assert.ok(src.includes('i18n.loaded.then('), f);
+  }
+  const i18n = readFileSync(new URL('./i18n/index.svelte.ts', import.meta.url), 'utf8');
+  assert.ok(i18n.includes('this.markLoaded();'), 'load() settles i18n.loaded');
+});
