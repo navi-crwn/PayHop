@@ -3,11 +3,11 @@
   import { i18n } from '../i18n/index.svelte';
   import en from '../i18n/en.json';
   import { build, HopPayError } from '../pay';
-  import { FORMAT_DEFS, FORMAT_BY_ID, emptyValues } from '../formats';
+  import { FORMAT_DEFS, FORMAT_BY_ID, emptyValues, isPristine, showFieldError } from '../formats';
   import { makeQr, qrPng } from '../qr';
   import { account, signInHref } from '../account.svelte';
   import { saved, loadSaved, saveMethod, saveBill } from '../saved.svelte';
-  import { methodBody, methodTitle, applyMethod, billBody, errorKey } from '../saved-model.js';
+  import { methodBody, methodTitle, applyMethod, billBody, errorKey, saveBlockedKey } from '../saved-model.js';
   import { isSample, hasSample, sampleValues, livePayload, pngText } from '../sample.js';
   import Icon from '../Icon.svelte';
 
@@ -96,11 +96,20 @@
     if (k === 'hidden_characters_removed') return t('warn.hidden', { field: arg });
     return t('warn.' + k);
   }
+  // nothing typed yet: no red fields, and the code panel asks to fill the form in
+  const pristine = $derived(isPristine(def, vals[fmt]));
   function fieldError(key: string): string {
-    if (result.ok || result.field !== key) return '';
-    if (!touched[fmt + key] && !vals[fmt][key]) return '';
+    if (result.ok || !showFieldError(key, result.field, pristine)) return '';
     return errText(result.code);
   }
+  /** The label of the field the error is about, for "check this field" in the code panel ('' when it is no field of the form). */
+  const errLabel = $derived.by(() => {
+    if (result.ok) return '';
+    const fd = def.fields.find((f) => f.key === result.field);
+    return fd ? t(fd.label) : '';
+  });
+  const methodWhy = $derived(saveBlockedKey({ ready: result.ok, consent: consentMethod }));
+  const billWhy = $derived(saveBlockedKey({ ready: result.ok, consent: consentBill }));
   function amountText(d: Built['display']): string {
     return d.amount ? `${d.amount} ${d.currency}${d.token ? ' (' + d.token + ')' : ''}` : '';
   }
@@ -194,13 +203,13 @@
           {#each def.fields as fd (fmt + fd.key)}
             {@const err = fieldError(fd.key)}
             <div class="field {fd.size ? 'field--' + fd.size : ''}">
-              <label class="lbl" for={'f_' + fd.key}>{t(fd.label)}</label>
+              <label class="lbl" for={'f_' + fd.key}>{t(fd.label)}{#if fd.req}<span class="req" aria-hidden="true"> *</span><span class="vh"> ({t('f.required')})</span>{/if}</label>
               {#if fd.select}
                 <select class="select" id={'f_' + fd.key} bind:value={vals[fmt][fd.key]}>
                   {#each fd.select as o}<option>{o}</option>{/each}
                 </select>
               {:else}
-                <input class="input" class:num={fd.num} id={'f_' + fd.key} bind:value={vals[fmt][fd.key]} placeholder={fd.ph} spellcheck="false" autocapitalize="off"
+                <input class="input" class:num={fd.num} id={'f_' + fd.key} required={fd.req || undefined} bind:value={vals[fmt][fd.key]} placeholder={fd.ph} spellcheck="false" autocapitalize="off"
                   inputmode={fd.num ? 'decimal' : undefined} aria-invalid={err ? 'true' : undefined} onblur={() => (touched[fmt + fd.key] = true)}>
               {/if}
               {#if fd.hint}<p class="hint">{t(fd.hint)}</p>{/if}
@@ -208,6 +217,7 @@
             </div>
           {/each}
         </form>
+        {#if def.fields.some((f) => f.req)}<p class="hint" id="reqNote"><span class="req" aria-hidden="true">*</span> {t('f.required_note')}</p>{/if}
       </div>
       <details class="card fold" id="saveCard" bind:open={saveOpen}>
         <summary onclick={foldSave}><h2>{t('gen.save_title')}</h2></summary>
@@ -225,10 +235,12 @@
             <input class="input" id="saveLabel" maxlength="60" bind:value={saveLabel} autocomplete="off">
           </div>
           <label class="check"><input type="checkbox" id="consentMethod" bind:checked={consentMethod}><span>{t('gen.save_consent')}</span></label>
-          <div class="actions"><button class="btn btn--outline" id="saveMethod" disabled={!result.ok || !consentMethod || saving} onclick={() => keep('method')}>{t('gen.save_btn')}</button></div>
+          <div class="actions"><button class="btn btn--outline" id="saveMethod" disabled={!!methodWhy || saving} aria-describedby={methodWhy ? 'saveMethodWhy' : undefined} onclick={() => keep('method')}>{t('gen.save_btn')}</button></div>
+          {#if methodWhy}<p class="hint" id="saveMethodWhy">{t(methodWhy)}</p>{/if}
           <hr class="sep">
           <label class="check"><input type="checkbox" id="consentBill" bind:checked={consentBill}><span>{t('gen.hist_consent')}</span></label>
-          <div class="actions"><button class="btn btn--outline" id="saveBill" disabled={!result.ok || !consentBill || saving} onclick={() => keep('bill')}>{t('gen.hist_btn')}</button></div>
+          <div class="actions"><button class="btn btn--outline" id="saveBill" disabled={!!billWhy || saving} aria-describedby={billWhy ? 'saveBillWhy' : undefined} onclick={() => keep('bill')}>{t('gen.hist_btn')}</button></div>
+          {#if billWhy}<p class="hint" id="saveBillWhy">{t(billWhy)}</p>{/if}
           {#if saveMsg}<p class={saveMsg.ok ? 'hint' : 'err'} role="status" id="saveMsg">{saveMsg.text}</p>{/if}
           <p class="hint">{t('saved.encrypted')}</p>
         {:else if canSave && saved.loaded}
@@ -274,7 +286,7 @@
           <div class="payload mono" id="payload">{payload}</div>
           <p class="note">{t('gen.png_note')}</p>
         {:else}
-          <div class="qrcard off" id="qrBox">{t('gen.fix')}</div>
+          <div class="qrcard off" id="qrBox">{pristine ? t('gen.fill') : errLabel ? t('gen.fix_field', { field: errLabel }) : t('gen.fix')}</div>
         {/if}
       </div>
     </div>

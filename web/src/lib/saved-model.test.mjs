@@ -66,3 +66,13 @@ test('the limits match the server', () => {
   assert.equal(Number(/MaxMethods = (\d+)/.exec(go)[1]), MAX_METHODS);
   assert.equal(Number(/KeepBills\s+= (\d+)/.exec(go)[1]), KEEP_BILLS);
 });
+
+test('a greyed Save button always says why (PH2-02)', async () => {
+  const { saveBlockedKey } = await import('./saved-model.js');
+  assert.equal(saveBlockedKey({ ready: false, consent: true }), 'gen.why_fix');
+  assert.equal(saveBlockedKey({ ready: false, consent: false }), 'gen.why_fix');
+  assert.equal(saveBlockedKey({ ready: true, consent: false }), 'gen.why_consent');
+  assert.equal(saveBlockedKey({ ready: true, consent: true }), '');
+  const page = (await import('node:fs')).readFileSync(new URL('./pages/Generate.svelte', import.meta.url), 'utf8');
+  assert.ok(page.includes('id="saveMethodWhy"') && page.includes('id="saveBillWhy"'), 'both buttons show the reason');
+});

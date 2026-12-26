@@ -290,5 +290,11 @@
   "split.sample_item1": "Pizza",
   "split.sample_item2": "Pasta",
   "split.sample_item3": "Getränke",
-  "sample.unpayable": "Dieser Beispielcode kann nicht bezahlt werden: Banking-Apps lehnen ihn absichtlich ab."
+  "sample.unpayable": "Dieser Beispielcode kann nicht bezahlt werden: Banking-Apps lehnen ihn absichtlich ab.",
+  "f.required": "Pflichtfeld",
+  "f.required_note": "Pflichtfelder",
+  "gen.fill": "Fülle die Felder aus, um deinen QR-Code zu erstellen.",
+  "gen.fix_field": "Prüfe „{field}“, um den Code zu sehen.",
+  "gen.why_fix": "Fülle zuerst das Formular aus: Der Code ist noch nicht fertig.",
+  "gen.why_consent": "Setze oben das Häkchen, um zu speichern."
 }

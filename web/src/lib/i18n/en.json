@@ -290,5 +290,11 @@
   "split.sample_item1": "Pizza",
   "split.sample_item2": "Pasta",
   "split.sample_item3": "Drinks",
-  "sample.unpayable": "This sample code cannot be paid: banking apps refuse it on purpose."
+  "sample.unpayable": "This sample code cannot be paid: banking apps refuse it on purpose.",
+  "f.required": "required",
+  "f.required_note": "Required fields",
+  "gen.fill": "Fill in the fields to make your QR code.",
+  "gen.fix_field": "Check “{field}” to see the code.",
+  "gen.why_fix": "Fill in the form first: the code is not ready yet.",
+  "gen.why_consent": "Tick the box above to save."
 }

@@ -290,5 +290,11 @@
   "split.sample_item1": "Pizza",
   "split.sample_item2": "Pasta",
   "split.sample_item3": "Bebidas",
-  "sample.unpayable": "Este código de ejemplo no se puede pagar: las apps bancarias lo rechazan a propósito."
+  "sample.unpayable": "Este código de ejemplo no se puede pagar: las apps bancarias lo rechazan a propósito.",
+  "f.required": "obligatorio",
+  "f.required_note": "Campos obligatorios",
+  "gen.fill": "Rellena los campos para crear tu código QR.",
+  "gen.fix_field": "Revisa «{field}» para ver el código.",
+  "gen.why_fix": "Primero completa el formulario: el código aún no está listo.",
+  "gen.why_consent": "Marca la casilla de arriba para guardar."
 }

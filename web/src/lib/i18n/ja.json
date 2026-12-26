@@ -290,5 +290,11 @@
   "split.sample_item1": "ピザ",
   "split.sample_item2": "パスタ",
   "split.sample_item3": "ドリンク",
-  "sample.unpayable": "このサンプルコードでは支払えません。銀行アプリはあえて受け付けません。"
+  "sample.unpayable": "このサンプルコードでは支払えません。銀行アプリはあえて受け付けません。",
+  "f.required": "必須",
+  "f.required_note": "必須項目",
+  "gen.fill": "項目を入力すると QR コードが作られます。",
+  "gen.fix_field": "「{field}」を確認するとコードが表示されます。",
+  "gen.why_fix": "先にフォームを入力してください。コードはまだできていません。",
+  "gen.why_consent": "保存するには上のボックスにチェックを入れてください。"
 }

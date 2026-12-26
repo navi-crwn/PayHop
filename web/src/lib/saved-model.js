@@ -86,3 +86,13 @@ export function errorKey(code) {
     default: return 'saved.err_other';
   }
 }
+
+/**
+ * Why a Save button is greyed out, as a message key ('' when it can be pressed): the code is not ready yet, or the
+ * box that says yes to storing it is not ticked. Shown under the button, so a grey button always says why.
+ */
+export function saveBlockedKey({ ready, consent }) {
+  if (!ready) return 'gen.why_fix';
+  if (!consent) return 'gen.why_consent';
+  return '';
+}

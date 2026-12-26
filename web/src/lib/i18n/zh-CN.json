@@ -290,5 +290,11 @@
   "split.sample_item1": "披萨",
   "split.sample_item2": "意面",
   "split.sample_item3": "饮料",
-  "sample.unpayable": "此示例码无法用于付款：银行应用会有意拒绝它。"
+  "sample.unpayable": "此示例码无法用于付款：银行应用会有意拒绝它。",
+  "f.required": "必填",
+  "f.required_note": "必填项",
+  "gen.fill": "填写各字段即可生成二维码。",
+  "gen.fix_field": "请检查“{field}”，即可看到二维码。",
+  "gen.why_fix": "请先填写表单：二维码还没有生成。",
+  "gen.why_consent": "勾选上方的复选框即可保存。"
 }
