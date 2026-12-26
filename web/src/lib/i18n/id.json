@@ -180,6 +180,7 @@
   "split.method_title": "Bayar pembayar lewat",
   "split.method_hint": "Isi cara {payer} ingin dibayar. QR tiap orang berisi bagiannya sendiri.",
   "split.no_qr": "Tidak ada QR untuk orang ini: {reason}",
+  "split.orphan": "tidak ada lagi yang menanggung item ini. Pilih siapa yang membayar, atau Semua.",
   "split.warn_round": "Pembulatan memerlukan seseorang yang membayar.",
   "split.warn_round_over": "Pembulatan akan melebihi total, jadi tidak diterapkan.",
   "split.bad_price": "Masukkan harga seperti 12.50.",

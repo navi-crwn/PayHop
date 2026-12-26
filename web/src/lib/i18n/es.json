@@ -180,6 +180,7 @@
   "split.method_title": "Pagar a quien pagó con",
   "split.method_hint": "Indica cómo quiere cobrar {payer}. El QR de cada persona contiene su propia parte.",
   "split.no_qr": "No hay QR para esta persona: {reason}",
+  "split.orphan": "ya nadie comparte este artículo. Elige quién lo paga, o Todos.",
   "split.warn_round": "El redondeo necesita a alguien que haya pagado.",
   "split.warn_round_over": "El redondeo superaría el total, así que no se aplicó.",
   "split.bad_price": "Introduce un precio como 12.50.",

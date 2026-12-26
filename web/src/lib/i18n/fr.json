@@ -180,6 +180,7 @@
   "split.method_title": "Payer celui qui a payé avec",
   "split.method_hint": "Indiquez comment {payer} veut être payé. Le QR de chaque personne contient sa propre part.",
   "split.no_qr": "Pas de QR pour cette personne : {reason}",
+  "split.orphan": "plus personne ne partage cet article. Choisissez qui le paie, ou Tout le monde.",
   "split.warn_round": "L’arrondi exige quelqu’un qui a payé.",
   "split.warn_round_over": "L’arrondi dépasserait le total ; il n’a donc pas été appliqué.",
   "split.bad_price": "Saisissez un prix comme 12.50.",
