@@ -279,7 +279,6 @@
   "home.holds_promptpay": "Um QR tailandês com número de celular e valor opcional",
   "home.holds_vietqr": "Um VietQR para conta bancária (BIN + número) com valor opcional",
   "gen.sample_btn": "Experimentar com dados de exemplo",
-  "gen.sample_other": "Só o EPC SEPA tem um valor de exemplo documentado, então o exemplo preenche esse formato.",
   "sample.badge": "EXEMPLO: não é uma conta real. Não pague.",
   "sample.clear": "Limpar o exemplo",
   "sample.nosave": "Estes são dados de exemplo. Não podem ser salvos nem entram no seu histórico.",
