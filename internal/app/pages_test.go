@@ -150,7 +150,7 @@ func TestUnknownRouteGetsTheBareShell(t *testing.T) {
 	}{
 		{"/no-such-page", 404}, {"/generate/extra", 404}, // an address the app does not own: a real 404
 		{"/dashboard", 200}, // the private app route: the shell, served normally
-		{"/account", 200},   // its old address (the sign-in lands there): the same shell, the app shows /dashboard
+		{"/account", 200},   // its old address (old bookmarks): the same shell, the app shows /dashboard
 	} {
 		res, err := noRedirect().Get(srv.URL + tc.path)
 		if err != nil {

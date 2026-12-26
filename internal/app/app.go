@@ -100,7 +100,7 @@ func (a *App) Handler() http.Handler {
 	})
 
 	// Everything else is the browser app: every route without a file extension
-	// (/generate, /split, /account, /changelog) gets the app shell; an address
+	// (/generate, /split, /dashboard, /changelog) gets the app shell; an address
 	// the app does not own gets the shell with a 404 status (serveStatic).
 	m.HandleFunc("/", a.serveStatic)
 	return secure(m)
