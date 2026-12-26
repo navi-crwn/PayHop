@@ -64,7 +64,7 @@ test('what the page hands to the PNG: the marker only in sample mode, and the pa
   assert.ok(rd('./pages/Split.svelte').includes('livePayload(exampleOn, out.payload)'), 'each person on /split gets the same');
 });
 
-test('every format has its own sample, so the sample button never switches to another format (PH2-01)', () => {
+test('every format has its own sample, so the sample button never switches to another format', () => {
   for (const f of FORMAT_DEFS) {
     assert.equal(hasSample(f.id), true, f.id);
     assert.ok(SAMPLE_ID_KEYS[f.id]?.length, f.id + ' says which fields name the receiver');

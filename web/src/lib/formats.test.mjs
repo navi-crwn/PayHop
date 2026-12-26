@@ -8,7 +8,7 @@ const errField = (fmt, vals) => {
   try { build(fmt, vals); return null; } catch (e) { if (e instanceof HopPayError) return e.field; throw e; }
 };
 
-test('"fix the highlighted field" always has a highlighted field once something is typed (PH2-02)', () => {
+test('"fix the highlighted field" always has a highlighted field once something is typed', () => {
   // PromptPay with only the phone and the amount: the receiver name is missing and must be the red field at once,
   // without first leaving it
   const vals = { ...emptyValues().promptpay, phone: '081 234 5678', amount: '150' };

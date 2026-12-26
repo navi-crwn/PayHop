@@ -1,4 +1,4 @@
-// QRIS (PAYHOP-01): the merchant's own static code plus an amount. Fixtures are fake: SAMPLE_QRIS (lib/sample.js)
+// QRIS: the merchant's own static code plus an amount. Fixtures are fake: SAMPLE_QRIS (lib/sample.js)
 // has zeros for every merchant number. The CRC is checked against published vectors, not only against itself.
 import test from 'node:test';
 import assert from 'node:assert/strict';
