@@ -94,7 +94,8 @@
   onMount(() => {
     const q = new URLSearchParams(location.search);
     if (q.has('sample') && !people.length && !items.length) {
-      loadExample();
+      // after the language is in: the example's currency and dish names follow it
+      void i18n.loaded.then(() => { if (!people.length && !items.length) loadExample(); });
       q.delete('sample');
       const rest = q.toString();
       history.replaceState(null, '', location.pathname + (rest ? '?' + rest : '') + location.hash);

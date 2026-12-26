@@ -66,6 +66,9 @@ class I18nState {
   dict = $state<Dict>(FALLBACK);
   private cache = new Map<string, Dict>();
   private missing = new Set<string>();
+  private markLoaded: () => void = () => {};
+  /** Settles once the first language is in place: a page that fills in words or a currency at start waits for it. */
+  readonly loaded = new Promise<void>((resolve) => (this.markLoaded = resolve));
 
   async load(locale: Locale): Promise<void> {
     let d = this.cache.get(locale);
@@ -76,6 +79,7 @@ class I18nState {
     this.dict = d;
     this.locale = locale;
     document.documentElement.lang = locale;
+    this.markLoaded();
   }
 
   t(key: string, vars?: Record<string, string | number>): string {
