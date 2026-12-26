@@ -77,7 +77,7 @@ export function takeRecheckMark(): boolean {
 }
 
 /** The Sign in link that returns to the given path afterwards. Every in-app sign-in link must be built here: the server
- *  (ssoStart in internal/app/sso.go) treats a start with next=/ and no back=1 as the hub launcher and lands on /account. */
+ *  (ssoStart in internal/app/sso.go) treats a start with next=/ and no back=1 as the hub launcher and lands on /dashboard. */
 export function signInHref(path: string): string {
   return '/auth/sso?back=1&next=' + encodeURIComponent(path);
 }

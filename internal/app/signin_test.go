@@ -73,13 +73,14 @@ func TestClipKeepsUTF8Valid(t *testing.T) {
 // Sign in link returns to the page it came from. Only local paths are ever used.
 func TestSignInLanding(t *testing.T) {
 	for _, tc := range []struct{ name, start, want string }{
-		{"launcher, hub default next=/", "/auth/sso?next=%2F", "/account?_rc=1"},
-		{"launcher, no next", "/auth/sso", "/account?_rc=1"},
-		{"launcher, account", "/auth/sso?next=%2Faccount", "/account?_rc=1"},
+		{"launcher, hub default next=/", "/auth/sso?next=%2F", "/dashboard?_rc=1"},
+		{"launcher, no next", "/auth/sso", "/dashboard?_rc=1"},
+		{"launcher, old account address", "/auth/sso?next=%2Faccount", "/dashboard?_rc=1"},
+		{"launcher, dashboard", "/auth/sso?next=%2Fdashboard", "/dashboard?_rc=1"},
 		{"launcher, deep page", "/auth/sso?next=%2Fgenerate", "/generate"},
 		{"Sign in on the home page", "/auth/sso?back=1&next=%2F", "/"},
 		{"Sign in on /split", "/auth/sso?back=1&next=%2Fsplit", "/split"},
-		{"foreign next from the launcher", "/auth/sso?next=" + url.QueryEscape("https://evil.example.com/"), "/account?_rc=1"},
+		{"foreign next from the launcher", "/auth/sso?next=" + url.QueryEscape("https://evil.example.com/"), "/dashboard?_rc=1"},
 		{"foreign next from a page", "/auth/sso?back=1&next=%2F%2Fevil.example.com", "/"},
 	} {
 		_, srv := newTestApp(t, true)

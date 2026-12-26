@@ -1,4 +1,4 @@
-// The family announcement card at the top of the signed-in dashboard (/account).
+// The family announcement card at the top of the signed-in dashboard (/dashboard).
 // The text comes from the hub through this app's own server (GET /api/v1/announcement, see internal/app/announce.go):
 // one source for every HOP app, nothing written in this code. No item, no card, no gap.
 // Closing a card hides it for 7 days in this browser, under the key "ann-<id>"; a critical notice cannot be closed.

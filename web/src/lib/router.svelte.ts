@@ -11,7 +11,7 @@ export function normalize(p: string): string {
   return ALIASES[clean] ?? clean;
 }
 
-// an old bookmark (or the sign-in, which still lands on /account) shows /dashboard in the address bar
+// an old bookmark to /account shows /dashboard in the address bar
 if (ALIASES[location.pathname.replace(/\/+$/, '')]) history.replaceState(history.state, '', normalize(location.pathname) + location.search + location.hash);
 
 export const route = $state({ path: normalize(location.pathname) });

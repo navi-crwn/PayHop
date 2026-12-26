@@ -93,7 +93,7 @@ var privatePrefixes = []string{"/api/", "/auth/", "/hop/", "/account", "/dashboa
 
 // appRoutes are the extension-less addresses the browser app owns: the public
 // pages above plus "/" and the private "/dashboard" (and its old address
-// "/account", where the sign-in still lands) — exactly the ROUTES of
+// "/account", kept for old bookmarks) — exactly the ROUTES of
 // web/src/lib/router.svelte.ts. Any other extension-less address is not part of
 // the app and is answered with a real 404 (see shell).
 var appRoutes = func() map[string]bool {
