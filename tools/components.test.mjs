@@ -125,7 +125,7 @@ test('generator, signed in, saving off on the server: says so instead of showing
 
 test('privacy and terms are dated and mention what is stored', () => {
   const priv = html(Legal, { kind: 'priv' });
-  assert.match(priv, /Last updated 2026-11-16/);
+  assert.match(priv, /Last updated 2026-12-27/);
   assert.match(priv, /AES-256-GCM/);
   assert.match(priv, /never stores card numbers/);
   const terms = html(Legal, { kind: 'terms' });
