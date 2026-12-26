@@ -296,5 +296,11 @@
   "gen.fill": "Fill in the fields to make your QR code.",
   "gen.fix_field": "Check “{field}” to see the code.",
   "gen.why_fix": "Fill in the form first: the code is not ready yet.",
-  "gen.why_consent": "Tick the box above to save."
+  "gen.why_consent": "Tick the box above to save.",
+  "dash.guest_title": "Your PayHop dashboard",
+  "dash.guest_p": "Making a payment QR and splitting a bill work without an account. Sign in with your HOP ID if you also want PayHop to remember things for you:",
+  "dash.guest_methods": "Payment methods you use often, so you don't type them again.",
+  "dash.guest_history": "A history of the bills you chose to keep.",
+  "dash.guest_private": "Both are encrypted, private to your account, and can be deleted at any time.",
+  "dash.guest_nosso": "This PayHop is not connected to a HOP ID site, so signing in is not available here."
 }

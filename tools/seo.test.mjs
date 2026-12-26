@@ -5,25 +5,26 @@ import { readFileSync, existsSync } from 'node:fs';
 
 const rd = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const router = rd('web/src/lib/router.svelte.ts');
+const PRIVATE = ['/dashboard', '/account'];
 const routes = [...router.match(/ROUTES = \[([^\]]+)\]/)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
 
 test('index.html carries the canonical address of the home page', () => {
   assert.match(rd('web/index.html'), /<link rel="canonical" href="https:\/\/pay\.hel\.ink\/">/);
 });
 
-test('sitemap.xml is written by the server (pages.go) from the public pages, which are exactly the routes but /account', () => {
+test('sitemap.xml is written by the server (pages.go) from the public pages, which are exactly the routes but the dashboard', () => {
   assert.ok(!existsSync(new URL('../web/public/sitemap.xml', import.meta.url)), 'a static sitemap.xml would hide the one with the language alternates');
   const go = rd('internal/app/pages.go');
   const pages = [...go.slice(go.indexOf('var publicPages'), go.indexOf('var privatePrefixes')).matchAll(/Path: "([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual([...pages].sort(), routes.filter((r) => r !== '/account').sort());
+  assert.deepEqual([...pages].sort(), routes.filter((r) => !PRIVATE.includes(r)).sort());
   // pages.go answers every other extension-less address with a real 404; only ROUTES stays 200
-  assert.ok(routes.includes('/account'), '/account stays a route of the app: pages.go serves it the bare shell with a 200');
+  for (const p of PRIVATE) assert.ok(routes.includes(p), p + ' stays a route of the app: pages.go serves it the bare shell with a 200');
 });
 
 test('robots.txt points at the sitemap and keeps crawlers out of private paths', () => {
   const r = rd('web/public/robots.txt');
   assert.match(r, /^Sitemap: https:\/\/pay\.hel\.ink\/sitemap\.xml$/m);
-  for (const p of ['/account', '/api/', '/auth/', '/hop/']) assert.match(r, new RegExp('^Disallow: ' + p + '$', 'm'));
+  for (const p of ['/account', '/dashboard', '/api/', '/auth/', '/hop/']) assert.match(r, new RegExp('^Disallow: ' + p + '$', 'm'));
 });
 
 // ---- round 2: the page the server writes (internal/app/pages.go) and the app (App.svelte, Home, Legal, brand.ts) must not drift apart
@@ -39,7 +40,7 @@ const appHead = {};
 for (const m of rd('web/src/App.svelte').match(/const PAGE_HEAD[^{]*\{([\s\S]*?)\n  \};/)[1].matchAll(/'([^']+)':\s*\['([^']+)',\s*'([^']+)'\]/g)) appHead[m[1]] = { title: m[2], desc: m[3] };
 
 test('the title table in App.svelte and the one in pages.go name the same keys for every public route', () => {
-  assert.deepEqual(Object.keys(goHead).sort(), routes.filter((r) => r !== '/account').sort(), 'pages.go writes every public route');
+  assert.deepEqual(Object.keys(goHead).sort(), routes.filter((r) => !PRIVATE.includes(r)).sort(), 'pages.go writes every public route');
   for (const [path, g] of Object.entries(goHead)) {
     if (path === '/') {
       // the home page: the app sets app.title and app.desc, and the server keeps what index.html says, which must be the same words
@@ -77,4 +78,13 @@ test('the dark tokens for readers without scripts equal the dark theme tokens', 
   const dark = /:root\[data-theme="dark"\] \{([^}]*)\}/.exec(css)[1];
   const media = /:root:not\(\[data-theme\]\) \{([^}]*)\}/.exec(css)[1];
   assert.deepEqual(tokens(media), tokens(dark));
+});
+
+test('the dashboard lives at /dashboard, like the other HOP apps; /account is an alias (PH2-03)', () => {
+  assert.match(router, /ALIASES[^=]*= \{ '\/account': '\/dashboard' \}/);
+  assert.match(router, /history\.replaceState\(history\.state, '', normalize\(location\.pathname\)/, 'an old /account address shows /dashboard');
+  const app = rd('web/src/App.svelte');
+  assert.ok(!app.includes("'/account'") && !app.includes('"/account"'), 'App.svelte links only to /dashboard');
+  assert.ok(app.includes('href="/dashboard" aria-current'), 'the sidebar "Dashboard" opens /dashboard');
+  assert.ok(app.includes('id="guestDash"') && app.includes("t('dash.guest_p')"), 'a guest gets an explanation, not a bare "Sign in" heading');
 });

@@ -6,7 +6,7 @@
 export const FEEDBACK_APP = 'payhop';
 
 // Screen names are fixed per route, so what the person is looking at never reaches the hub: no ids, queries or fragments.
-const SCREENS = { '/': 'home', '/generate': 'generate', '/split': 'split', '/account': 'dashboard', '/changelog': 'changelog', '/terms': 'terms', '/privacy': 'privacy' };
+const SCREENS = { '/': 'home', '/generate': 'generate', '/split': 'split', '/dashboard': 'dashboard', '/account': 'dashboard', '/changelog': 'changelog', '/terms': 'terms', '/privacy': 'privacy' };
 
 export function screenName(path) {
   const p = String(path ?? '').split(/[?#]/)[0].replace(/\/+$/, '') || '/';

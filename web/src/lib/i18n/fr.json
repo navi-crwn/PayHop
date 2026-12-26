@@ -296,5 +296,11 @@
   "gen.fill": "Remplissez les champs pour créer votre code QR.",
   "gen.fix_field": "Vérifiez « {field} » pour voir le code.",
   "gen.why_fix": "Remplissez d’abord le formulaire : le code n’est pas encore prêt.",
-  "gen.why_consent": "Cochez la case ci-dessus pour enregistrer."
+  "gen.why_consent": "Cochez la case ci-dessus pour enregistrer.",
+  "dash.guest_title": "Votre tableau de bord PayHop",
+  "dash.guest_p": "Créer un QR de paiement et partager une addition fonctionnent sans compte. Connectez-vous avec votre HOP ID si vous voulez aussi que PayHop retienne certaines choses pour vous :",
+  "dash.guest_methods": "Les moyens de paiement que vous utilisez souvent, pour ne pas les retaper.",
+  "dash.guest_history": "Un historique des factures que vous choisissez de garder.",
+  "dash.guest_private": "Les deux sont chiffrés, réservés à votre compte et supprimables à tout moment.",
+  "dash.guest_nosso": "Ce PayHop n’est relié à aucun site HOP ID : la connexion n’est donc pas disponible ici."
 }

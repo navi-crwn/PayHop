@@ -75,7 +75,7 @@
     void locale;
     document.querySelector('link[rel="canonical"]')?.setAttribute('href', 'https://' + BRAND.host + (p === '/' ? '/' : p) + (q && q !== 'en' ? '?lang=' + q : ''));
     let robots = document.querySelector('meta[name="robots"]');
-    if (route.path === '/account') {
+    if (route.path === '/dashboard') {
       if (!robots) {
         robots = document.createElement('meta');
         robots.setAttribute('name', 'robots');
@@ -171,14 +171,14 @@
   // the sidebar is the way back); guests and search engines get the public frame
   const dash = $derived(signedIn && known(path) && path !== '/');
   // the logo and the "back" button lead a signed-in person to the dashboard, a guest to the public start page
-  const homeHref = $derived(signedIn ? '/account' : '/');
+  const homeHref = $derived(signedIn ? '/dashboard' : '/');
   const hubHref = $derived(signedIn && account.hubUrl ? account.hubUrl.replace(/\/+$/, '') + '/dashboard' : HUB);
   // the Feedback link opens the HOP ID form in a new tab; with no hub address it is empty and nothing is drawn
   const feedback = $derived(feedbackUrl(account.hubUrl, path, account.version));
   const others = FAMILY;
   const here = (p: string) => (path === p ? 'page' : undefined);
   // the page title the dashboard bar shows (keys that already exist; each page keeps its own heading below)
-  const TITLE: Record<string, string> = { '/account': 'nav.dashboard', '/generate': 'nav.generate', '/split': 'nav.split', '/changelog': 'cl.title', '/terms': 'terms.t', '/privacy': 'priv.t' };
+  const TITLE: Record<string, string> = { '/dashboard': 'nav.dashboard', '/generate': 'nav.generate', '/split': 'nav.split', '/changelog': 'cl.title', '/terms': 'terms.t', '/privacy': 'priv.t' };
 </script>
 
 <svelte:document onclick={onDocClick} onkeydown={onDocKey} />
@@ -218,7 +218,7 @@
       <summary aria-label={t('top.account')}><span class="av">{initials(account.name, account.email)}</span><span class="acct-name">{account.name || account.email}</span></summary>
       <div class="acct-menu">
         <span class="em">{account.email}</span>
-        <a href="/account">{t('nav.dashboard')}</a>
+        <a href="/dashboard">{t('nav.dashboard')}</a>
         <a href={hubHref} rel="noopener">{t('top.hub')}</a>
         <a href={account.logoutUrl || '/auth/sso/logout'}>{t('top.signout')}</a>
       </div>
@@ -235,9 +235,23 @@
   {:else if path === '/changelog'}<Changelog />
   {:else if path === '/terms'}<Legal kind="terms" />
   {:else if path === '/privacy'}<Legal kind="priv" />
-  {:else if path === '/account'}
+  {:else if path === '/dashboard'}
     {#if signedIn}<Dashboard />{:else if account.ready}
-      <div class="wrap nf"><h1>{t('top.signin')}</h1><a class="btn btn--primary" href={signInHref('/account')}>{t('top.signin')}</a></div>
+      <!-- a guest on the dashboard address: what an account adds, and that nothing else needs one -->
+      <div class="wrap page" id="guestDash">
+        <div class="page-head"><h1>{t('dash.guest_title')}</h1><p>{t('dash.guest_p')}</p></div>
+        <ul class="guest-list">
+          <li>{t('dash.guest_methods')}</li>
+          <li>{t('dash.guest_history')}</li>
+          <li>{t('dash.guest_private')}</li>
+        </ul>
+        <div class="actions">
+          {#if account.sso}<a class="btn btn--primary" id="guestSignin" href={signInHref('/dashboard')}>{t('top.signin')}</a>{/if}
+          <a class="btn btn--outline" href="/generate">{t('nav.generate')}</a>
+          <a class="btn btn--outline" href="/split">{t('nav.split')}</a>
+        </div>
+        {#if !account.sso}<p class="hint">{t('dash.guest_nosso')}</p>{/if}
+      </div>
     {/if}
   {:else}
     <div class="wrap nf"><h1>{t('nf.title')}</h1><a class="btn btn--outline" href={homeHref}>{t('nf.back')}</a></div>
@@ -253,7 +267,7 @@
     <aside class="shell-side" id="shell-side" aria-label={t('side.menu')}>
       <a class="shell-brand" href={homeHref}><img src={BRAND.mark} alt="" width="26" height="26"><span class="pname hop-name-payhop">{BRAND.name}</span></a>
       <nav class="shell-nav" aria-label={t('side.menu')}>
-        <a href="/account" aria-current={here('/account')}><Icon name="home" />{t('nav.dashboard')}</a>
+        <a href="/dashboard" aria-current={here('/dashboard')}><Icon name="home" />{t('nav.dashboard')}</a>
         <a href="/generate" aria-current={here('/generate')}><Icon name="qr" />{t('nav.generate')}</a>
         <a href="/split" aria-current={here('/split')}><Icon name="split" />{t('nav.split')}</a>
       </nav>
