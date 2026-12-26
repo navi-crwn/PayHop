@@ -20,6 +20,8 @@ What changed in PayHop, newest release first. Each entry says what changed, wher
 - **Dashboard for visitors.** A visitor who opens the dashboard address now sees what an account adds (saved payment methods and a bill history, both encrypted and deletable), with buttons to sign in, make a payment QR or split a bill. Before, the page showed only a "Sign in" heading with no explanation.
 - **Split a bill, items.** The name and price of an item can now be changed right in the list. Before, a wrong price meant removing the item and adding it again.
 - **Plain field names.** Payment QR fields now say what they are: "Account number (IBAN)", "Bank code (SWIFT/BIC, optional)", "UPI ID (looks like name@bank)", "Bank code (6 digits)", "Your Solana wallet address" and "Token (leave empty to receive SOL)", and the EPC SEPA button reads "EU bank transfer (SEPA)". Error messages for these fields say what to do ("Copy it again from your wallet") instead of naming checksums, bytes or base58. The yellow badge on each code now reads "Check with a small amount first" instead of "Not tested in a wallet yet".
+### Changed
+- install.sh: choose "join an existing HOP hub" or "install the HOP hub with PayHop" (and pick other apps); --hub standalone is not offered any more and says what to use instead. PayHop adds itself at the hub with php artisan hop:app-add (no more tinker lines or hand-edited hub .env) and joins family.list; before an install that ran on its own joins, it says what changes for sign-in and copies the database (INST-06, INST-08, INST-09). update.sh keeps a standalone install running and offers to join a hub; uninstall.sh takes PayHop off the hub (INST-13).
 
 ## [0.0.7] - 2026-11-16 - A Feedback link to the HOP ID form
 
