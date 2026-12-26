@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { build } from './pay/index.js';
-import { SAMPLES, SAMPLE_NAME, SAMPLE_ID_KEYS, FALLBACK_FORMAT, hasSample, sampleValues, isSample, livePayload, samplePayload, pngText } from './sample.js';
+import { build, checkCrc } from './pay/index.js';
+import { FORMAT_DEFS } from './formats.ts';
+import { SAMPLES, SAMPLE_NAME, SAMPLE_ID_KEYS, hasSample, sampleValues, isSample, livePayload, samplePayload, pngText } from './sample.js';
 import { methodBody, billBody } from './saved-model.js';
 import { qrPng, wrapLines } from './qr.ts';
 
@@ -14,8 +15,9 @@ test("every sample value passes the format's own build()", () => {
   for (const [fmt, vals] of Object.entries(SAMPLES)) {
     const out = build(fmt, vals);
     assert.ok(out.payload.length > 0, fmt);
-    assert.equal(out.display.receiverName, SAMPLE_NAME, fmt + ' pays "DEMO: do not pay"');
-    assert.deepEqual(out.warnings, [], fmt + ' builds without a warning');
+    assert.match(out.display.receiverName, /demo/i, fmt + ' names a visibly fake receiver');
+    // PromptPay always says the name is not in the code; nothing else may warn
+    assert.deepEqual(out.warnings.filter((w) => w !== 'name_not_in_code'), [], fmt + ' builds without a warning');
   }
 });
 
@@ -62,15 +64,31 @@ test('what the page hands to the PNG: the marker only in sample mode, and the pa
   assert.ok(rd('./pages/Split.svelte').includes('livePayload(exampleOn, out.payload)'), 'each person on /split gets the same');
 });
 
-test('only formats with a documented example have a sample; the sample button falls back to a format that has one', () => {
-  assert.deepEqual(Object.keys(SAMPLES), ['epc']);
-  assert.ok(hasSample(FALLBACK_FORMAT));
-  for (const f of ['paypal', 'cashapp', 'venmo', 'solana', 'upi', 'promptpay', 'vietqr']) assert.equal(hasSample(f), false, f);
+test('every format has its own sample, so the sample button never switches to another format (PH2-01)', () => {
+  for (const f of FORMAT_DEFS) {
+    assert.equal(hasSample(f.id), true, f.id);
+    assert.ok(SAMPLE_ID_KEYS[f.id]?.length, f.id + ' says which fields name the receiver');
+    assert.equal(isSample(f.id, sampleValues(f.id)), true, f.id + ' is recognised as a sample');
+  }
   assert.equal(hasSample('constructor'), false);
-  assert.deepEqual(sampleValues('paypal'), {});
+  assert.deepEqual(sampleValues('nope'), {});
   const c = sampleValues('epc');
   c.iban = 'changed';
   assert.equal(SAMPLES.epc.iban, 'DE89 3704 0044 0532 0130 00', 'a copy, not the table');
+  const page = rd('./pages/Generate.svelte');
+  assert.ok(!page.includes('FALLBACK'), 'no fallback format any more');
+  assert.ok(page.includes('vals[fmt] = { ...vals[fmt], ...sampleValues(fmt) }'), 'loadSample fills the chosen format');
+});
+
+test('no sample code is payable: links are broken, EMVCo checksums fail, EPC loses its service tag', () => {
+  for (const f of Object.keys(SAMPLES)) {
+    const real = build(f, sampleValues(f)).payload;
+    const s = livePayload(true, real);
+    assert.notEqual(s, real, f);
+    assert.equal(s.split(NL)[0], 'SAMPLE-NOT-PAYABLE', f);
+    assert.ok(!/^(https?:|upi:|solana:|venmo:|BCD)/.test(s), f + ' does not start like a payment');
+    if (checkCrc(real)) assert.equal(checkCrc(s), false, f + ': the EMVCo checksum no longer matches');
+  }
 });
 
 test('sample mode: on for the sample, on while any identity value remains, off when all are replaced or cleared', () => {
@@ -83,7 +101,7 @@ test('sample mode: on for the sample, on while any identity value remains, off w
   assert.equal(isSample('epc', { ...s, name: 'Ana', iban: 'GB82 WEST 1234 5698 7654 32' }), false, 'every identity value replaced');
   assert.equal(isSample('epc', { name: '', iban: '', bic: '', amount: '', reference: '' }), false, 'cleared');
   assert.equal(isSample('epc', { name: 'Ana', iban: '', amount: '10.00', reference: 'SAMPLE' }), false, 'only the amount and reference match');
-  assert.equal(isSample('paypal', { user: SAMPLE_NAME }), false);
+  assert.equal(isSample('paypal', { user: 'someone' }), false);
   assert.deepEqual(SAMPLE_ID_KEYS.epc, ['name', 'iban']);
 });
 

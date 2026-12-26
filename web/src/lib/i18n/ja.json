@@ -279,7 +279,6 @@
   "home.holds_promptpay": "携帯電話番号と任意の金額を持つタイの QR",
   "home.holds_vietqr": "銀行口座（BIN と番号）宛ての VietQR（金額は任意）",
   "gen.sample_btn": "サンプルデータで試す",
-  "gen.sample_other": "ドキュメントに例の値があるのは EPC SEPA だけなので、サンプルはその形式に入力されます。",
   "sample.badge": "サンプル：実在の口座ではありません。支払わないでください。",
   "sample.clear": "サンプルを消す",
   "sample.nosave": "これはサンプルデータです。保存はできず、履歴にも追加されません。",

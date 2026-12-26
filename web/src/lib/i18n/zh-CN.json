@@ -279,7 +279,6 @@
   "home.holds_promptpay": "含手机号码和可选金额的泰国二维码",
   "home.holds_vietqr": "转到银行账户（BIN + 账号）的 VietQR，金额可选",
   "gen.sample_btn": "使用示例数据试试",
-  "gen.sample_other": "只有 EPC SEPA 有文档公开的示例值，因此示例会填入该格式。",
   "sample.badge": "示例：并非真实账户。请勿付款。",
   "sample.clear": "清除示例",
   "sample.nosave": "这是示例数据，无法保存，也不会加入你的历史记录。",

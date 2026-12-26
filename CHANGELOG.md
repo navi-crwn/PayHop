@@ -4,6 +4,9 @@ What changed in PayHop, newest release first. Each entry says what changed, wher
 
 ## [Unreleased]
 
+### Changed
+- **Payment QR, "Try with sample data".** The button now fills a sample for the format you picked, for example a PromptPay sample when PromptPay is chosen. Before, it quietly switched you to EU bank transfer (SEPA) with a German example, because that was the only format with a sample. Every sample code is still impossible to pay: the code carries a "SAMPLE-NOT-PAYABLE" line that banking and wallet apps refuse, and the names say "DEMO: do not pay".
+
 ## [0.0.7] - 2026-11-16 - A Feedback link to the HOP ID form
 
 ### Added

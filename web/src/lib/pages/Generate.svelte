@@ -8,7 +8,7 @@
   import { account, signInHref } from '../account.svelte';
   import { saved, loadSaved, saveMethod, saveBill } from '../saved.svelte';
   import { methodBody, methodTitle, applyMethod, billBody, errorKey } from '../saved-model.js';
-  import { isSample, hasSample, sampleValues, FALLBACK_FORMAT, livePayload, pngText } from '../sample.js';
+  import { isSample, hasSample, sampleValues, livePayload, pngText } from '../sample.js';
   import Icon from '../Icon.svelte';
 
   const t = (k: string, v?: Record<string, string | number>) => i18n.t(k, v);
@@ -40,10 +40,10 @@
   // Sample mode: on while the form holds a documented example value that says who gets paid (lib/sample.js).
   // Nothing about it is stored: a reload starts empty, and a sample can be neither saved nor added to the history.
   const sample = $derived(isSample(fmt, vals[fmt]));
+  // the sample fills the format you picked: every format has one (lib/sample.js)
   function loadSample() {
-    const f = hasSample(fmt) ? fmt : FALLBACK_FORMAT;
-    fmt = f;
-    vals[f] = { ...vals[f], ...sampleValues(f) };
+    if (!hasSample(fmt)) return;
+    vals[fmt] = { ...vals[fmt], ...sampleValues(fmt) };
     touched = {};
     confirmed = false;
     saveMsg = null;
@@ -177,7 +177,6 @@
         <div class="sample-row">
           <button type="button" class="btn btn--outline btn--sm" id="sampleBtn" onclick={loadSample}><Icon name="qr" />{t('gen.sample_btn')}</button>
           {#if sample}<button type="button" class="btn btn--ghost btn--sm" id="sampleClear" onclick={clearSample}>{t('sample.clear')}</button>{/if}
-          {#if !hasSample(fmt)}<p class="hint" id="sampleOther">{t('gen.sample_other')}</p>{/if}
         </div>
         <div class="fmt-groups">
           {#each ['links', 'bank'] as g}

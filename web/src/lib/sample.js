@@ -1,27 +1,43 @@
 /* Sample data: values for trying the app without a payment method of your own.
 
-   A sample must never be able to send money to a real person, so a format has one only when its own public
-   documentation gives an example value that belongs to nobody:
+   Every format has a sample, so "Try with sample data" fills the format you picked instead of jumping to another one.
+   A sample must never be able to send money to anyone, which is guaranteed by the code, not by the values: in sample
+   mode the QR, the text box, the copy button and the PNG carry samplePayload(), which replaces the first line of the
+   payload (the EPC service tag "BCD") or, for a one-line payload (a link, an EMVCo string), puts a first line in
+   front of it. No banking or wallet app reads either as a payment. The values themselves are visibly fake:
 
-     epc  name "DEMO: do not pay" (ours), IBAN DE89 3704 0044 0532 0130 00: the example the SWIFT IBAN Registry
-          prints for Germany (valid checksum, not an account). No BIC: the field is optional.
+     epc        IBAN DE89 3704 0044 0532 0130 00, the example the SWIFT IBAN Registry prints for Germany (valid checksum,
+                not an account). No BIC: the field is optional.
+     others     handles and names that say "demo, do not pay", the Solana System Program address (owned by no one),
+                and the placeholder numbers already shown in the empty fields.
 
-   No other format has a sample. PayPal.me, Cash App, Venmo, UPI, PromptPay and VietQR name a person's handle, number
-   or account, and the documentation gives only placeholders ("yourusername", "0066xxxxxxxxxx") or none; the Solana
-   Pay specification's example address is a real person's wallet. Those stay empty. Everything here is plain data
-   and plain functions with no DOM; tested in sample.test.mjs. */
+   The receiver name, where a format has one, is "DEMO: do not pay". Everything here is plain data and plain functions
+   with no DOM; tested in sample.test.mjs. */
 
 export const SAMPLE_NAME = 'DEMO: do not pay';
 
 export const SAMPLES = {
-  epc: { name: SAMPLE_NAME, iban: 'DE89 3704 0044 0532 0130 00', bic: '', amount: '10.00', reference: 'SAMPLE' }
+  paypal: { user: 'DemoDoNotPay', currency: 'USD', amount: '10.00' },
+  cashapp: { cashtag: 'DemoDoNotPay', amount: '10.00' },
+  venmo: { user: 'Demo-Do-Not-Pay', amount: '10.00', note: 'SAMPLE' },
+  solana: { recipient: '11111111111111111111111111111111', amount: '0.1', splToken: '', label: SAMPLE_NAME, message: '' },
+  upi: { vpa: 'demo.donotpay@demo', name: SAMPLE_NAME, amount: '250', note: '' },
+  epc: { name: SAMPLE_NAME, iban: 'DE89 3704 0044 0532 0130 00', bic: '', amount: '10.00', reference: 'SAMPLE' },
+  promptpay: { name: SAMPLE_NAME, phone: '081 234 5678', amount: '250' },
+  vietqr: { name: SAMPLE_NAME, bin: '970436', account: '0000000000', amount: '50000' }
 };
 
 /** The fields that say who gets paid. The amount and the reference do not, so typing them does not leave sample mode. */
-export const SAMPLE_ID_KEYS = { epc: ['name', 'iban'] };
-
-/** The format the sample button uses when the chosen format has no sample. */
-export const FALLBACK_FORMAT = 'epc';
+export const SAMPLE_ID_KEYS = {
+  paypal: ['user'],
+  cashapp: ['cashtag'],
+  venmo: ['user'],
+  solana: ['recipient', 'label'],
+  upi: ['vpa', 'name'],
+  epc: ['name', 'iban'],
+  promptpay: ['name', 'phone'],
+  vietqr: ['name', 'account']
+};
 
 export const hasSample = (format) => Object.prototype.hasOwnProperty.call(SAMPLES, format);
 
@@ -42,9 +58,10 @@ export function isSample(format, values) {
 }
 
 /**
- * A sample code must be refused by banking apps. The EPC payload of the sample is complete and its IBAN is valid, so
- * the screen shows a realistic example (the form values still pass build()); the code itself, the raw text and the PNG
- * carry this payload instead: the first line, the EPC service tag "BCD", is replaced, so no banking app reads it.
+ * A sample code must be refused by banking and wallet apps. The sample values pass build(), so the screen shows a
+ * realistic example; the code itself, the raw text and the PNG carry this payload instead: the first line (the EPC
+ * service tag "BCD") is replaced, and a one-line payload (a link or an EMVCo string) gets this line in front of it,
+ * which breaks the link and the EMVCo checksum.
  */
 export const SAMPLE_TAG = 'SAMPLE-NOT-PAYABLE';
 

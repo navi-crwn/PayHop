@@ -279,7 +279,6 @@
   "home.holds_promptpay": "Ein thailändischer QR-Code mit Mobilnummer und optionalem Betrag",
   "home.holds_vietqr": "Ein VietQR auf ein Bankkonto (BIN + Nummer) mit optionalem Betrag",
   "gen.sample_btn": "Mit Beispieldaten ausprobieren",
-  "gen.sample_other": "Nur EPC SEPA hat einen dokumentierten Beispielwert, deshalb füllt das Beispiel dieses Format.",
   "sample.badge": "BEISPIEL: kein echtes Konto. Nicht bezahlen.",
   "sample.clear": "Beispiel entfernen",
   "sample.nosave": "Das sind Beispieldaten. Sie lassen sich nicht speichern und landen nicht in deinem Verlauf.",
