@@ -36,3 +36,12 @@ test('the hub base keeps its origin and drops a trailing slash', () => {
   assert.equal(hubBase('https://hub.example.test/'), 'https://hub.example.test');
   assert.equal(hubBase('http://127.0.0.1:8611'), 'http://127.0.0.1:8611');
 });
+
+test('the footer says "Part of HEL.ink" and links it to the connected hub only', async () => {
+  const { readFileSync } = await import('node:fs');
+  const app = readFileSync(new URL('../App.svelte', import.meta.url), 'utf8');
+  assert.ok(!app.includes('Hop Easy Link'));
+  assert.match(app, /const partHub = \$derived\(hubBase\(account\.hubUrl\)\)/);
+  assert.match(app, /\{#if partHub\}<a href=\{partHub\} rel="noopener">HEL\.ink<\/a>\{:else\}HEL\.ink\{\/if\}/);
+  assert.equal(hubBase(''), '');
+});

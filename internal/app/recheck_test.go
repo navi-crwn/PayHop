@@ -67,7 +67,7 @@ func TestStaleSessionHubHasAnotherAccount(t *testing.T) { // the owner's case
 	state := silentStart(t, c, srv.URL, "/account")
 	restore()
 	res := silentTicket(t, c, srv.URL, state, "2", "Ana", "r-4")
-	if res.Header.Get("Location") != "/account?_rc=1" || meName(t, c, srv.URL) != "Ana" {
+	if res.Header.Get("Location") != "/dashboard?_rc=1" || meName(t, c, srv.URL) != "Ana" {
 		t.Fatalf("switch: %s %v", res.Header.Get("Location"), meName(t, c, srv.URL))
 	}
 	if n, _ := a.db.DeleteSessions("1"); n != 0 {
@@ -78,7 +78,8 @@ func TestStaleSessionHubHasAnotherAccount(t *testing.T) { // the owner's case
 func TestStaleSessionHubSignedOut(t *testing.T) {
 	for _, tc := range []struct{ next, want string }{
 		{"/", "/"}, // the public page stays public
-		{"/account", "/auth/sso?next=%2Faccount"}, // the account page goes to the normal sign-in
+		{"/dashboard", "/auth/sso?next=%2Fdashboard"}, // the dashboard goes to the normal sign-in
+		{"/account", "/auth/sso?next=%2Fdashboard"},   // and so does its old address
 	} {
 		a, srv := newTestApp(t, true)
 		c := noRedirect()

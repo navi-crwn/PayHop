@@ -508,7 +508,7 @@ func TestRejectsOversizedAndOddInput(t *testing.T) {
 
 var _ = db.ErrLimit
 
-// PAYHOP-01: a QRIS merchant code can be saved as a method, and its text (up to the
+// A QRIS merchant code can be saved as a method, and its text (up to the
 // 512 characters EMVCo allows) fits in one field.
 func TestQRISMethodCanBeSaved(t *testing.T) {
 	_, srv, _ := newSavedApp(t)

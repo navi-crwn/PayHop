@@ -67,7 +67,7 @@ test('the limits match the server', () => {
   assert.equal(Number(/KeepBills\s+= (\d+)/.exec(go)[1]), KEEP_BILLS);
 });
 
-test('a greyed Save button always says why (PH2-02)', async () => {
+test('a greyed Save button always says why', async () => {
   const { saveBlockedKey } = await import('./saved-model.js');
   assert.equal(saveBlockedKey({ ready: false, consent: true }), 'gen.why_fix');
   assert.equal(saveBlockedKey({ ready: false, consent: false }), 'gen.why_fix');

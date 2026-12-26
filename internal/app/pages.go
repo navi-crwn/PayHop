@@ -38,7 +38,7 @@ const (
 	brandMark       = "/hop-assets/v9/apps/payhop/mark.svg"
 	brandStillLight = "/hop-assets/v9/home/payhop-light.webp"
 	brandStillDark  = "/hop-assets/v9/home/payhop-dark.webp"
-	legalUpdated    = "2026-11-16"
+	legalUpdated    = "2026-12-27"
 )
 
 type pageItem struct{ Head, Text string }
@@ -93,7 +93,7 @@ var privatePrefixes = []string{"/api/", "/auth/", "/hop/", "/account", "/dashboa
 
 // appRoutes are the extension-less addresses the browser app owns: the public
 // pages above plus "/" and the private "/dashboard" (and its old address
-// "/account", where the sign-in still lands) — exactly the ROUTES of
+// "/account", kept for old bookmarks) — exactly the ROUTES of
 // web/src/lib/router.svelte.ts. Any other extension-less address is not part of
 // the app and is answered with a real 404 (see shell).
 var appRoutes = func() map[string]bool {

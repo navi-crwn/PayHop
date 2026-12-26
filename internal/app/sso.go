@@ -32,8 +32,18 @@ const (
 // tests can move it.
 var recheckAfter = 5 * time.Minute
 
-// The signed-in workspace is the /account page of the browser app.
-const dashboardPath = "/account"
+// The signed-in workspace is the /dashboard page of the browser app. It used to
+// live at /account; a sign-in or re-check that still names that old address is
+// treated as the dashboard (isDashboard) and lands on /dashboard.
+const dashboardPath = "/dashboard"
+
+// isDashboard says whether a local path (with or without a query) is the
+// signed-in dashboard, under its address or the old /account one.
+func isDashboard(p string) bool {
+	p, _, _ = strings.Cut(p, "?")
+	p = strings.TrimRight(p, "/")
+	return p == dashboardPath || p == "/account"
+}
 
 // usedTickets remembers ticket ids until they expire, so each works once.
 type usedTickets struct {
@@ -88,6 +98,9 @@ func (a *App) ssoStart(w http.ResponseWriter, r *http.Request) {
 	if !silent && (next == "" || next == "/") && r.FormValue("back") != "1" {
 		next = dashboardPath
 	}
+	if isDashboard(next) {
+		next = dashboardPath
+	}
 	mark := state + "|" + url.QueryEscape(next)
 	if silent {
 		mark += "|none"
@@ -124,7 +137,7 @@ func (a *App) ssoCallback(w http.ResponseWriter, r *http.Request) {
 		}
 		a.endSession(w, r)
 		http.SetCookie(w, &http.Cookie{Name: ssoCookie, Path: "/auth/", MaxAge: -1})
-		if next == dashboardPath {
+		if isDashboard(next) {
 			http.Redirect(w, r, "/auth/sso?next="+url.QueryEscape(dashboardPath), http.StatusSeeOther)
 		} else {
 			http.Redirect(w, r, safeNext(next), http.StatusSeeOther)
@@ -175,7 +188,7 @@ func (a *App) ssoCallback(w http.ResponseWriter, r *http.Request) {
 	dest := safeNext(next)
 	// ?_rc=1 says "you have just been through the hub". If the session is still not readable
 	// when the page asks for it (cookies blocked), the page shows an error instead of going round again.
-	if silent || dest == dashboardPath {
+	if silent || isDashboard(dest) {
 		if strings.Contains(dest, "?") {
 			dest += "&_rc=1"
 		} else {

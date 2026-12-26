@@ -6,7 +6,7 @@
   let { kind }: { kind: 'terms' | 'priv' } = $props();
   const t = (k: string, v?: Record<string, string>) => i18n.t(k, v);
   // the text changed on this date; bump it whenever the terms or the privacy text change
-  const UPDATED = '2026-11-16';
+  const UPDATED = '2026-12-27';
   // the Feedback sentence is shown only where the Feedback link is: with a hub address
   const hub = $derived(kind === 'priv' ? hubBase(account.hubUrl) : '');
   const parts = $derived(t('priv.p6').split('{link}'));

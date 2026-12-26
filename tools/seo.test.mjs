@@ -27,7 +27,7 @@ test('robots.txt points at the sitemap and keeps crawlers out of private paths',
   for (const p of ['/account', '/dashboard', '/api/', '/auth/', '/hop/']) assert.match(r, new RegExp('^Disallow: ' + p + '$', 'm'));
 });
 
-// ---- round 2: the page the server writes (internal/app/pages.go) and the app (App.svelte, Home, Legal, brand.ts) must not drift apart
+// ---- the page the server writes (internal/app/pages.go) and the app (App.svelte, Home, Legal, brand.ts) must not drift apart
 const goSrc = rd('internal/app/pages.go');
 const table = goSrc.slice(goSrc.indexOf('var publicPages = []publicPage{'), goSrc.indexOf('// privatePrefixes'));
 // per route: the dictionary keys the Go table uses for the title and the description
@@ -80,7 +80,7 @@ test('the dark tokens for readers without scripts equal the dark theme tokens', 
   assert.deepEqual(tokens(media), tokens(dark));
 });
 
-test('the dashboard lives at /dashboard, like the other HOP apps; /account is an alias (PH2-03)', () => {
+test('the dashboard lives at /dashboard, like the other HOP apps; /account is an alias', () => {
   assert.match(router, /ALIASES[^=]*= \{ '\/account': '\/dashboard' \}/);
   assert.match(router, /history\.replaceState\(history\.state, '', normalize\(location\.pathname\)/, 'an old /account address shows /dashboard');
   const app = rd('web/src/App.svelte');
@@ -89,7 +89,7 @@ test('the dashboard lives at /dashboard, like the other HOP apps; /account is an
   assert.ok(app.includes('id="guestDash"') && app.includes("t('dash.guest_p')"), 'a guest gets an explanation, not a bare "Sign in" heading');
 });
 
-test('split offers QRIS for rupiah, PromptPay for baht and VietQR for dong (PAYHOP-01)', async () => {
+test('split offers QRIS for rupiah, PromptPay for baht and VietQR for dong', async () => {
   const split = rd('web/src/lib/pages/Split.svelte');
   const methods = [...split.match(/const METHODS = \[([^\]]+)\]/)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
   const curs = [...split.match(/const CURRENCIES = \[([^\]]+)\]/)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);

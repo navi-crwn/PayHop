@@ -1,4 +1,4 @@
-// PAYHOP-03 and the split result: every code at once, shareable as chat text and as one PNG; items editable; saved methods usable.
+// The split result: every code at once, shareable as chat text and as one PNG; items editable; saved methods usable.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
