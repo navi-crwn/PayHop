@@ -3,7 +3,8 @@
   import { i18n } from '../i18n/index.svelte';
   import en from '../i18n/en.json';
   import { build, HopPayError } from '../pay';
-  import { FORMAT_DEFS, FORMAT_BY_ID, emptyValues, isPristine, showFieldError } from '../formats';
+  import { FORMAT_DEFS, FORMAT_BY_ID, emptyValues, isPristine, showFieldError, defaultFormat } from '../formats';
+  import { readQrFromFile } from '../scan';
   import { makeQr, qrPng } from '../qr';
   import { account, signInHref } from '../account.svelte';
   import { saved, loadSaved, saveMethod, saveBill } from '../saved.svelte';
@@ -14,7 +15,15 @@
   const t = (k: string, v?: Record<string, string | number>) => i18n.t(k, v);
   const ERR = new Set(Object.keys(en).filter((k) => k.startsWith('err.')));
 
-  let fmt = $state('paypal');
+  // Indonesian visitors start on QRIS, everyone else on PayPal.me. The language may load after this page; until the
+  // person picks a format themselves, the start format follows it.
+  let fmt = $state(defaultFormat(i18n.locale));
+  let fmtChosen = false;
+  const pickFmt = (id: string) => { fmt = id; fmtChosen = true; };
+  $effect(() => {
+    const want = defaultFormat(i18n.locale);
+    if (!fmtChosen && want !== fmt && isPristine(def, vals[fmt])) fmt = want;
+  });
   let vals = $state(emptyValues());
   let touched = $state<Record<string, boolean>>({});
   let confirmed = $state(false);
@@ -114,6 +123,24 @@
     return d.amount ? `${d.amount} ${d.currency}${d.token ? ' (' + d.token + ')' : ''}` : '';
   }
 
+  // "Read from a picture": the QR text of a photo or screenshot, read in this tab
+  let scanMsg = $state('');
+  async function scanInto(key: string, e: Event) {
+    const input = e.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    scanMsg = '';
+    try {
+      const text = await readQrFromFile(file);
+      if (!text) { scanMsg = t('scan.none'); return; }
+      vals[fmt][key] = text;
+      touched[fmt + key] = true;
+    } catch {
+      scanMsg = t('scan.none');
+    }
+  }
+
   function slug(s: string): string {
     return s.normalize('NFKD').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase().slice(0, 32) || 'code';
   }
@@ -122,7 +149,7 @@
     const id = Number((e.currentTarget as HTMLSelectElement).value);
     const m = saved.methods.find((x) => x.id === id);
     if (!m || !vals[m.format]) return;
-    fmt = m.format;
+    pickFmt(m.format);
     vals[m.format] = applyMethod(vals[m.format], m);
     touched = {};
     (e.currentTarget as HTMLSelectElement).value = '';
@@ -193,7 +220,7 @@
               <b>{t('fmt.' + g)}</b>
               <div class="opts" role="radiogroup" aria-label={t('fmt.' + g)}>
                 {#each FORMAT_DEFS.filter((f) => f.group === g) as f}
-                  <button type="button" class="toggle" role="radio" aria-checked={f.id === fmt} data-fmt={f.id} onclick={() => (fmt = f.id)}>{f.label}</button>
+                  <button type="button" class="toggle" role="radio" aria-checked={f.id === fmt} data-fmt={f.id} onclick={() => pickFmt(f.id)}>{f.label}</button>
                 {/each}
               </div>
             </div>
@@ -211,6 +238,10 @@
               {:else}
                 <input class="input" class:num={fd.num} id={'f_' + fd.key} required={fd.req || undefined} bind:value={vals[fmt][fd.key]} placeholder={fd.ph} spellcheck="false" autocapitalize="off"
                   inputmode={fd.num ? 'decimal' : undefined} aria-invalid={err ? 'true' : undefined} onblur={() => (touched[fmt + fd.key] = true)}>
+              {/if}
+              {#if fd.scan}
+                <label class="btn btn--outline btn--sm scan-btn"><Icon name="qr" />{t('scan.btn')}<input type="file" accept="image/*" class="vh" id={'scan_' + fd.key} onchange={(e) => scanInto(fd.key, e)}></label>
+                {#if scanMsg}<p class="err" id="scanMsg">{scanMsg}</p>{/if}
               {/if}
               {#if fd.hint}<p class="hint">{t(fd.hint)}</p>{/if}
               {#if err}<p class="err">{err}</p>{/if}

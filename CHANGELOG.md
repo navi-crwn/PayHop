@@ -4,6 +4,11 @@ What changed in PayHop, newest release first. Each entry says what changed, wher
 
 ## [Unreleased]
 
+### Added
+- **QRIS for Indonesia.** Payment QR has a new QRIS format. Pick a photo or screenshot of the QRIS your bank or wallet gave you (or paste its text), type an amount in rupiah, and PayHop makes a QRIS that already holds that amount, so the payer does not have to type it. The merchant details are copied from your code unchanged; PayHop never makes up a merchant number. A code that is incomplete, mistyped or not a QRIS is refused with a plain explanation. The picture is read inside your browser and never uploaded. QRIS methods can be saved like the other formats.
+- **Rupiah first for Indonesian.** When PayHop is in Indonesian, Payment QR starts on QRIS and Split a bill starts in rupiah (IDR), with the example bill in rupiah too. Before, rupiah could be chosen in Split but no payment method could ask for it, so no QR was ever shown.
+- **Split a bill, more methods.** QRIS (rupiah), PromptPay (baht) and VietQR (dong) can now be used to collect each person's share, and baht and dong are in the currency list. The method buttons show only the methods that work with the chosen currency.
+
 ### Changed
 - **Payment QR, "Try with sample data".** The button now fills a sample for the format you picked, for example a PromptPay sample when PromptPay is chosen. Before, it quietly switched you to EU bank transfer (SEPA) with a German example, because that was the only format with a sample. Every sample code is still impossible to pay: the code carries a "SAMPLE-NOT-PAYABLE" line that banking and wallet apps refuse, and the names say "DEMO: do not pay".
 - **Payment QR form.** Required fields now carry a red star, with a "Required fields" note under the form. When the form is still empty, the code panel says "Fill in the fields to make your QR code" instead of asking you to fix a highlighted field that was not highlighted. Once you start typing, the field that is missing or wrong turns red right away and the panel names it, for example "Check “Receiver name” to see the code". Before, nothing turned red until you had left the field.

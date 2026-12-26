@@ -46,7 +46,7 @@
   "home.s1_post": "den bezahlt, den du meinst",
   "home.s1_sub": "Ein falscher Zahlungs-QR lässt sich schwer rückgängig machen. Jede Ansicht stellt den Namen des Empfängers an die erste Stelle.",
   "home.b1_t": "Acht Formate zum Start",
-  "home.b1_p": "Links und Banküberweisungen mit öffentlich bekanntem Aufbau. Bank-QR-Schemata wie QRIS und Pix folgen, sobald wir sie mit echten QR-Codes getestet haben.",
+  "home.b1_p": "Links und Banküberweisungen mit öffentlich bekanntem Aufbau sowie QRIS aus deinem eigenen Händlercode. Weitere Bank-QR-Schemata wie Pix folgen, sobald wir sie mit echten QR-Codes getestet haben.",
   "home.b2_t": "Der Name ist immer sichtbar",
   "home.b2_p": "Vor dem Download bestätigst du den Empfänger. Versteckte und rechts-nach-links-Zeichen in Namen werden entfernt, und der Name steht unter dem QR.",
   "home.b2_chip": "1 verstecktes Zeichen entfernt",
@@ -302,5 +302,18 @@
   "dash.guest_methods": "Zahlungswege, die du oft nutzt, damit du sie nicht neu eintippen musst.",
   "dash.guest_history": "Einen Verlauf der Rechnungen, die du behalten willst.",
   "dash.guest_private": "Beides ist verschlüsselt, nur für dein Konto sichtbar und jederzeit löschbar.",
-  "dash.guest_nosso": "Dieses PayHop ist mit keiner HOP-ID-Seite verbunden, darum ist eine Anmeldung hier nicht möglich."
+  "dash.guest_nosso": "Dieses PayHop ist mit keiner HOP-ID-Seite verbunden, darum ist eine Anmeldung hier nicht möglich.",
+  "f.qris": "Dein QRIS-Code",
+  "f.qris_hint": "Wähle ein Foto oder einen Screenshot des QRIS-Codes, den dir deine Bank oder Wallet gegeben hat, oder füge seinen Text ein. PayHop fügt nur den Betrag hinzu; die Händlerdaten bleiben genau wie in deinem Code.",
+  "f.amount_idr": "Betrag in Rupiah (optional)",
+  "scan.btn": "Aus einem Bild lesen",
+  "scan.none": "In diesem Bild wurde kein QR-Code gefunden. Versuche ein schärferes Foto oder einen Screenshot.",
+  "err.qris_required": "Füge deinen QRIS-Code hinzu: Wähle ein Bild davon oder füge seinen Text ein.",
+  "err.qris_bad": "Das ist kein vollständiger QRIS-Code: Ein Teil fehlt oder wurde verändert. Lies ihn erneut aus dem Bild.",
+  "err.qris_not_qris": "Dieser QR-Code ist kein indonesischer QRIS-Händlercode.",
+  "warn.qris_amount_replaced": "Dein Code hatte schon einen Betrag; er wurde durch deinen ersetzt.",
+  "warn.qris_dynamic": "Das sieht nach einem einmaligen QRIS aus einer Kassen-App aus. Für wiederholte Nutzung nimm den gedruckten (statischen) QRIS des Geschäfts.",
+  "home.where_id": "Indonesien",
+  "home.holds_qris": "Dein eigener QRIS-Händlercode, mit Betrag",
+  "split.no_method": "Keine der Zahlungsarten hier kann bisher {cur} anfordern. Wähle eine andere Währung, um QR-Codes zu bekommen."
 }

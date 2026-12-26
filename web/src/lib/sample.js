@@ -9,12 +9,23 @@
      epc        IBAN DE89 3704 0044 0532 0130 00, the example the SWIFT IBAN Registry prints for Germany (valid checksum,
                 not an account). No BIC: the field is optional.
      others     handles and names that say "demo, do not pay", the Solana System Program address (owned by no one),
-                and the placeholder numbers already shown in the empty fields.
+                the placeholder numbers already shown in the empty fields, and a static QRIS made
+                of zeros (merchant "DEMO DO NOT PAY", NMID ID0000000000000, an acquirer "ID.CO.DEMO.WWW" that does not exist).
 
    The receiver name, where a format has one, is "DEMO: do not pay". Everything here is plain data and plain functions
    with no DOM; tested in sample.test.mjs. */
 
+import { tlv, emvFinish } from './pay/index.js';
+
 export const SAMPLE_NAME = 'DEMO: do not pay';
+
+/** A static QRIS that belongs to no one: every merchant number is zeros. Also the fixture of the QRIS tests. */
+export const SAMPLE_QRIS = emvFinish([
+  tlv('00', '01'), tlv('01', '11'),
+  tlv('26', tlv('00', 'ID.CO.DEMO.WWW') + tlv('01', '9360000000000000000') + tlv('02', '000000000000000') + tlv('03', 'UMI')),
+  tlv('51', tlv('00', 'ID.CO.QRIS.WWW') + tlv('02', 'ID0000000000000') + tlv('03', 'UMI')),
+  tlv('52', '5812'), tlv('53', '360'), tlv('58', 'ID'), tlv('59', 'DEMO DO NOT PAY'), tlv('60', 'JAKARTA'), tlv('61', '10110')
+]);
 
 export const SAMPLES = {
   paypal: { user: 'DemoDoNotPay', currency: 'USD', amount: '10.00' },
@@ -24,7 +35,8 @@ export const SAMPLES = {
   upi: { vpa: 'demo.donotpay@demo', name: SAMPLE_NAME, amount: '250', note: '' },
   epc: { name: SAMPLE_NAME, iban: 'DE89 3704 0044 0532 0130 00', bic: '', amount: '10.00', reference: 'SAMPLE' },
   promptpay: { name: SAMPLE_NAME, phone: '081 234 5678', amount: '250' },
-  vietqr: { name: SAMPLE_NAME, bin: '970436', account: '0000000000', amount: '50000' }
+  vietqr: { name: SAMPLE_NAME, bin: '970436', account: '0000000000', amount: '50000' },
+  qris: { qris: SAMPLE_QRIS, amount: '25000' }
 };
 
 /** The fields that say who gets paid. The amount and the reference do not, so typing them does not leave sample mode. */
@@ -36,7 +48,8 @@ export const SAMPLE_ID_KEYS = {
   upi: ['vpa', 'name'],
   epc: ['name', 'iban'],
   promptpay: ['name', 'phone'],
-  vietqr: ['name', 'account']
+  vietqr: ['name', 'account'],
+  qris: ['qris']
 };
 
 export const hasSample = (format) => Object.prototype.hasOwnProperty.call(SAMPLES, format);

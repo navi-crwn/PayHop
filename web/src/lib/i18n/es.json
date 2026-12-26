@@ -46,7 +46,7 @@
   "home.s1_post": "pague a quien querías",
   "home.s1_sub": "Un QR de pago equivocado es difícil de deshacer. Cada pantalla pone primero el nombre del destinatario.",
   "home.b1_t": "Ocho formatos para empezar",
-  "home.b1_p": "Enlaces y transferencias bancarias de estructura pública. Los esquemas de QR bancario como QRIS y Pix llegarán cuando los probemos con QR reales.",
+  "home.b1_p": "Enlaces y transferencias bancarias de estructura pública, y QRIS a partir de tu propio código de comercio. Otros esquemas de QR bancario como Pix llegarán cuando los probemos con códigos QR reales.",
   "home.b2_t": "El nombre siempre se muestra",
   "home.b2_p": "Antes de descargar, confirmas al destinatario. Los caracteres ocultos y de derecha a izquierda en los nombres se eliminan, y el nombre se imprime bajo el QR.",
   "home.b2_chip": "1 carácter oculto eliminado",
@@ -302,5 +302,18 @@
   "dash.guest_methods": "Los métodos de pago que usas a menudo, para no volver a escribirlos.",
   "dash.guest_history": "Un historial de las cuentas que decidas guardar.",
   "dash.guest_private": "Ambos se cifran, son privados de tu cuenta y puedes borrarlos cuando quieras.",
-  "dash.guest_nosso": "Este PayHop no está conectado a un sitio HOP ID, así que aquí no se puede iniciar sesión."
+  "dash.guest_nosso": "Este PayHop no está conectado a un sitio HOP ID, así que aquí no se puede iniciar sesión.",
+  "f.qris": "Tu código QRIS",
+  "f.qris_hint": "Elige una foto o captura del QRIS que te dio tu banco o billetera, o pega su texto. PayHop solo añade el importe; los datos del comercio quedan tal cual en tu código.",
+  "f.amount_idr": "Importe en rupias indonesias (opcional)",
+  "scan.btn": "Leer desde una imagen",
+  "scan.none": "No se encontró ningún código QR en esta imagen. Prueba con una foto más nítida o una captura.",
+  "err.qris_required": "Añade tu código QRIS: elige una imagen o pega su texto.",
+  "err.qris_bad": "Este no es un código QRIS completo: falta una parte o se cambió. Vuelve a leerlo desde la imagen.",
+  "err.qris_not_qris": "Este código QR no es un código de comercio QRIS de Indonesia.",
+  "warn.qris_amount_replaced": "Tu código ya tenía un importe; se sustituyó por el que escribiste.",
+  "warn.qris_dynamic": "Parece un QRIS de un solo uso de una app de caja. Para usarlo varias veces, usa el QRIS impreso (estático) del comercio.",
+  "home.where_id": "Indonesia",
+  "home.holds_qris": "Tu propio código de comercio QRIS, con el importe añadido",
+  "split.no_method": "Ninguno de estos métodos de pago puede pedir {cur} todavía. Elige otra moneda para obtener códigos QR."
 }

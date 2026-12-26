@@ -25,13 +25,13 @@ const (
 
 	maxBody       = 16 << 10
 	maxFields     = 12
-	maxFieldBytes = 400
+	maxFieldBytes = 512 // the longest value is a QRIS text, which EMVCo caps at 512 characters
 	maxLabel      = 60
 	maxPayload    = 2048
 	maxNote       = 200
 )
 
-var payFormats = map[string]bool{"paypal": true, "cashapp": true, "venmo": true, "solana": true, "upi": true, "epc": true, "promptpay": true, "vietqr": true}
+var payFormats = map[string]bool{"paypal": true, "cashapp": true, "venmo": true, "solana": true, "upi": true, "epc": true, "promptpay": true, "vietqr": true, "qris": true}
 
 type methodPlain struct {
 	Label  string            `json:"label"`

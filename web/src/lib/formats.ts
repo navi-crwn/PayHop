@@ -10,6 +10,7 @@ export interface Field {
   size?: 'narrow' | 'short' | '';
   num?: boolean;
   req?: boolean; // required: marked with * in the form
+  scan?: boolean; // can be read from a picture of a QR code ("Read from a picture")
 }
 
 export interface FormatDef {
@@ -20,6 +21,14 @@ export interface FormatDef {
 }
 
 const CUR = ['USD', 'EUR', 'GBP', 'JPY', 'AUD', 'CAD'];
+
+/** The format and currency a new visitor starts with: QRIS and rupiah for Indonesian, PayPal.me and US dollars otherwise. */
+export function defaultFormat(locale: string): string {
+  return /^id\b/i.test(locale) ? 'qris' : 'paypal';
+}
+export function defaultCurrency(locale: string): string {
+  return /^id\b/i.test(locale) ? 'IDR' : 'USD';
+}
 
 export const FORMAT_DEFS: FormatDef[] = [
   { id: 'paypal', label: 'PayPal.me', group: 'links', fields: [
@@ -66,6 +75,10 @@ export const FORMAT_DEFS: FormatDef[] = [
     { key: 'bin', label: 'f.bin', hint: 'f.bin_hint', ph: '970436', size: 'short', req: true },
     { key: 'account', label: 'f.account', ph: '', size: 'narrow', req: true },
     { key: 'amount', label: 'f.amount_vnd', ph: '50000', size: 'short', num: true }
+  ] },
+  { id: 'qris', label: 'QRIS', group: 'bank', fields: [
+    { key: 'qris', label: 'f.qris', hint: 'f.qris_hint', ph: '000201010211…', size: '', req: true, scan: true },
+    { key: 'amount', label: 'f.amount_idr', ph: '25000', size: 'short', num: true }
   ] }
 ];
 

@@ -15,9 +15,10 @@
     ['UPI', 'in', 'upi'],
     ['EPC SEPA', 'eu', 'epc'],
     ['PromptPay', 'th', 'promptpay'],
-    ['VietQR', 'vn', 'vietqr']
+    ['VietQR', 'vn', 'vietqr'],
+    ['QRIS', 'id', 'qris']
   ];
-  const LATER = ['QRIS', 'Pix', 'PayNow'];
+  const LATER = ['Pix', 'PayNow'];
   const TILES = FAMILY.filter((f) => f.slug !== 'hub');
   const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 

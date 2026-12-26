@@ -3,15 +3,18 @@
   import { i18n } from '../i18n/index.svelte';
   import en from '../i18n/en.json';
   import { build, splitBill, parseAmount, formatMinor, exponent, formats, HopPayError } from '../pay';
-  import { FORMAT_BY_ID, emptyValues } from '../formats';
+  import { FORMAT_BY_ID, emptyValues, defaultCurrency } from '../formats';
+  import { readQrFromFile } from '../scan';
   import { makeQr } from '../qr';
   import { isSample, sampleValues, livePayload } from '../sample.js';
   import Icon from '../Icon.svelte';
 
   const t = (k: string, v?: Record<string, string | number>) => i18n.t(k, v);
   const ERR = new Set(Object.keys(en).filter((k) => k.startsWith('err.')));
-  const CURRENCIES = ['USD', 'EUR', 'GBP', 'JPY', 'INR', 'IDR', 'AUD', 'CAD'];
-  const METHODS = ['paypal', 'cashapp', 'venmo', 'upi', 'epc'];
+  const CURRENCIES = ['USD', 'EUR', 'GBP', 'JPY', 'INR', 'IDR', 'THB', 'VND', 'AUD', 'CAD'];
+  const METHODS = ['qris', 'paypal', 'cashapp', 'venmo', 'upi', 'epc', 'promptpay', 'vietqr'];
+  /** The methods that can ask for this currency (QRIS for rupiah, PromptPay for baht, ...). */
+  const methodsFor = (cur: string) => METHODS.filter((m) => formats[m as keyof typeof formats].currencies.includes(cur));
 
   interface Person { id: string; name: string }
   /** shares: who pays for it, [] = everyone. orphan: everyone it was shared by was removed, so nobody pays for it
@@ -29,35 +32,63 @@
   let priceErr = $state('');
   let tax = $state('');
   let tip = $state('');
-  let currency = $state('USD');
+  // rupiah for Indonesian visitors; the language may load after this page, so follow it until the bill is started
+  let currency = $state(defaultCurrency(i18n.locale));
+  $effect(() => {
+    const want = defaultCurrency(i18n.locale);
+    if (!people.length && !items.length && currency !== want) currency = want;
+  });
   let payerId = $state('');
   let roundTo = $state('0');
   let pick = $state('');
   let method = $state('paypal');
+  // a currency the chosen method cannot ask for: switch to the first method that can (QRIS for IDR), if there is one
+  $effect(() => {
+    const ok = methodsFor(currency);
+    if (ok.length && !ok.includes(method)) method = ok[0];
+  });
+  let scanMsg = $state('');
+  async function scanInto(key: string, e: Event) {
+    const input = e.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    scanMsg = '';
+    try {
+      const text = await readQrFromFile(file);
+      if (text) mvals[method][key] = text;
+      else scanMsg = t('scan.none');
+    } catch {
+      scanMsg = t('scan.none');
+    }
+  }
   let mvals = $state(emptyValues());
 
-  // The example bill: A, B and C share three dishes, A paid, and the method is the documented EPC sample, so the
-  // "QR per person" box shows at once. It is marked as a sample there; nothing here is ever saved.
-  const exampleOn = $derived(method === 'epc' && isSample('epc', mvals.epc));
+  // The example bill: A, B and C share three dishes, A paid, and the method is a sample (lib/sample.js), so the
+  // "QR per person" box shows at once. It is marked as a sample there; nothing here is ever saved. Indonesian visitors
+  // get it in rupiah with the sample QRIS, everyone else in euros with the SEPA sample.
+  const exampleOn = $derived(isSample(method, mvals[method]));
   function loadExample() {
+    const idr = defaultCurrency(i18n.locale) === 'IDR';
     people = ['A', 'B', 'C'].map((name) => ({ id: uid('p'), name }));
     payerId = people[0].id;
-    items = [[t('split.sample_item1'), '45.00'], [t('split.sample_item2'), '35.00'], [t('split.sample_item3'), '20.00']].map(([name, price]) => ({ id: uid('i'), name, price, shares: [] }));
+    const prices = idr ? ['45000', '35000', '20000'] : ['45.00', '35.00', '20.00'];
+    items = [t('split.sample_item1'), t('split.sample_item2'), t('split.sample_item3')].map((name, k) => ({ id: uid('i'), name, price: prices[k], shares: [] }));
     tax = '';
     tip = '';
     roundTo = '0';
     pick = '';
-    currency = 'EUR';
-    method = 'epc';
-    mvals.epc = { ...mvals.epc, ...sampleValues('epc') };
+    currency = idr ? 'IDR' : 'EUR';
+    method = idr ? 'qris' : 'epc';
+    mvals[method] = { ...mvals[method], ...sampleValues(method) };
   }
   function clearExample() {
     people = [];
     items = [];
     payerId = '';
     pick = '';
-    currency = 'USD';
-    mvals.epc = emptyValues().epc;
+    currency = defaultCurrency(i18n.locale);
+    mvals[method] = emptyValues()[method];
   }
   onMount(() => {
     const q = new URLSearchParams(location.search);
@@ -294,15 +325,21 @@
             <h2 style="margin-bottom:8px">{t('split.method_title')}</h2>
             <p class="hint" style="margin:0 0 10px">{t('split.method_hint', { payer: payer?.name ?? '' })}</p>
             <div class="opts" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px" role="radiogroup" aria-label={t('split.method_title')}>
-              {#each METHODS as m}
+              {#each methodsFor(currency) as m}
                 <button type="button" class="toggle" role="radio" aria-checked={m === method} onclick={() => (method = m)}>{FORMAT_BY_ID[m].label}</button>
               {/each}
             </div>
+            {#if !methodsFor(currency).length}<p class="note" id="noMethod">{t('split.no_method', { cur: currency })}</p>{/if}
             <div class="form-grid">
               {#each FORMAT_BY_ID[method].fields.filter((f) => f.key !== 'amount' && f.key !== 'currency' && f.key !== 'note') as fd (method + fd.key)}
                 <div class="field {fd.size ? 'field--' + fd.size : ''}">
                   <label class="lbl" for={'m_' + fd.key}>{t(fd.label)}</label>
                   <input class="input" id={'m_' + fd.key} bind:value={mvals[method][fd.key]} placeholder={fd.ph} spellcheck="false" autocapitalize="off">
+                  {#if fd.scan}
+                    <label class="btn btn--outline btn--sm scan-btn"><Icon name="qr" />{t('scan.btn')}<input type="file" accept="image/*" class="vh" onchange={(e) => scanInto(fd.key, e)}></label>
+                    {#if scanMsg}<p class="err">{scanMsg}</p>{/if}
+                  {/if}
+                  {#if fd.hint && fd.scan}<p class="hint">{t(fd.hint)}</p>{/if}
                 </div>
               {/each}
             </div>

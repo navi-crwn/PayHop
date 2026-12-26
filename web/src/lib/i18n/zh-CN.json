@@ -46,7 +46,7 @@
   "home.s1_post": "付给你想付的人",
   "home.s1_sub": "付错款的二维码很难撤回。每个页面都把收款人的名字放在最前面。",
   "home.b1_t": "先支持八种格式",
-  "home.b1_p": "结构公开的链接和银行转账。QRIS、Pix 等银行二维码方案会在用真实二维码测试之后再支持。",
+  "home.b1_p": "结构公开的链接和银行转账，以及基于你自己商户码的 QRIS。Pix 等其他银行二维码方案会在用真实二维码测试后推出。",
   "home.b2_t": "始终显示名字",
   "home.b2_p": "下载前你需要确认收款人。名字中的隐藏字符和从右到左字符会被移除，名字还会印在二维码下方。",
   "home.b2_chip": "已移除 1 个隐藏字符",
@@ -302,5 +302,18 @@
   "dash.guest_methods": "保存常用的收款方式，无需重复输入。",
   "dash.guest_history": "你选择保留的账单记录。",
   "dash.guest_private": "两者都经过加密，仅属于你的账户，并可随时删除。",
-  "dash.guest_nosso": "此 PayHop 未连接 HOP ID 网站，因此无法在这里登录。"
+  "dash.guest_nosso": "此 PayHop 未连接 HOP ID 网站，因此无法在这里登录。",
+  "f.qris": "你的 QRIS 码",
+  "f.qris_hint": "选择银行或钱包给你的 QRIS 的照片或截图，或粘贴其文字。PayHop 只添加金额，商户信息与原码完全一致。",
+  "f.amount_idr": "金额（印尼盾，可选）",
+  "scan.btn": "从图片读取",
+  "scan.none": "这张图片里没有找到二维码。请换一张更清晰的照片或截图。",
+  "err.qris_required": "请添加你的 QRIS 码：选择它的图片或粘贴其文字。",
+  "err.qris_bad": "这不是完整的 QRIS 码：有部分缺失或被改动。请从图片重新读取。",
+  "err.qris_not_qris": "这个二维码不是印尼的 QRIS 商户码。",
+  "warn.qris_amount_replaced": "你的码中已有金额，已替换为你输入的金额。",
+  "warn.qris_dynamic": "这看起来是收银应用生成的一次性 QRIS。如需重复使用，请使用店铺打印的（静态）QRIS。",
+  "home.where_id": "印度尼西亚",
+  "home.holds_qris": "你自己的 QRIS 商户码，并加上金额",
+  "split.no_method": "这里的收款方式暂时都不支持 {cur}。请选择其他货币以生成二维码。"
 }
