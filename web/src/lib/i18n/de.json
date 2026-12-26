@@ -199,6 +199,7 @@
   "dash.methods_t": "Gespeicherte Zahlungsmethoden",
   "dash.methods_p": "Methoden, die du gespeichert hast. Jede ist auf unserem Server verschlüsselt, und du kannst sie jederzeit löschen.",
   "dash.history_t": "Rechnungsverlauf",
+  "dash.tabs": "Deine gespeicherten Daten",
   "dash.history_p": "Die letzten {n} Rechnungen, die du gespeichert hast.",
   "cl.title": "Änderungsprotokoll",
   "cl.sub": "Was sich in PayHop geändert hat, die neuesten zuerst.",

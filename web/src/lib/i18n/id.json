@@ -199,6 +199,7 @@
   "dash.methods_t": "Metode pembayaran tersimpan",
   "dash.methods_p": "Metode yang Anda pilih untuk disimpan. Masing-masing dienkripsi di server kami dan bisa Anda hapus kapan saja.",
   "dash.history_t": "Riwayat tagihan",
+  "dash.tabs": "Data yang Anda simpan",
   "dash.history_p": "{n} tagihan terakhir yang Anda pilih untuk disimpan.",
   "cl.title": "Catatan perubahan",
   "cl.sub": "Apa yang berubah di PayHop, yang terbaru di atas.",

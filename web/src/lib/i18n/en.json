@@ -199,6 +199,7 @@
   "dash.methods_t": "Saved payment methods",
   "dash.methods_p": "Methods you chose to save. Each one is encrypted on our server and you can delete it at any time.",
   "dash.history_t": "Bill history",
+  "dash.tabs": "Your saved items",
   "dash.history_p": "The last {n} bills you chose to save.",
   "cl.title": "Changelog",
   "cl.sub": "What changed in PayHop, newest first.",

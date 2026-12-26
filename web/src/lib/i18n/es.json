@@ -199,6 +199,7 @@
   "dash.methods_t": "Métodos de pago guardados",
   "dash.methods_p": "Métodos que elegiste guardar. Cada uno se cifra en nuestro servidor y puedes eliminarlo en cualquier momento.",
   "dash.history_t": "Historial de cuentas",
+  "dash.tabs": "Lo que has guardado",
   "dash.history_p": "Las últimas {n} facturas que elegiste guardar.",
   "cl.title": "Registro de cambios",
   "cl.sub": "Qué ha cambiado en PayHop, lo más reciente primero.",
