@@ -90,3 +90,11 @@ test('the split page offers the switch and the clear button, and uses this modul
   assert.ok(split.includes('id="keepDraft"'));
   assert.ok(split.includes('id="clearDraft"'));
 });
+
+test('plain wording: no "extras" in a person line, and the tax-and-tip part only when there is some', () => {
+  const en = JSON.parse(readFileSync(new URL('./i18n/en.json', import.meta.url), 'utf8'));
+  const split = readFileSync(new URL('./pages/Split.svelte', import.meta.url), 'utf8');
+  assert.ok(!/extras/i.test(en['split.items_amt']));
+  assert.ok(!/Round others up to|Interface style/.test(en['split.round'] + en['ui.style']));
+  assert.match(split, /p\.charges \? t\('split\.items_amt'/);
+});

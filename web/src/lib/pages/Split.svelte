@@ -437,7 +437,7 @@
               <div class="res-row">
                 <div>
                   <div class="n">{p.name}{#if isPayer} <span class="chip chip--brand">{t('split.paid_bill')}</span>{/if}</div>
-                  <div class="s num">{t('split.items_amt', { a: money(p.subtotal), b: money(p.charges) })}{#if p.roundingDelta}&nbsp;·&nbsp;{t('split.rounding', { a: (p.roundingDelta > 0 ? '+' : '-') + money(Math.abs(p.roundingDelta)) })}{/if}</div>
+                  <div class="s num">{p.charges ? t('split.items_amt', { a: money(p.subtotal), b: money(p.charges) }) : t('split.items_only', { a: money(p.subtotal) })}{#if p.roundingDelta}&nbsp;·&nbsp;{t('split.rounding', { a: (p.roundingDelta > 0 ? '+' : '-') + money(Math.abs(p.roundingDelta)) })}{/if}</div>
                 </div>
                 <div class="amt num">{money(p.due)}</div>
                 {#if isPayer || p.due <= 0}<span></span>{:else}<button class="btn btn--sm btn--ghost" aria-label={t('split.copy_amount_for', { name: p.name })} onclick={() => copyText(formatMinor(p.due, currency), 'amt' + p.id)}><Icon name="copy" />{copiedWhat === 'amt' + p.id ? t('gen.copied') : t('split.copy_amount')}</button>{/if}

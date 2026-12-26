@@ -348,7 +348,7 @@
     <div class="ft-bottom">
       <span class="ui-switch" role="group" aria-label={t('ui.style')}>{t('ui.style')}
         <button type="button" class="toggle" aria-pressed={ui === 'hop'} onclick={() => setUi('hop')}>{t('ui.default')}</button>
-        <button type="button" class="toggle" id="uiClean" aria-pressed={ui === 'clean'} onclick={() => setUi('clean')}>{t('ui.clean')}</button>
+        <button type="button" class="toggle" id="uiClean" aria-pressed={ui === 'clean'} title={t('ui.clean_hint')} onclick={() => setUi('clean')}>{t('ui.clean')}</button>
       </span>
       <p class="ft-copy">© 2026 navi-crwn · MIT License</p>
     </div>
