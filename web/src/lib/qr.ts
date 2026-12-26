@@ -71,8 +71,39 @@ export function wrapLines(s: string, fits: (x: string) => boolean): string[] {
   return out;
 }
 
+const toPng = (cv: HTMLCanvasElement): Promise<Blob> => new Promise((resolve, reject) => cv.toBlob((b) => (b ? resolve(b) : reject(new Error('png'))), 'image/png'));
+
 /** The PNG people share: the code, then the receiver name and amount PRINTED under it. */
 export function qrPng(text: string, t: PngText): Promise<Blob> {
+  return toPng(qrCanvas(text, t));
+}
+
+/**
+ * One PNG with several codes under each other (Split a bill: every person's code in one picture to send to the group),
+ * each with its own name and amount printed under it, and a title line on top.
+ */
+export function qrSheetPng(title: string, cards: { text: string; t: PngText }[]): Promise<Blob> {
+  const parts = cards.map((c) => qrCanvas(c.text, c.t));
+  const W = Math.max(380, ...parts.map((p) => p.width)), head = 56, gap = 16;
+  const cv = document.createElement('canvas');
+  cv.width = W;
+  cv.height = head + parts.reduce((h, p) => h + p.height + gap, 0);
+  const g = cv.getContext('2d')!;
+  g.fillStyle = '#fff';
+  g.fillRect(0, 0, cv.width, cv.height);
+  g.textAlign = 'center';
+  g.fillStyle = '#12141a';
+  g.font = '700 22px Inter, system-ui, sans-serif';
+  g.fillText(clipToFit(title, (s: string) => g.measureText(s).width <= W - 32), W / 2, 36);
+  let y = head;
+  for (const p of parts) {
+    g.drawImage(p, Math.round((W - p.width) / 2), y);
+    y += p.height + gap;
+  }
+  return toPng(cv);
+}
+
+function qrCanvas(text: string, t: PngText): HTMLCanvasElement {
   const q = makeQr(text);
   const cell = 8,
     pad = 4 * cell,
@@ -114,5 +145,5 @@ export function qrPng(text: string, t: PngText): Promise<Blob> {
   g.font = '500 17px Inter, system-ui, sans-serif';
   g.fillText((t.amount ? t.amount + '  ·  ' : '') + t.scheme + '  ·  ' + t.made, W / 2, top + 56);
   g.fillText(t.check, W / 2, top + 84);
-  return new Promise((resolve, reject) => cv.toBlob((b) => (b ? resolve(b) : reject(new Error('png'))), 'image/png'));
+  return cv;
 }

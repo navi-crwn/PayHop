@@ -175,7 +175,6 @@
   "split.total": "Total",
   "split.charge_tax": "Tax",
   "split.charge_tip": "Tip",
-  "split.qr": "QR",
   "split.pays": "{name} pays {payer}",
   "split.method_title": "Pay the payer with",
   "split.method_hint": "Fill in how {payer} wants to be paid. Each person's QR holds their own share.",
@@ -315,5 +314,16 @@
   "warn.qris_dynamic": "This looks like a one-time QRIS from a cashier app. For repeated use, take the printed (static) QRIS of the shop.",
   "home.where_id": "Indonesia",
   "home.holds_qris": "Your own QRIS merchant code, with the amount added",
-  "split.no_method": "None of the payment methods here can ask for {cur} yet. Pick another currency to get QR codes."
+  "split.no_method": "None of the payment methods here can ask for {cur} yet. Pick another currency to get QR codes.",
+  "split.copy_amount": "Copy amount",
+  "split.copy_amount_for": "Copy the amount {name} pays",
+  "split.copy_summary": "Copy text for the chat",
+  "split.share": "Share…",
+  "split.download_all": "All QR codes as one picture (PNG)",
+  "split.png_one": "Picture (PNG)",
+  "split.sheet_title": "Pay {payer} back · total {total}",
+  "split.sum_head": "Bill split, total {total}:",
+  "split.sum_line": "- {name} pays {payer} {amount}",
+  "split.sum_paid": "{payer} paid the bill.",
+  "split.sum_qr": "To pay, scan your {scheme} code in the picture."
 }
