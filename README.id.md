@@ -28,8 +28,8 @@
 
 ## Fungsinya
 
-- Buat QR pembayaran untuk delapan format. Nama penerima wajib, tampil di samping kode dan dicetak di bawahnya pada PNG; kamu mencentang konfirmasi sebelum bisa mengunduh.
-- Bagi tagihan: orang, item, siapa yang berbagi, pajak dan tip dibagi menurut pesanan, pembulatan ditanggung yang membayar. Jumlah berupa bilangan bulat pasti, sehingga bagian selalu menjumlah ke total.
+- Buat QR pembayaran untuk sembilan format, termasuk QRIS. Nama penerima wajib, tampil di samping kode dan dicetak di bawahnya pada PNG; kamu mencentang konfirmasi sebelum bisa mengunduh.
+- Bagi tagihan: orang, item, siapa yang berbagi, pajak dan tip dibagi menurut pesanan, pembulatan ditanggung yang membayar. Jumlah berupa bilangan bulat pasti, sehingga bagian selalu menjumlah ke total. Hasilnya menampilkan kode QR untuk setiap orang yang perlu membayar, bisa disimpan sebagai gambar, plus teks berisi bagian tiap orang yang bisa kamu salin ke chat.
 - Bekerja offline setelah dimuat, dalam sembilan bahasa, terang dan gelap, dengan halaman statis untuk gerak berkurang.
 - Dengan HOP ID Anda bisa menyimpan metode pembayaran (maksimal 20) dan 200 tagihan terakhir, satu per satu dan hanya setelah mencentang kotak persetujuan. Semuanya dienkripsi di server (AES-256-GCM), hanya untuk akun Anda, dan bisa dihapus kapan saja; tamu tidak pernah menulis apa pun ke server. Penyimpanan tetap mati sampai server punya kunci (`PAYHOP_PROFILE_KEY`, lihat [docs/DEPLOY.md](docs/DEPLOY.md)).
 

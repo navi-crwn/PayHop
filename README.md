@@ -28,8 +28,8 @@
 
 ## What it does
 
-- Make a payment QR for eight formats. The receiver name is required, is shown next to the code and is printed under it in the PNG; you tick a confirmation before you can download.
-- Split a bill: people, items, who shared each one, tax and tip spread by what each person ordered, rounding taken by the person who paid. Amounts are exact integers, so the shares always add up to the total.
+- Make a payment QR for nine formats, including QRIS for Indonesia. The receiver name is required, is shown next to the code and is printed under it in the PNG; you tick a confirmation before you can download.
+- Split a bill: people, items, who shared each one, tax and tip spread by what each person ordered, rounding taken by the person who paid. Amounts are exact integers, so the shares always add up to the total. The result shows a QR code for every person who owes money, ready to save as a picture, and a text with each share that you can copy into a chat.
 - Works offline once loaded, in nine languages, light and dark, with a static page for reduced motion.
 - Signing in with a HOP ID lets you save payment methods (up to 20) and your last 200 bills, one at a time and only after you tick a consent box. They are encrypted on the server (AES-256-GCM), private to your account and can be deleted at any time; guests never write anything to the server. Saving stays off until the server has a key (`PAYHOP_PROFILE_KEY`, see [docs/DEPLOY.md](docs/DEPLOY.md)).
 
