@@ -368,6 +368,63 @@ try {
     check(`short screen ${w}x${h}: the sidebar scrolls by itself if needed and "Part of" ends inside it and on screen`, (r.fits || r.scrolls === 'auto') && r.partBottom <= r.sideBottom + 1 && r.partBottom <= r.vh && r.partTop >= r.sideTop && r.annBottom <= r.partTop + 1, JSON.stringify(r));
     await ctx.close();
   }
+  // ---- dashboard: deleting a method another tab already deleted removes the row; a lost sign-in says so ----
+  {
+    const { ctx, page } = await open({ width: 1440 });
+    await page.waitForSelector('#methods .srows li');
+    await page.route('**/api/v1/saved', (r) => r.fulfill({ json: { ...SAVED, methods: [] } }));
+    await page.route('**/api/v1/methods/1', (r) => r.fulfill({ status: 404, json: { error: 'not_found' } }));
+    await page.click('#methods .srows li button');
+    await page.click('#confirmDelete');
+    await page.waitForTimeout(300);
+    const rows = await page.locator('#methods .srows li').count(), alerts = await page.locator('#dashErr').count();
+    check('dashboard: a method already deleted elsewhere disappears without an error', rows === 0 && alerts === 0, JSON.stringify({ rows, alerts }));
+    await ctx.close();
+  }
+  {
+    const { ctx, page } = await open({ width: 1440 });
+    await page.waitForSelector('#methods .srows li');
+    await page.route('**/api/v1/methods/1', (r) => r.fulfill({ status: 401, json: { error: 'signin' } }));
+    await page.click('#methods .srows li button');
+    await page.click('#confirmDelete');
+    const txt = await page.locator('#dashErr').textContent({ timeout: 3000 }).catch(() => '');
+    check('dashboard: a delete after the sign-in ran out asks to reload, and never says "Could not save"', txt.includes('sign-in needs refreshing') && !txt.includes('save'), txt);
+    await ctx.close();
+  }
+  // ---- split a bill: an item nobody shares any more asks to choose who shares it ----
+  {
+    const { ctx, page } = await open({ width: 1440, path: '/split', member: false });
+    for (const n of ['Ana', 'Budi']) { await page.fill('#newPerson', n); await page.click('#addPerson'); }
+    await page.fill('#newItem', 'Pizza'); await page.fill('#newPrice', '10.00'); await page.click('#addItem');
+    await page.locator('.who-t button', { hasText: 'Ana' }).click();
+    await page.locator('.person', { hasText: 'Ana' }).locator('button').click();
+    const txt = await page.textContent('#result');
+    check('split: an item nobody shares says to choose who shares it, not to add people and items', txt.includes('Choose who shares each item'), txt);
+    await ctx.close();
+  }
+  // ---- split a bill: the only person has no remove button that would do nothing ----
+  {
+    const { ctx, page } = await open({ width: 390, path: '/split', member: false });
+    await page.fill('#newPerson', 'Ana'); await page.click('#addPerson');
+    const one = await page.locator('#people .person button').count();
+    await page.fill('#newPerson', 'Budi'); await page.click('#addPerson');
+    const two = await page.locator('#people .person button').count();
+    check('split: one person has no remove button, two people have one each', one === 0 && two === 2, JSON.stringify({ one, two }));
+    await ctx.close();
+  }
+  // ---- split a bill: the example bill is never kept on the device, even with keeping on ----
+  {
+    const { ctx, page } = await open({ width: 1440, path: '/split', member: false });
+    await page.check('#keepDraft');
+    await page.click('#exampleBtn');
+    await page.waitForSelector('#exampleClear');
+    const kept = await page.evaluate(() => localStorage.getItem('payhop-split-draft'));
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForSelector('#keepDraft');
+    const people = await page.locator('#people .person').count();
+    check('split: the example bill is not written to the device and does not come back after a reload', kept === null && people === 0, JSON.stringify({ kept, people }));
+    await ctx.close();
+  }
 } catch (e) {
   results.push(false);
   console.error('browser: ' + (e?.stack ?? e));

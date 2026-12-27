@@ -32,6 +32,13 @@ Payment QR can make QRIS codes in rupiah, and Split a bill gets more payment met
 - **Plain field names.** Payment QR fields now say what they are: "Account number (IBAN)", "Bank code (SWIFT/BIC, optional)", "UPI ID (looks like name@bank)", "Bank code (6 digits)", "Your Solana wallet address" and "Token (leave empty to receive SOL)", and the EPC SEPA button reads "EU bank transfer (SEPA)". Error messages for these fields say what to do ("Copy it again from your wallet") instead of naming checksums, bytes or base58. The yellow badge on each code now reads "Check with a small amount first" instead of "Not tested in a wallet yet".
 - **Installing on your own server.** The installer now asks whether PayHop should join a HOP hub you already run or install a new HOP hub together with PayHop, and you can pick other apps to add. Installing PayHop on its own (--hub standalone) is no longer offered, and that option now says what to use instead. PayHop registers itself at the hub with php artisan hop:app-add and joins family.list, so there are no tinker lines to type and no hub .env to edit by hand. When an install that used to run on its own joins a hub, the installer first says what changes for signing in and copies the database. Updating keeps a standalone install running and offers to join a hub, and uninstalling takes PayHop off the hub.
 
+### Fixed
+
+- **Split a bill, item nobody shares.** When you remove the only person who shared an item, the result now says to choose who shares the items listed above. Before, it said to add at least one person and one item, even though both were there.
+- **Dashboard, deleting.** Deleting a saved method or bill that you already deleted in another tab or on another device now just removes it from the list. Before, the row stayed and the page said "Could not save. Try again.", which never worked. When your sign-in has run out, the dashboard now asks you to reload the page, and a failed delete or a list that would not load says so instead of talking about saving.
+- **Split a bill, the last person.** When the bill has only one person, their name no longer shows a remove button. Before, the button was there but did nothing, because a bill always needs the person who paid.
+- **Split a bill, example bill.** With "Keep this bill on this device" turned on, the example bill is no longer written to your browser. Before, a reload brought the example back as if it were your own bill, without its sample payment details and without the button to clear it.
+
 ## [0.0.7] - 2026-11-16 - A Feedback link to the HOP ID form
 
 ### Added
