@@ -224,6 +224,7 @@
   "err.percent_format": "Usa un número como 11 o 7.5 (como máximo dos decimales).",
   "warn.spl_decimals_unchecked": "Aquí no se comprueban los decimales propios del token. Una cartera puede rechazar más decimales de los que tiene el token.",
   "split.fix_items": "Corrige los precios y porcentajes marcados para ver quién debe cuánto.",
+  "split.fix_shares": "Elige quién comparte cada artículo de la lista de arriba para ver quién debe cuánto.",
   "terms.t": "Términos",
   "terms.p1": "PayHop crea códigos QR de pago y divide cuentas en tu navegador. No procesa, retiene ni mueve dinero, y no es un banco ni un servicio de pago.",
   "terms.p2": "Eres responsable del nombre, la cuenta y el importe que escribes. Comprueba el nombre del destinatario antes de pagar o compartir un código. Cada formato está marcado como aún no probado en una cartera: escanea primero con un importe pequeño.",

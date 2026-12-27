@@ -224,6 +224,7 @@
   "err.percent_format": "Utilisez un nombre comme 11 ou 7.5 (deux décimales au plus).",
   "warn.spl_decimals_unchecked": "Les décimales propres au jeton ne sont pas vérifiées ici. Un portefeuille peut refuser plus de décimales que le jeton n’en a.",
   "split.fix_items": "Corrigez les prix et pourcentages signalés pour voir qui doit quoi.",
+  "split.fix_shares": "Choisissez qui partage chaque article listé plus haut pour voir qui doit quoi.",
   "terms.t": "Conditions",
   "terms.p1": "PayHop crée des QR de paiement et partage des additions dans votre navigateur. Il ne traite, ne détient et ne déplace aucun argent, et n’est ni une banque ni un service de paiement.",
   "terms.p2": "Vous êtes responsable du nom, du compte et du montant que vous saisissez. Vérifiez le nom du bénéficiaire avant de payer ou de partager un code. Chaque format est marqué comme pas encore testé dans un portefeuille : scannez d’abord avec un petit montant.",

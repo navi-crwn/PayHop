@@ -224,6 +224,7 @@
   "err.percent_format": "Pakai angka seperti 11 atau 7.5 (maksimal dua desimal).",
   "warn.spl_decimals_unchecked": "Jumlah desimal milik token tidak diperiksa di sini. Dompet digital bisa menolak desimal yang lebih banyak dari milik token.",
   "split.fix_items": "Perbaiki harga dan persentase yang ditandai untuk melihat siapa berutang berapa.",
+  "split.fix_shares": "Pilih siapa yang menanggung setiap item yang tercantum di atas untuk melihat siapa berutang berapa.",
   "terms.t": "Ketentuan",
   "terms.p1": "PayHop membuat QR pembayaran dan membagi tagihan di browser Anda. PayHop tidak memproses, menyimpan, atau memindahkan uang, dan bukan bank maupun layanan pembayaran.",
   "terms.p2": "Anda bertanggung jawab atas nama, akun, dan jumlah yang Anda ketik. Periksa nama penerima sebelum membayar atau membagikan kode. Setiap format ditandai belum diuji di dompet digital: pindai dengan jumlah kecil dulu.",

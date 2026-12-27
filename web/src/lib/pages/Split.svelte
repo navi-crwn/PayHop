@@ -89,8 +89,9 @@
       restored = true;
     }
   }
+  // the example bill is never kept: it stays a sample until the person changes it
   $effect(() => {
-    if (keep) saveDraft(store, { people, items, tax, tip, currency, payerId, roundTo, method });
+    if (keep && !exampleOn) saveDraft(store, { people, items, tax, tip, currency, payerId, roundTo, method });
   });
   function toggleKeep(e: Event) {
     keep = (e.currentTarget as HTMLInputElement).checked;
@@ -429,7 +430,7 @@
       <div class="card" aria-live="polite">
         <h2>{t('split.owes')}</h2>
         {#if !calc}
-          <p class="hint" id="result">{parsed.some((p) => p.err) || pctBad ?t('split.fix_items') : t('split.empty')}</p>
+          <p class="hint" id="result">{parsed.some((p) => p.err) || pctBad ? t('split.fix_items') : people.length && items.some((i) => i.orphan) ? t('split.fix_shares') : t('split.empty')}</p>
         {:else}
           <div id="result">
             {#each calc.people as p (p.id)}

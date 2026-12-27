@@ -224,6 +224,7 @@
   "err.percent_format": "Use a number such as 11 or 7.5 (at most two decimals).",
   "warn.spl_decimals_unchecked": "The token's own number of decimals is not checked here. A wallet may refuse more decimals than the token has.",
   "split.fix_items": "Fix the highlighted prices and percentages to see who owes what.",
+  "split.fix_shares": "Choose who shares each item listed above to see who owes what.",
   "terms.t": "Terms",
   "terms.p1": "PayHop makes payment QR codes and splits bills in your browser. It does not process, hold or move money, and it is not a bank or a payment service.",
   "terms.p2": "You are responsible for the name, account and amount you type. Check the receiver name before you pay or share a code. Every format is marked as not tested in a wallet yet: scan with a small amount first.",
