@@ -27,6 +27,7 @@ What changed in PayHop, newest release first. Each entry says what changed, wher
 ### Fixed
 - **Split a bill, item nobody shares.** When you remove the only person who shared an item, the result now says to choose who shares the items listed above. Before, it said to add at least one person and one item, even though both were there.
 - **Dashboard, deleting.** Deleting a saved method or bill that you already deleted in another tab or on another device now just removes it from the list. Before, the row stayed and the page said "Could not save. Try again.", which never worked. When your sign-in has run out, the dashboard now asks you to reload the page, and a failed delete or a list that would not load says so instead of talking about saving.
+- **Split a bill, the last person.** When the bill has only one person, their name no longer shows a remove button. Before, the button was there but did nothing, because a bill always needs the person who paid.
 - **Split a bill, example bill.** With "Keep this bill on this device" turned on, the example bill is no longer written to your browser. Before, a reload brought the example back as if it were your own bill, without its sample payment details and without the button to clear it.
 
 ### Changed

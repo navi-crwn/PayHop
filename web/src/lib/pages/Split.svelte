@@ -357,7 +357,8 @@
         <h2>{t('split.people')}</h2>
         <div class="people" id="people">
           {#each people as p (p.id)}
-            <span class="person">{p.name}<button type="button" aria-label={t('split.remove', { name: p.name })} onclick={() => removePerson(p)}>&times;</button></span>
+            <!-- the last person cannot be removed (someone paid the bill), so there is no button that would do nothing -->
+            <span class="person">{p.name}{#if people.length > 1}<button type="button" aria-label={t('split.remove', { name: p.name })} onclick={() => removePerson(p)}>&times;</button>{/if}</span>
           {/each}
         </div>
         <form class="row" style="margin-top:14px;align-items:flex-end" onsubmit={(e) => { e.preventDefault(); addPerson(); }}>

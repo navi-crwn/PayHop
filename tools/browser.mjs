@@ -402,6 +402,16 @@ try {
     check('split: an item nobody shares says to choose who shares it, not to add people and items', txt.includes('Choose who shares each item'), txt);
     await ctx.close();
   }
+  // ---- split a bill: the only person has no remove button that would do nothing ----
+  {
+    const { ctx, page } = await open({ width: 390, path: '/split', member: false });
+    await page.fill('#newPerson', 'Ana'); await page.click('#addPerson');
+    const one = await page.locator('#people .person button').count();
+    await page.fill('#newPerson', 'Budi'); await page.click('#addPerson');
+    const two = await page.locator('#people .person button').count();
+    check('split: one person has no remove button, two people have one each', one === 0 && two === 2, JSON.stringify({ one, two }));
+    await ctx.close();
+  }
   // ---- split a bill: the example bill is never kept on the device, even with keeping on ----
   {
     const { ctx, page } = await open({ width: 1440, path: '/split', member: false });
