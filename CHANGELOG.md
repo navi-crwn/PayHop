@@ -116,7 +116,8 @@ The first release: payment QR codes and a bill splitter that run in your browser
 ### Fixed
 - **Downloaded picture.** The receiver name printed on the picture is cut at a whole character, never in the middle of an emoji.
 
-[Unreleased]: https://github.com/navi-crwn/PayHop/compare/v0.0.7...HEAD
+[Unreleased]: https://github.com/navi-crwn/PayHop/compare/v0.0.8...HEAD
+[0.0.8]: https://github.com/navi-crwn/PayHop/compare/v0.0.7...v0.0.8
 [0.0.7]: https://github.com/navi-crwn/PayHop/compare/v0.0.6...v0.0.7
 [0.0.6]: https://github.com/navi-crwn/PayHop/compare/v0.0.5...v0.0.6
 [0.0.5]: https://github.com/navi-crwn/PayHop/compare/v0.0.4...v0.0.5
