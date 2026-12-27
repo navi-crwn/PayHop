@@ -28,8 +28,8 @@
 
 ## O que faz
 
-- Cria QR de pagamento em oito formatos. O nome do destinatário é obrigatório, aparece ao lado do código e é impresso sob ele no PNG; você marca uma confirmação antes de baixar.
-- Divide uma conta: pessoas, itens, quem dividiu cada um, imposto e gorjeta pelo que cada um pediu, arredondamento absorvido por quem pagou. Valores são inteiros exatos, então as partes sempre somam o total.
+- Cria QR de pagamento em nove formatos, incluindo QRIS para a Indonésia. O nome do destinatário é obrigatório, aparece ao lado do código e é impresso sob ele no PNG; você marca uma confirmação antes de baixar.
+- Divide uma conta: pessoas, itens, quem dividiu cada um, imposto e gorjeta pelo que cada um pediu, arredondamento absorvido por quem pagou. Valores são inteiros exatos, então as partes sempre somam o total. O resultado mostra um QR code para cada pessoa que deve dinheiro, pronto para salvar como imagem, e um texto com a parte de cada um para copiar num chat.
 - Funciona offline depois de carregar, em nove idiomas, claro e escuro, com página estática para movimento reduzido.
 - Com um HOP ID você pode salvar métodos de pagamento (até 20) e suas últimas 200 cobranças, um item por vez e só depois de marcar uma caixa de consentimento. Eles são criptografados no servidor (AES-256-GCM), privados para a sua conta e podem ser excluídos a qualquer momento; visitantes nunca gravam nada no servidor. O salvamento fica desligado até o servidor ter uma chave (`PAYHOP_PROFILE_KEY`, veja [docs/DEPLOY.md](docs/DEPLOY.md)).
 
