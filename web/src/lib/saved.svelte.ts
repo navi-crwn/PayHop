@@ -74,7 +74,8 @@ export async function loadSaved(): Promise<Result> {
 async function change(method: string, path: string, body?: unknown): Promise<Result> {
   try {
     const r = await call(method, path, body);
-    if (r.status >= 200 && r.status < 300) {
+    // deleting something another tab or device already deleted: it is gone, which is what was asked
+    if ((r.status >= 200 && r.status < 300) || (method === 'DELETE' && r.status === 404)) {
       await loadSaved();
       return { ok: true };
     }

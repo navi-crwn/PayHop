@@ -12,7 +12,9 @@
   type Target = { kind: 'method' | 'bill' | 'all'; id?: number; name?: string };
   let target = $state<Target | null>(null);
   let dlg = $state<HTMLDialogElement>();
-  let failed = $state(false);
+  // the message key of the last thing that went wrong ('' when nothing did)
+  let errKey = $state('');
+  const failKey = (code: string, other: string) => (code === 'signin' ? 'saved.err_signin' : other);
   let busy = $state(false);
 
   // The saved methods and the bill history are two tabs, so a long history no longer makes the page
@@ -35,7 +37,7 @@
   onMount(() => {
     const onHash = () => (tab = fromHash());
     window.addEventListener('hashchange', onHash);
-    void loadSaved().then((r) => (failed = !r.ok));
+    void loadSaved().then((r) => (errKey = r.ok ? '' : failKey(r.code, 'dash.err_load')));
     return () => window.removeEventListener('hashchange', onHash);
   });
 
@@ -57,7 +59,7 @@
     const tg = target;
     const r = tg.kind === 'all' ? await deleteEverything() : tg.kind === 'method' ? await deleteMethod(tg.id!) : await deleteBill(tg.id!);
     busy = false;
-    failed = !r.ok;
+    errKey = r.ok ? '' : failKey(r.code, 'dash.err_delete');
     close();
   }
 </script>
@@ -72,8 +74,8 @@
 
   {#if saved.loaded && !saved.enabled}
     <p class="note" role="status" id="savedOff">{t('saved.off')}</p>
-  {:else if failed}
-    <p class="note" role="alert">{t('saved.err_other')}</p>
+  {:else if errKey}
+    <p class="note" role="alert" id="dashErr">{t(errKey)}</p>
   {/if}
   {#if saved.unreadable > 0}<p class="note" role="status">{t('saved.unreadable', { n: saved.unreadable })}</p>{/if}
 

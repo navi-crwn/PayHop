@@ -257,6 +257,8 @@
   "saved.err_limit": "Ya tienes {n} métodos guardados, el máximo. Elimina uno primero.",
   "saved.err_consent": "Marca primero la casilla de consentimiento.",
   "saved.err_other": "No se pudo guardar. Inténtalo de nuevo.",
+  "dash.err_load": "No se pudo cargar lo que guardaste. Recarga la página para intentarlo de nuevo.",
+  "dash.err_delete": "No se pudo borrar. Inténtalo de nuevo.",
   "saved.encrypted": "Cifrado en el servidor y privado para tu cuenta. No se comparte con otras apps HOP ni con el centro de control.",
   "dash.methods_empty": "Aún no hay métodos guardados. Guarda uno desde el generador.",
   "dash.history_empty": "Aún no hay facturas guardadas.",

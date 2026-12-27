@@ -257,6 +257,8 @@
   "saved.err_limit": "你已保存 {n} 个付款方式，已达上限。请先删除一个。",
   "saved.err_consent": "请先勾选同意框。",
   "saved.err_other": "无法保存。请重试。",
+  "dash.err_load": "无法加载你保存的内容。请重新加载页面后再试。",
+  "dash.err_delete": "无法删除。请重试。",
   "saved.encrypted": "在服务器上加密，仅你的账户可见。不会与其他 HOP 应用或控制中心共享。",
   "dash.methods_empty": "还没有已保存的付款方式。可在生成器中保存。",
   "dash.history_empty": "还没有已保存的账单。",

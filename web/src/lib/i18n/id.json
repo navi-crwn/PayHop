@@ -257,6 +257,8 @@
   "saved.err_limit": "Anda sudah punya {n} metode tersimpan, batas maksimal. Hapus satu dulu.",
   "saved.err_consent": "Centang kotak persetujuan dulu.",
   "saved.err_other": "Tidak bisa menyimpan. Coba lagi.",
+  "dash.err_load": "Data yang Anda simpan tidak dapat dimuat. Muat ulang halaman untuk mencoba lagi.",
+  "dash.err_delete": "Gagal menghapus. Coba lagi.",
   "saved.encrypted": "Dienkripsi di server dan hanya untuk akun Anda. Tidak dibagikan ke app HOP lain atau pusat kendali.",
   "dash.methods_empty": "Belum ada metode tersimpan. Simpan satu dari generator.",
   "dash.history_empty": "Belum ada tagihan tersimpan.",

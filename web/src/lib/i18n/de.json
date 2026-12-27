@@ -257,6 +257,8 @@
   "saved.err_limit": "Du hast bereits {n} gespeicherte Methoden, das Maximum. Lösche zuerst eine.",
   "saved.err_consent": "Kreuze zuerst das Einwilligungskästchen an.",
   "saved.err_other": "Speichern nicht möglich. Versuche es noch einmal.",
+  "dash.err_load": "Deine gespeicherten Daten konnten nicht geladen werden. Lade die Seite neu, um es noch einmal zu versuchen.",
+  "dash.err_delete": "Löschen hat nicht geklappt. Versuche es noch einmal.",
   "saved.encrypted": "Auf dem Server verschlüsselt und nur für dein Konto sichtbar. Nicht mit anderen HOP-Apps oder dem Kontrollzentrum geteilt.",
   "dash.methods_empty": "Noch keine gespeicherten Methoden. Speichere eine im Generator.",
   "dash.history_empty": "Noch keine gespeicherten Rechnungen.",

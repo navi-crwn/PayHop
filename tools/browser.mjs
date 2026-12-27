@@ -368,6 +368,29 @@ try {
     check(`short screen ${w}x${h}: the sidebar scrolls by itself if needed and "Part of" ends inside it and on screen`, (r.fits || r.scrolls === 'auto') && r.partBottom <= r.sideBottom + 1 && r.partBottom <= r.vh && r.partTop >= r.sideTop && r.annBottom <= r.partTop + 1, JSON.stringify(r));
     await ctx.close();
   }
+  // ---- dashboard: deleting a method another tab already deleted removes the row; a lost sign-in says so ----
+  {
+    const { ctx, page } = await open({ width: 1440 });
+    await page.waitForSelector('#methods .srows li');
+    await page.route('**/api/v1/saved', (r) => r.fulfill({ json: { ...SAVED, methods: [] } }));
+    await page.route('**/api/v1/methods/1', (r) => r.fulfill({ status: 404, json: { error: 'not_found' } }));
+    await page.click('#methods .srows li button');
+    await page.click('#confirmDelete');
+    await page.waitForTimeout(300);
+    const rows = await page.locator('#methods .srows li').count(), alerts = await page.locator('#dashErr').count();
+    check('dashboard: a method already deleted elsewhere disappears without an error', rows === 0 && alerts === 0, JSON.stringify({ rows, alerts }));
+    await ctx.close();
+  }
+  {
+    const { ctx, page } = await open({ width: 1440 });
+    await page.waitForSelector('#methods .srows li');
+    await page.route('**/api/v1/methods/1', (r) => r.fulfill({ status: 401, json: { error: 'signin' } }));
+    await page.click('#methods .srows li button');
+    await page.click('#confirmDelete');
+    const txt = await page.locator('#dashErr').textContent({ timeout: 3000 }).catch(() => '');
+    check('dashboard: a delete after the sign-in ran out asks to reload, and never says "Could not save"', txt.includes('sign-in needs refreshing') && !txt.includes('save'), txt);
+    await ctx.close();
+  }
   // ---- split a bill: an item nobody shares any more asks to choose who shares it ----
   {
     const { ctx, page } = await open({ width: 1440, path: '/split', member: false });

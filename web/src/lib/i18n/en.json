@@ -257,6 +257,8 @@
   "saved.err_limit": "You already have {n} saved methods, the maximum. Delete one first.",
   "saved.err_consent": "Tick the consent box first.",
   "saved.err_other": "Could not save. Try again.",
+  "dash.err_load": "Could not load what you saved. Reload the page to try again.",
+  "dash.err_delete": "Could not delete. Try again.",
   "saved.encrypted": "Encrypted on the server and private to your account. Not shared with other HOP apps or the control center.",
   "dash.methods_empty": "No saved methods yet. Save one from the generator.",
   "dash.history_empty": "No saved bills yet.",

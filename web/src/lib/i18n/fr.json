@@ -257,6 +257,8 @@
   "saved.err_limit": "Vous avez déjà {n} moyens enregistrés, le maximum. Supprimez-en un d’abord.",
   "saved.err_consent": "Cochez d’abord la case de consentement.",
   "saved.err_other": "Enregistrement impossible. Réessayez.",
+  "dash.err_load": "Impossible de charger ce que vous avez enregistré. Rechargez la page pour réessayer.",
+  "dash.err_delete": "Impossible de supprimer. Réessayez.",
   "saved.encrypted": "Chiffré sur le serveur et privé pour votre compte. Non partagé avec les autres apps HOP ni le centre de contrôle.",
   "dash.methods_empty": "Aucun moyen enregistré pour l’instant. Enregistrez-en un depuis le générateur.",
   "dash.history_empty": "Aucune facture enregistrée pour l’instant.",
