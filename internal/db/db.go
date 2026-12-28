@@ -7,6 +7,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log"
+	"os"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -74,9 +76,33 @@ CREATE TABLE IF NOT EXISTS events (
 );
 `
 
+// keepPrivate makes the database file for its owner only, and takes the rights of everybody else off one that an earlier
+// version made: names, e-mail addresses and sessions are in it. SQLite gives the -wal and -shm files the same rights.
+// A group keeps what it has, a backup may read the file that way.
+func keepPrivate(path string) error {
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return err
+	}
+	f.Close()
+	for _, p := range []string{path, path + "-wal", path + "-shm"} {
+		if st, err := os.Stat(p); err == nil && st.Mode().Perm()&0o007 != 0 {
+			if err := os.Chmod(p, st.Mode().Perm()&^0o007); err != nil {
+				log.Printf("database: other accounts on this computer can read %s: %v", p, err)
+			}
+		}
+	}
+	return nil
+}
+
 // Open opens (and creates) the database. ":memory:" works for tests.
 func Open(path string) (*DB, error) {
 	dsn := "file:" + path + "?_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)"
+	if path != ":memory:" {
+		if err := keepPrivate(path); err != nil {
+			return nil, err
+		}
+	}
 	s, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, err

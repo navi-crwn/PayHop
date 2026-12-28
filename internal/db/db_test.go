@@ -2,6 +2,7 @@ package db
 
 import (
 	"database/sql"
+	"os"
 	"path/filepath"
 	"strconv"
 	"testing"
@@ -165,4 +166,35 @@ func TestAnEarlierVersionCanStillWriteTheDatabase(t *testing.T) {
 			t.Fatalf("%s: %+v %v", sub, u, err)
 		}
 	}
+}
+
+// The database holds names, e-mail addresses and sessions: no other account on the computer may read it, also when an
+// earlier version made the file. The rights of the group stay, a backup may use them.
+func TestTheDatabaseIsPrivate(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "p.db")
+	private := func(when string, want os.FileMode) {
+		t.Helper()
+		d, err := Open(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer d.Close()
+		if _, err := d.UpsertUser("a", "a@example.test", "A", StatusActive, 1); err != nil {
+			t.Fatal(err)
+		}
+		for _, f := range []string{path, path + "-wal", path + "-shm"} {
+			st, err := os.Stat(f)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if st.Mode().Perm() != want {
+				t.Errorf("%s: %s has %v, want %v", when, filepath.Base(f), st.Mode().Perm(), want)
+			}
+		}
+	}
+	private("new", 0o600)
+	if err := os.Chmod(path, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	private("made by an earlier version", 0o640)
 }
