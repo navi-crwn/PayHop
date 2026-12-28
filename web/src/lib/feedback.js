@@ -25,9 +25,10 @@ export function hubBase(hubUrl) {
 }
 
 /** Where the hub's Help, Announcements, Contact, Status and Security pages are, or '' (no links) without a hub. Every hub
- *  answers them at its own address; the public family's have their home on hel.ink, next to its hub.hel.ink. */
-export function hubPages(hubUrl) {
-  const base = hubBase(hubUrl);
+ *  answers them at its own address; the public family's have their home on hel.ink, next to its hub.hel.ink. `host` is the
+ *  address this page is on: the public site keeps its links also while /api/v1/me has not answered (or cannot). */
+export function hubPages(hubUrl, host = '') {
+  const base = hubBase(hubUrl) || (host === 'pay.hel.ink' ? 'https://hub.hel.ink' : '');
   return base === 'https://hub.hel.ink' ? 'https://hel.ink' : base;
 }
 

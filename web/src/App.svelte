@@ -175,7 +175,7 @@
   const partHub = $derived(hubBase(account.hubUrl));
   const hubHref = $derived(partHub + '/dashboard');
   // Help, Announcements, Contact, Status and Security are pages of that hub; without one there is nothing to link to
-  const HUB = $derived(hubPages(account.hubUrl));
+  const HUB = $derived(hubPages(account.hubUrl, location.hostname));
   // the Feedback link opens the HOP ID form in a new tab; with no hub address it is empty and nothing is drawn
   const feedback = $derived(feedbackUrl(account.hubUrl, path, account.version));
   const others = $derived(familyList(account.family));

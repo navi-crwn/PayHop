@@ -13,9 +13,9 @@
   type Target = { kind: 'method' | 'bill' | 'all'; id?: number; name?: string };
   let target = $state<Target | null>(null);
   let dlg = $state<HTMLDialogElement>();
-  // the last thing that went wrong ('' when nothing did), in words
-  let err = $state('');
-  const failText = (r: Result, other: string) => (r.ok ? '' : r.code === 'signin' || r.code === 'rate_limited' ? t(errorKey(r.code), { n: r.wait ?? 60 }) : t(other));
+  // the last thing that went wrong (null when nothing did): its message key and how long to wait
+  let err = $state<{ key: string; n: number } | null>(null);
+  const failure = (r: Result, other: string) => (r.ok ? null : { key: r.code === 'signin' || r.code === 'rate_limited' ? errorKey(r.code) : other, n: r.wait ?? 60 });
   let busy = $state(false);
 
   // The saved methods and the bill history are two tabs, so a long history no longer makes the page
@@ -32,7 +32,7 @@
   }
 
   onMount(() => {
-    void loadSaved().then((r) => (err = failText(r, 'dash.err_load')));
+    void loadSaved().then((r) => (err = failure(r, 'dash.err_load')));
   });
 
   // a long history opens twenty bills at a time
@@ -64,7 +64,7 @@
     const tg = target;
     const r = tg.kind === 'all' ? await deleteEverything() : tg.kind === 'method' ? await deleteMethod(tg.id!) : await deleteBill(tg.id!);
     busy = false;
-    err = failText(r, 'dash.err_delete');
+    err = failure(r, 'dash.err_delete');
     close();
   }
 </script>
@@ -80,7 +80,7 @@
   {#if saved.loaded && !saved.enabled}
     <p class="note" role="status" id="savedOff">{t('saved.off')}</p>
   {:else if err}
-    <p class="note" role="alert" id="dashErr">{err}</p>
+    <p class="note" role="alert" id="dashErr">{t(err.key, { n: err.n })}</p>
   {/if}
   {#if saved.unreadable > 0}<p class="note" role="status">{t('saved.unreadable', { n: saved.unreadable })}</p>{/if}
 

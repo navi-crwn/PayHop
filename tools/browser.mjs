@@ -203,7 +203,7 @@ try {
         const part = document.querySelector('.shell-side .ft-part');
         return { a, part: part ? { top: part.getBoundingClientRect().top, text: part.textContent.trim(), href: part.querySelector('a')?.getAttribute('href') } : null };
       });
-      check(`footer ${w} ${lang}: seven items in the family order, Feedback right after Help`, foot.a.length === 7 && foot.a[5].text === 'GitHub' && foot.a[0].href === 'https://hel.ink/help' && foot.a[1].href === FB('dashboard') && foot.a[2].href === '/terms' && foot.a[3].href === '/privacy' && foot.a[4].href === '/changelog' && foot.a[5].href === 'https://github.com/navi-crwn/PayHop' && foot.a[6].href === 'https://hel.ink/announcements', JSON.stringify(foot.a.map((x) => x.text + ' ' + x.href)));
+      check(`footer ${w} ${lang}: seven items in the family order, Feedback right after Help`, foot.a.length === 7 && foot.a[5].text === 'GitHub' && foot.a[0].href === 'https://hub.example.test/help' && foot.a[1].href === FB('dashboard') && foot.a[2].href === '/terms' && foot.a[3].href === '/privacy' && foot.a[4].href === '/changelog' && foot.a[5].href === 'https://github.com/navi-crwn/PayHop' && foot.a[6].href === 'https://hub.example.test/announcements', JSON.stringify(foot.a.map((x) => x.text + ' ' + x.href)));
       check(`footer ${w} ${lang}: the Feedback link opens in a new tab and has the label of the language`, foot.a[1].target === '_blank' && foot.a[1].rel === 'noopener' && foot.a[1].text === { en: 'Feedback', de: 'Feedback', ja: 'フィードバック', ru: 'Отзыв' }[lang], JSON.stringify(foot.a[1]));
       check(`footer ${w} ${lang}: stacked downward in one column, rows 28 to 32px, "Part of HEL.ink" (linked to the hub) under them`, foot.a.every((x, i) => (i === 0 || x.top > foot.a[i - 1].top) && x.left === foot.a[0].left && x.h >= 28 && x.h <= 32) && foot.part && foot.part.top > foot.a[6].top && foot.part.href === 'https://hub.example.test' && foot.part.text.includes('HEL.ink') && !foot.part.text.includes('Hop Easy Link'), JSON.stringify(foot));
       if (w < 1024) {
@@ -234,11 +234,11 @@ try {
     check('feedback: the name follows the screen (split) without a reload', (await page.getAttribute('.shell-side-foot a[href*="/feedback?"]', 'href')) === FB('split'));
     await ctx.close();
   }
-  // ---- no hub address: no Feedback link anywhere, the sidebar footer stays at six items ----
+  // ---- no hub address: none of the hub's pages is linked: Terms, Privacy, Changelog and GitHub stay ----
   {
     const { ctx, page } = await open({ width: 1440, me: { ...ME, hub_url: '' } });
     const n = await page.evaluate(() => ({ foot: document.querySelectorAll('.shell-side-foot a').length, fb: document.querySelectorAll('a[href*="/feedback"]').length }));
-    check('feedback without a hub address: six items, no Feedback link', n.foot === 6 && n.fb === 0, JSON.stringify(n));
+    check('without a hub address: four items, no Help, Feedback or Announcement link', n.foot === 4 && n.fb === 0, JSON.stringify(n));
     await ctx.close();
     const g = await open({ width: 1440, member: false, path: '/generate', me: { sso: false, signed_in: false } });
     check('feedback without a hub address: no Feedback link in the public footer', (await g.page.locator('a[href*="/feedback"]').count()) === 0);
@@ -423,6 +423,66 @@ try {
     await page.waitForSelector('#keepDraft');
     const people = await page.locator('#people .person').count();
     check('split: the example bill is not written to the device and does not come back after a reload', kept === null && people === 0, JSON.stringify({ kept, people }));
+    await ctx.close();
+  }
+  // ---- a hub of your own: every hub page and the family list point there, nothing at hel.ink ----
+  for (const member of [true, false]) {
+    const own = { ...(member ? ME : GUEST), family: [{ slug: 'hub', url: 'https://hub.example.test' }, { slug: 'linkhop', url: 'https://go.example.test' }] };
+    const { ctx, page } = await open({ width: 1440, path: member ? '/dashboard' : '/', member, me: own });
+    const all = await page.evaluate(() => [...document.querySelectorAll('a')].map((a) => a.href));
+    const want = member ? ['help', 'announcements'] : ['help', 'contact', 'status', 'security'];
+    check(`own hub, ${member ? 'dashboard' : 'public pages'}: hub pages at the hub, no link to hel.ink`, want.every((p) => all.includes('https://hub.example.test/' + p)) && !all.some((h) => /(^|\.)hel\.ink$/.test(new URL(h).hostname)), JSON.stringify(all.filter((h) => h.includes('hel.ink'))));
+    check(`own hub, ${member ? 'dashboard' : 'public pages'}: only the apps this hub has`, all.some((h) => h.startsWith('https://go.example.test')) && (member || (await page.locator('.fam .tile').count()) === 1));
+    await ctx.close();
+  }
+  { // the public family is as it was
+    const { ctx, page } = await open({ width: 1440, path: '/', member: false, me: { ...GUEST, hub_url: 'https://hub.hel.ink' } });
+    const all = await page.evaluate(() => [...document.querySelectorAll('a')].map((a) => a.href));
+    check('public family: the five links stay on hel.ink and all apps are listed', ['help', 'contact', 'status', 'security'].every((p) => all.includes('https://hel.ink/' + p)) && (await page.locator('.fam .tile').count()) === 5);
+    await ctx.close();
+  }
+  // ---- the dashboard tab follows the address, and signing in comes back to it ----
+  {
+    const { ctx, page } = await open({ width: 1440, path: '/account#history' });
+    check('tab: /account#history opens the history', (await page.getAttribute('#tab-history', 'aria-selected')) === 'true' && page.url().endsWith('/dashboard#history'), page.url());
+    await page.click('.shell-side a[href="/dashboard"][aria-current]');
+    check('tab: "Dashboard" in the sidebar goes back to the first tab, with the address', (await page.getAttribute('#tab-methods', 'aria-selected')) === 'true' && !page.url().includes('#history'), page.url());
+    await ctx.close();
+    for (const p of ['/dashboard#history', '/account#history']) {
+      const g = await open({ width: 390, path: p, member: false });
+      const links = await g.page.evaluate(() => [...document.querySelectorAll('#signin, #guestSignin')].map((a) => a.getAttribute('href')));
+      check(`tab: Sign in on ${p} returns to it`, links.length === 2 && links.every((h) => h.includes(encodeURIComponent('/dashboard#history'))), JSON.stringify(links));
+      await g.ctx.close();
+    }
+    const st = await browser.newContext(); const sp = await st.newPage(); let asked = '';
+    await sp.route('**/api/v1/me', (r) => r.fulfill({ json: { ...GUEST, stale: true } }));
+    await sp.route('**/auth/sso?**', (r) => { asked = r.request().url(); return r.fulfill({ body: 'hub' }); });
+    await sp.goto(BASE + '/dashboard#history'); await sp.waitForURL('**/auth/sso?**');
+    check('tab: the quiet sign-in check keeps it too', new URL(asked).searchParams.get('next') === '/dashboard#history', asked);
+    await st.close();
+  }
+  // ---- full lists and long history ----
+  for (const width of [1440, 390]) {
+    const bills = Array.from({ length: 45 }, (_, i) => ({ id: 45 - i, format: 'epc', receiver: 'Bill ' + (45 - i), amount: '10.00', currency: 'EUR', payload: 'x', note: '', created_at: 1760000000 }));
+    const { ctx, page } = await open({ width, path: '/dashboard#history' });
+    await page.unroute('**/api/v1/saved');
+    let del = 0;
+    await page.route('**/api/v1/saved', (r) => r.fulfill({ json: { ...SAVED, bills, methods_total: 20, bills_total: 200 } }));
+    await page.route('**/api/v1/bills/*', (r) => { del++; return r.fulfill({ status: 429, headers: { 'Retry-After': '42' }, json: { error: 'rate_limited', retry_after: 42 } }); });
+    await page.reload(); await page.waitForSelector('#moreBills');
+    const rows = () => page.locator('#history .srows > li').count();
+    const a = await rows(); await page.click('#moreBills'); const b = await rows();
+    const focus = await page.evaluate(() => document.activeElement?.textContent.includes('Bill 25'));
+    await page.click('#moreBills'); const c = await rows();
+    check(`history ${width}: 20 bills, then 20 more, then the rest; the focus moves to the first new one`, a === 20 && b === 40 && c === 45 && focus && (await page.locator('#moreBills').count()) === 0, JSON.stringify({ a, b, c, focus }));
+    check(`history ${width}: a full history says what happens next`, (await page.textContent('#billsFull')).includes('200') && (await overflowX(page)) <= 0);
+    page.on('dialog', (d) => d.accept());
+    await page.locator('#history .srows > li button').last().click();
+    const yes = page.locator('dialog[open] .btn').last(); if (await yes.count()) await yes.click();
+    await page.waitForSelector('#dashErr');
+    check(`history ${width}: too many changes says how long to wait and keeps the row`, del === 1 && (await page.textContent('#dashErr')).includes('42') && (await rows()) === 45, await page.textContent('#dashErr'));
+    await page.click('#tab-methods');
+    check(`methods ${width}: a full list says so`, (await page.textContent('#methodsFull')).includes('20'));
     await ctx.close();
   }
 } catch (e) {
