@@ -18,7 +18,11 @@ fresh() {
   (cd "$tmp/w/origin" && echo two >new && git add new && git commit -qm two)
   printf 'PAYHOP_DB="%s/w/data/payhop.db"\nPAYHOP_SSO_URL=https://hub.example.test\n' "$tmp" >"$tmp/w/app/.env"
   echo main-file >"$tmp/w/data/payhop.db"; echo newest-rows >"$tmp/w/data/payhop.db-wal"
-  local t; for t in bash sh git sed head date mkdir chmod cat rm cp mv ls grep dirname basename env tr cut uname id sleep tail sort; do ln -s "$(command -v $t)" "$tmp/w/bin/$t"; done
+  local t; for t in bash sh env; do ln -s "$(command -v $t)" "$tmp/w/bin/$t"; done
+  # the other tools run with the PATH this test was started with, so a wrapper of somebody's own around one still works
+  for t in git sed head date mkdir chmod cat rm cp mv ls grep dirname basename tr cut uname id sleep tail sort; do
+    printf '#!/bin/sh\nPATH="%s" exec %s "$@"\n' "$PATH" "$t" >"$tmp/w/bin/$t"; chmod +x "$tmp/w/bin/$t"
+  done
   for t in go npm; do printf '#!/bin/sh\necho %s >>"%s/w/app/ran"\n' "$t" "$tmp" >"$tmp/w/bin/$t"; chmod +x "$tmp/w/bin/$t"; done
 }
 stub() { rm -f "$tmp/w/bin/$1"; printf '#!/bin/sh\n%s\n' "$2" >"$tmp/w/bin/$1"; chmod +x "$tmp/w/bin/$1"; }
@@ -42,7 +46,7 @@ check "a good copy: it is there and private" "$(is test "$(cat "$tmp"/w/app/back
 fresh; run --yes
 check "no sqlite3: the plain copy has the -wal file too" "$([ "$(cat "$tmp"/w/app/backups/*.db "$tmp"/w/app/backups/*.db-wal 2>/dev/null)" = "$(printf 'main-file\nnewest-rows')" ] && is updated || echo 0)"
 
-fresh; stub cp 'case "$1" in *-wal) echo "cp: No space left on device" >&2; exit 1;; esac; exec '"$(command -v cp)"' "$@"'; run --yes
+fresh; stub cp 'case "$1" in *-wal) echo "cp: No space left on device" >&2; exit 1;; esac; PATH="'"$PATH"'" exec cp "$@"'; run --yes
 check "no sqlite3 and the disk fills up on the -wal file: stops, no half copy" "$(is untouched)"
 
 fresh; rm "$tmp"/w/data/*; run --yes
