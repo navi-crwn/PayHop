@@ -1,6 +1,6 @@
 // Package db is PayHop's own SQLite: the HOP ID accounts that signed in here,
-// their sessions, and the account events already handled. Files never come
-// here: conversion happens in the browser and nothing is uploaded.
+// their sessions, the payment methods and bills they chose to save (encrypted),
+// and the account events already handled. What a guest types never comes here.
 package db
 
 import (

@@ -569,6 +569,7 @@ dialog.confirm .actions { justify-content: flex-end; }
 @media (prefers-reduced-motion: reduce) { .shell, .shell * { transition: none !important; animation: none !important; } }
 .guest-list { margin: 0 0 20px; padding-left: 20px; display: grid; gap: 8px; max-width: 46rem; color: var(--muted); }
 .scan-btn { margin-top: 8px; width: fit-content; cursor: pointer; position: relative; }
+.scan-btn, #sampleBtn, #exampleBtn { max-width: 100%; height: auto; min-height: var(--hop-ctl-h-sm); padding-block: 4px; line-height: 1.25; white-space: normal; }
 /* Split: item rows are edited in place; every person's code is listed, with the share buttons above */
 .input--cell { height: 32px; padding: 0 8px; font-size: 14px; }
 .items .nm { width: 34%; }

@@ -1,5 +1,6 @@
-/* Who is signed in, if anyone. The converter never needs this: a guest has the
-   whole app. It only decides what the account control in the topbar shows.
+/* Who is signed in, if anyone. Making a payment QR and splitting a bill never need
+   this: a guest has both. It decides what the account control shows, whether the dashboard opens and whether
+   methods and bills can be saved.
 
    The Go server answers /api/v1/me; the static dev servers (vite, tools/serve.mjs)
    answer with the HTML shell instead, which is read as "sign-in not set up" and
@@ -86,7 +87,7 @@ export async function recheckAfterBack(hide = true): Promise<void> {
   page.style.visibility = '';
 }
 
-/** Two letters for the avatar circle; no remote picture (COEP would block it anyway). */
+/** Two letters for the avatar circle; no remote picture (the content policy allows none). */
 export function initials(name: string, email: string): string {
   const src = (name || email.split('@')[0] || '?').trim();
   const parts = src.split(/[\s._-]+/).filter(Boolean);
