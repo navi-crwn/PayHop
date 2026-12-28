@@ -245,8 +245,9 @@ func TestSignInMeEventsAndLogout(t *testing.T) {
 		t.Fatalf("duplicate event: %v", r)
 	}
 
-	// suspension blocks the next sign-in
-	decode(t, signed(t, srv, "helink", "POST", "/hop/events", []byte(`{"id":"ev-2","type":"account.status","data":{"sub":"42","status":"suspended"}}`)))
+	// a suspension made after the ticket blocks that sign-in (a newer ticket lifts it: event_order_test.go)
+	at := time.Now().Add(time.Minute).Format(time.RFC3339)
+	decode(t, signed(t, srv, "helink", "POST", "/hop/events", []byte(`{"id":"ev-2","type":"account.status","at":"`+at+`","data":{"sub":"42","status":"suspended"}}`)))
 	res = mustGet(t, c, srv.URL+"/auth/sso")
 	loc, _ = url.Parse(res.Header.Get("Location"))
 	claims["state"], claims["jti"] = loc.Query().Get("state"), "t-2"

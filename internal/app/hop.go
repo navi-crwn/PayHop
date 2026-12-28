@@ -200,29 +200,39 @@ func (a *App) hopEvent(w http.ResponseWriter, r *http.Request, body []byte) {
 		hopFail(w, http.StatusBadRequest, "bad_request", "an event needs an id and a type")
 		return
 	}
-	first, err := a.db.FirstEvent(e.ID)
+	var res map[string]any
+	first, err := a.db.ApplyEvent(e.ID, func(t *db.Tx) (err error) {
+		res, err = applyEvent(t, e)
+		return err
+	})
+	if errors.Is(err, db.ErrNotFound) {
+		hopOK(w, map[string]any{"ignored": true, "reason": "no such account here"})
+		return
+	}
 	if err != nil {
-		hopServerErr(w, "event", err)
+		hopServerErr(w, "event "+e.Type, err) // nothing was stored, so the hub's retry gets another go
 		return
 	}
 	if !first {
 		hopOK(w, map[string]any{"duplicate": true})
 		return
 	}
-	res, err := a.applyEvent(e)
-	if errors.Is(err, db.ErrNotFound) {
-		hopOK(w, map[string]any{"ignored": true, "reason": "no such account here"})
-		return
-	}
-	if err != nil {
-		a.db.ForgetEvent(e.ID) // so the hub's retry gets another go
-		hopServerErr(w, "event "+e.Type, err)
-		return
-	}
 	hopOK(w, res)
 }
 
-func (a *App) applyEvent(e hopEventBody) (map[string]any, error) {
+// sentAt is when the hub made the event, in Unix seconds; 0 when it does not say.
+func (e hopEventBody) sentAt() int64 {
+	t, err := time.Parse(time.RFC3339, e.At)
+	if err != nil {
+		return 0
+	}
+	return max(t.Unix(), 0)
+}
+
+// applyEvent makes the change an event asks for. Events can arrive late and out of order (the hub tries again for
+// hours), so an account.status or profile.updated older than what is already here changes nothing. The status comes
+// from account.status and from sign-in tickets only: the one inside profile.updated may be from before a suspension.
+func applyEvent(t *db.Tx, e hopEventBody) (map[string]any, error) {
 	var d struct {
 		hopProfile
 		Profile *hopProfile `json:"profile"`
@@ -233,36 +243,35 @@ func (a *App) applyEvent(e hopEventBody) (map[string]any, error) {
 		p = *d.Profile
 	}
 	sub := p.id()
+	older := map[string]any{"ignored": true, "reason": "something newer is already here"}
 	switch e.Type {
 	case "profile.updated":
 		name := p.DisplayName
 		if name == "" {
 			name = p.Name
 		}
-		return map[string]any{"sub": sub, "updated": true}, a.db.UpdateProfile(sub, clip(p.Email, 254), clip(name, 80))
+		ok, err := t.UpdateProfile(sub, clip(p.Email, 254), clip(name, 80), e.sentAt())
+		if err == nil && !ok {
+			return older, nil
+		}
+		return map[string]any{"sub": sub, "updated": true}, err
 	case "account.status":
+		if p.Status == "" {
+			return map[string]any{"ignored": true, "reason": "no status in the event"}, nil
+		}
 		status := db.StatusActive
-		if p.Status != "" && p.Status != db.StatusActive {
+		if p.Status != db.StatusActive {
 			status = db.StatusSuspended
 		}
-		if err := a.db.SetStatus(sub, status); err != nil {
-			return nil, err
+		ok, err := t.SetStatus(sub, status, e.sentAt())
+		if err == nil && !ok {
+			return older, nil
 		}
-		if status == db.StatusSuspended {
-			if _, err := a.db.DeleteSessions(sub); err != nil {
-				return nil, err
-			}
-		}
-		return map[string]any{"sub": sub, "status": status}, nil
+		return map[string]any{"sub": sub, "status": status}, err
 	case "account.deleted":
-		return map[string]any{"sub": sub, "deleted": true}, a.db.DeleteUser(sub)
+		return map[string]any{"sub": sub, "deleted": true}, t.DeleteUser(sub)
 	case "session.revoked":
-		n, err := a.db.DeleteSessions(sub)
-		if err == nil && n == 0 {
-			if _, err2 := a.db.UserBySub(sub); err2 != nil {
-				return nil, err2
-			}
-		}
+		n, err := t.DeleteSessions(sub)
 		return map[string]any{"sub": sub, "revoked": true, "sessions": n}, err
 	case "app.secret_rotated":
 		// The secret comes from the environment here; nothing to do but acknowledge.

@@ -179,12 +179,16 @@ func (a *App) ssoCallback(w http.ResponseWriter, r *http.Request) {
 		a.authFail(w, r, "invalid")
 		return
 	}
-	// The hub never issues a ticket for an inactive account; refuse one that says otherwise.
+	// The hub never issues a ticket for an inactive account; refuse one that says otherwise, and remember it.
 	if t.Status != "" && t.Status != db.StatusActive {
+		if err := a.db.Suspend(t.Sub, t.Iat); err != nil {
+			log.Printf("sso: %v", err)
+		}
 		a.authFail(w, r, "suspended")
 		return
 	}
-	u, err := a.db.UpsertUser(t.Sub, clip(t.Email, 254), clip(t.Name, 80))
+	// The ticket is the hub's latest word, so an "active" event that never arrived no longer locks anyone out.
+	u, err := a.db.UpsertUser(t.Sub, clip(t.Email, 254), clip(t.Name, 80), t.Status, t.Iat)
 	if err != nil {
 		log.Printf("sso: %v", err)
 		a.authFail(w, r, "failed")

@@ -78,6 +78,7 @@ in its code or vhost), PayHop leaves it to the edge. Turn it on in Cloudflare (S
 
 ## Rollback and removal
 
-`sudo cp /usr/local/bin/payhop.prev /usr/local/bin/payhop && sudo systemctl restart payhop`. To remove,
+`sudo cp /usr/local/bin/payhop.prev /usr/local/bin/payhop && sudo systemctl restart payhop`. The database needs no
+change for that: a newer version only adds columns with a default, which the previous one ignores. To remove,
 stop and disable the unit, delete `/etc/systemd/system/payhop.service`, the nginx vhost and `/etc/payhop`;
 the database in `/var/lib/payhop` holds the accounts that signed in and, encrypted, what they chose to save.

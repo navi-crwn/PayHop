@@ -96,7 +96,7 @@ func TestSavedRowsGoWithTheAccountAndHonourLimits(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer d.Close()
-	u, _ := d.UpsertUser("s", "a@example.org", "A")
+	u, _ := d.UpsertUser("s", "a@example.org", "A", StatusActive, 1)
 	for i := 0; i < 3; i++ {
 		if _, err := d.AddMethod(u.ID, "epc", []byte{byte(i)}, 3); err != nil {
 			t.Fatal(err)
@@ -114,10 +114,47 @@ func TestSavedRowsGoWithTheAccountAndHonourLimits(t *testing.T) {
 	if len(bs) != 5 || bs[0].Data[0] != 6 || bs[4].Data[0] != 2 {
 		t.Fatalf("bills kept: %d first %v", len(bs), bs)
 	}
-	if err := d.DeleteUser("s"); err != nil {
+	if _, err := d.ApplyEvent("e", func(t *Tx) error { return t.DeleteUser("s") }); err != nil {
 		t.Fatal(err)
 	}
 	if s, _ := d.SavedCounts(); s.Methods != 0 || s.Bills != 0 {
 		t.Fatalf("rows survived the account: %+v", s)
+	}
+}
+
+// Going back to 0.0.8 after an update: that version's own statements still work on the new database, and coming
+// forward again an account it touched accepts the next event.
+func TestAnEarlierVersionCanStillWriteTheDatabase(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "back.db")
+	d, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.UpsertUser("1", "a@example.org", "A", StatusActive, 100); err != nil {
+		t.Fatal(err)
+	}
+	d.Close()
+	old, err := sql.Open("sqlite", "file:"+path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, sub := range []string{"1", "2"} { // the sign-in of 0.0.8: a known account and a new one
+		if _, err := old.Exec(`INSERT INTO users (sub, email, name, created_at, seen_at) VALUES (?, ?, ?, ?, ?)
+			ON CONFLICT(sub) DO UPDATE SET email = excluded.email, name = excluded.name, seen_at = excluded.seen_at`, sub, "b@example.org", "B", 5, 5); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old.Close()
+	if d, err = Open(path); err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	for _, sub := range []string{"1", "2"} {
+		if first, err := d.ApplyEvent("e"+sub, func(t *Tx) error { _, err := t.SetStatus(sub, StatusSuspended, 200); return err }); err != nil || !first {
+			t.Fatal(first, err)
+		}
+		if u, err := d.UserBySub(sub); err != nil || u.Name != "B" || u.Status != StatusSuspended {
+			t.Fatalf("%s: %+v %v", sub, u, err)
+		}
 	}
 }
