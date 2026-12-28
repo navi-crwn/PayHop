@@ -81,13 +81,15 @@ set_env() {
   case "$v" in *[[:space:]\#\"\$\\]*|'') v="\"$(printf '%s' "$v" | sed 's/[\\"$]/\\&/g')\"" ;; esac
   tmp="$(mktemp)"
   if grep -qE "^#?[[:space:]]*${k}=" "$f" 2>/dev/null; then
-    awk -v k="$k" -v v="$v" 'BEGIN{d=0} { if (!d && $0 ~ "^#?[ \t]*" k "=") { print k "=" v; d=1 } else print }' "$f" >"$tmp"
+    # the value goes in through the environment: "awk -v" would take its backslashes away
+    V="$v" awk -v k="$k" 'BEGIN{d=0} { if (!d && $0 ~ "^#?[ \t]*" k "=") { print k "=" ENVIRON["V"]; d=1 } else print }' "$f" >"$tmp"
   else
     cat "$f" >"$tmp" 2>/dev/null || true; printf '%s=%s\n' "$k" "$v" >>"$tmp"
   fi
   cat "$tmp" >"$f"; rm -f "$tmp"
 }
-get_env() { sed -n "s/^$2=//p" "$1" 2>/dev/null | head -1 | sed 's/^"//; s/"$//'; }
+# get_env FILE KEY: the value as it was given to set_env; nothing, and no error, when there is no such file or key.
+get_env() { [ -f "$1" ] || return 0; sed -n "s/^$2=//p" "$1" | head -1 | sed -e '/^"/!b' -e 's/^"//; s/"$//; s/\\\(["$\\]\)/\1/g'; }
 
 port_free() {
   if have lsof; then ! lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1

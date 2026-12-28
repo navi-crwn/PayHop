@@ -88,13 +88,15 @@ set_env() {
   case "$v" in *[[:space:]\#\"\$\\]*|'') v="\"$(printf '%s' "$v" | sed 's/[\\"$]/\\&/g')\"" ;; esac
   tmp="$(mktemp)"
   if grep -qE "^#?[[:space:]]*${k}=" "$f" 2>/dev/null; then
-    awk -v k="$k" -v v="$v" 'BEGIN{d=0} { if (!d && $0 ~ "^#?[ \t]*" k "=") { print k "=" v; d=1 } else print }' "$f" >"$tmp"
+    # the value goes in through the environment: "awk -v" would take its backslashes away
+    V="$v" awk -v k="$k" 'BEGIN{d=0} { if (!d && $0 ~ "^#?[ \t]*" k "=") { print k "=" ENVIRON["V"]; d=1 } else print }' "$f" >"$tmp"
   else
     cat "$f" >"$tmp" 2>/dev/null || true; printf '%s=%s\n' "$k" "$v" >>"$tmp"
   fi
   cat "$tmp" >"$f"; rm -f "$tmp"
 }
-get_env() { sed -n "s/^$2=//p" "$1" 2>/dev/null | head -1 | sed 's/^"//; s/"$//'; }
+# get_env FILE KEY: the value as it was given to set_env; nothing, and no error, when there is no such file or key.
+get_env() { [ -f "$1" ] || return 0; sed -n "s/^$2=//p" "$1" | head -1 | sed -e '/^"/!b' -e 's/^"//; s/"$//; s/\\\(["$\\]\)/\1/g'; }
 
 port_free() {
   if have lsof; then ! lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1
@@ -390,6 +392,7 @@ find_db() {
   if [ -z "$FOUND_DB" ]; then if [ -f "$1/compose.local.yml" ]; then FOUND_DB=/data/payhop.db; else FOUND_DB=payhop.db; fi; fi   # the server's own defaults
   case "$FOUND_DB" in /data/*)
     mnt="$(sed -n 's#.*"\(.*\):/data".*#\1#p' "$1/compose.local.yml" 2>/dev/null | head -1)" || mnt=""
+    [ -n "$mnt" ] || mnt="$(get_env "$1/.env" PAYHOP_DATA)"   # uninstall.sh leaves it here
     if [ -n "$mnt" ]; then FOUND_DB="$mnt/${FOUND_DB#/data/}"; else DB_UNSURE=1; fi ;;
   esac
   case "$FOUND_DB" in /*) ;; *) FOUND_DB="$1/${FOUND_DB#./}" ;; esac
@@ -404,6 +407,10 @@ if [ -f "$DIR/.env" ]; then
   else
     OLD_PORT="$(get_env "$DIR/.env" PAYHOP_ADDR)"; OLD_PORT="${OLD_PORT##*:}"
     if [ -z "$RUN" ] && [ -f "$DIR/deploy/generated/payhop.service" ]; then RUN=systemd; fi
+    if [ "$(get_env "$DIR/.env" PAYHOP_ADDR)" = ":8080" ]; then   # ran in docker, and uninstall.sh took the compose file
+      OLD_PORT="$(get_env "$DIR/.env" PAYHOP_BASE_URL | sed -n 's#^http://localhost:\([0-9]*\)$#\1#p')"
+      [ -n "$RUN" ] || RUN=docker
+    fi
   fi
   OLD_PORT="${OLD_PORT:-8105}"; [ -n "$PORT" ] || PORT="$OLD_PORT"
   if [ -z "$DATA" ]; then find_db "$DIR"; if [ "$DB_UNSURE" = 0 ]; then DATA="$(dirname "$FOUND_DB")"; fi; fi
@@ -423,7 +430,7 @@ port_free "$PORT" || warn "Port $PORT is in use right now; pick another with --p
 if [ -z "$URL" ] && [ -f "$DIR/.env" ]; then URL="$(get_env "$DIR/.env" PAYHOP_BASE_URL)"; [ "$URL" = "http://localhost:$OLD_PORT" ] && URL="http://localhost:$PORT"; [ -n "$URL" ] && say "  ${D}Keeping the address from the existing .env: $URL${Z}"; fi
 ask URL "Public address of PayHop (https://... if it will be on the internet)?" "http://localhost:$PORT"
 URL="${URL%/}"
-ask DATA "Where should the database live (sign-ins only; files never reach the server)?" "$DIR/data"
+ask DATA "Where should the database live (accounts, and what people choose to save)?" "$DIR/data"
 hub_questions
 hub_join_check   # an install that ran on its own: say what changes when it joins
 # Only a folder that can be looked into, and that is surely the right one, can show that there is no database yet.

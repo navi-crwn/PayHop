@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# install.sh run again over an install: the port, the database, the hub and the key for saved data stay, unless a flag
+# install.sh on a computer without PayHop, and run again over an install: the first run ends with a program that has its
+# settings; in the second one the port, the database, the hub and the key for saved data stay, unless a flag
 # says otherwise. Runs in a scratch folder with stand-ins for go, node, npm, php and curl. Nothing is downloaded and no hub is asked.
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -30,6 +31,19 @@ ENV
 }
 again() { rc=0; (cd "$tmp/app" && PATH="$tmp/bin:$PATH" PHP_BIN=php bash ./install.sh --yes --no-star "$@" </dev/null) >"$tmp/log" 2>&1 || rc=$?; }
 has() { grep -qxF "$1" "$tmp/app/.env"; }
+sourced() { (set -a; . "$tmp/app/.env"; eval "printf %s \"\${$1-}\""); }   # the value the server gets from start.sh
+
+# the first install: no .env yet. The secret has every character that .env needs to escape.
+odd='01234567890123456789$HOME"quoted"\back\\slash'
+first() { installed; rm "$tmp/app/.env"; again --hub existing --hub-url https://hub.example.test --hub-secret "$odd" --port 18961 --data "$tmp/store" "$@"; }
+first
+check "first install: goes on to the end" "$([ "$rc" = 0 ] && is grep -q 'PayHop is installed in' "$tmp/log" || echo 0)"
+check "first install: .env is there, private, with port, database, address and hub" "$([ "$(ls -l "$tmp/app/.env" | cut -c1-10)" = -rw------- ] && has PAYHOP_ADDR=127.0.0.1:18961 && has "PAYHOP_DB=$tmp/store/payhop.db" && has PAYHOP_BASE_URL=http://localhost:18961 && has PAYHOP_SSO_URL=https://hub.example.test && echo 1 || echo 0)"
+check "first install: the server gets the secret as it was typed" "$([ "$(sourced PAYHOP_SSO_SECRET)" = "$odd" ] && echo 1 || echo 0)"
+cp "$tmp/app/.env" "$tmp/before"; again
+check "then again: the same .env, letter for letter" "$([ "$rc" = 0 ] && is cmp "$tmp/before" "$tmp/app/.env" || echo 0)"
+stub docker :; first --run docker
+check "first install with docker: settings and compose file" "$([ "$rc" = 0 ] && has PAYHOP_DB=/data/payhop.db && is grep -q '127.0.0.1:18961:8080' "$tmp/app/compose.local.yml" || echo 0)"
 
 installed; again
 check "again with no flags: works" "$([ "$rc" = 0 ] && echo 1 || echo 0)"
@@ -51,6 +65,18 @@ check "--port moves the server, its address and what the hub knows" "$([ "$rc" =
 installed; printf 'services:\n    ports:\n      - "127.0.0.1:18951:8080"\n    volumes:\n      - "%s/store:/data"\n' "$tmp" >"$tmp/app/compose.local.yml"
 sed -i.bak -e 's#^PAYHOP_ADDR=.*#PAYHOP_ADDR=:8080#' -e 's#^PAYHOP_DB=.*#PAYHOP_DB=/data/payhop.db#' "$tmp/app/.env"; stub docker :; again
 check "docker: stays docker, on its port and with its folder" "$([ "$rc" = 0 ] && has PAYHOP_ADDR=:8080 && grep -q '127.0.0.1:18951:8080' "$tmp/app/compose.local.yml" && is grep -q "$tmp/store:/data" "$tmp/app/compose.local.yml" || echo 0)"
+
+gone() { (cd "$tmp/app" && PATH="$tmp/bin:$PATH" PHP_BIN=php bash ./uninstall.sh --yes "$@" </dev/null) >"$tmp/log" 2>&1 || true; }
+stub_docker() { stub docker :; cp "$root/uninstall.sh" "$tmp/app/"; echo rows >"$tmp/store/payhop.db"; }
+first --run docker; stub_docker; gone
+check "docker, uninstalled: the database stays" "$([ -f "$tmp/store/payhop.db" ] && [ ! -e "$tmp/app/compose.local.yml" ] && echo 1 || echo 0)"
+again
+check "docker, installed again after that: the same folder and port" "$([ "$rc" = 0 ] && grep -q '127.0.0.1:18961:8080' "$tmp/app/compose.local.yml" && is grep -q "$tmp/store:/data" "$tmp/app/compose.local.yml" || echo 0)"
+mkdir -p "$tmp/other"; echo rows >"$tmp/other/payhop.db"; again --data "$tmp/other"; gone --purge
+check "docker, another data folder after that: --purge takes that one and leaves the noted one" "$([ ! -e "$tmp/other" ] && [ -f "$tmp/store/payhop.db" ] && echo 1 || echo 0)"
+first --run docker; stub_docker; gone; gone --purge
+check "docker, --purge after a plain uninstall: names the folder and removes the database" "$([ ! -e "$tmp/store" ] && ! grep -q 'not found' "$tmp/log" && echo 1 || echo 0)"
+mkdir -p "$tmp/store"
 
 for o in --port --hub-url; do
   installed; again "$o"

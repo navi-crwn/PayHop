@@ -81,13 +81,15 @@ set_env() {
   case "$v" in *[[:space:]\#\"\$\\]*|'') v="\"$(printf '%s' "$v" | sed 's/[\\"$]/\\&/g')\"" ;; esac
   tmp="$(mktemp)"
   if grep -qE "^#?[[:space:]]*${k}=" "$f" 2>/dev/null; then
-    awk -v k="$k" -v v="$v" 'BEGIN{d=0} { if (!d && $0 ~ "^#?[ \t]*" k "=") { print k "=" v; d=1 } else print }' "$f" >"$tmp"
+    # the value goes in through the environment: "awk -v" would take its backslashes away
+    V="$v" awk -v k="$k" 'BEGIN{d=0} { if (!d && $0 ~ "^#?[ \t]*" k "=") { print k "=" ENVIRON["V"]; d=1 } else print }' "$f" >"$tmp"
   else
     cat "$f" >"$tmp" 2>/dev/null || true; printf '%s=%s\n' "$k" "$v" >>"$tmp"
   fi
   cat "$tmp" >"$f"; rm -f "$tmp"
 }
-get_env() { sed -n "s/^$2=//p" "$1" 2>/dev/null | head -1 | sed 's/^"//; s/"$//'; }
+# get_env FILE KEY: the value as it was given to set_env; nothing, and no error, when there is no such file or key.
+get_env() { [ -f "$1" ] || return 0; sed -n "s/^$2=//p" "$1" | head -1 | sed -e '/^"/!b' -e 's/^"//; s/"$//; s/\\\(["$\\]\)/\1/g'; }
 
 port_free() {
   if have lsof; then ! lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1
@@ -169,9 +171,13 @@ SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 cd "$SELF_DIR"
 [ -f go.mod ] || die "Run this from the PayHop folder (go.mod not found here)."
 hdr "Uninstalling PayHop from $SELF_DIR"
-DATADIR="$(get_env .env PAYHOP_DATA 2>/dev/null || true)"; DBF="$(get_env .env PAYHOP_DB 2>/dev/null || true)"
-[ -n "$DATADIR" ] || DATADIR="$(dirname "${DBF:-$SELF_DIR/data/x}")"
-case "$DATADIR" in /data) DATADIR="$(sed -n 's#.*"\(.*\):/data".*#\1#p' compose.local.yml 2>/dev/null | head -1)" || DATADIR="" ;; esac
+DBF="$(get_env .env PAYHOP_DB)"
+DATADIR="$(dirname "${DBF:-$SELF_DIR/data/x}")"
+# /data is the path inside a container: the compose file says which folder it is, and after an uninstall the note in .env
+case "$DATADIR" in /data)
+  DATADIR="$(sed -n 's#.*"\(.*\):/data".*#\1#p' compose.local.yml 2>/dev/null | head -1)" || DATADIR=""
+  [ -n "$DATADIR" ] || DATADIR="$(get_env .env PAYHOP_DATA)" ;;
+esac
 say "  Will remove:     bin/  start.sh  compose.local.yml  deploy/generated/  (and stop the docker container, if there is one)"
 if [ "$PURGE" = 1 ]; then
   say "  ${R}Will also delete your data:${Z}  .env  backups/  ${DATADIR:-(data folder not found)}"
@@ -192,6 +198,8 @@ fi
 if have systemctl && systemctl list-unit-files 2>/dev/null | grep -q '^payhop.service'; then
   warn "A systemd service named payhop is installed. Remove it yourself:  sudo systemctl disable --now payhop && sudo rm /etc/systemd/system/payhop.service && sudo systemctl daemon-reload"
 fi
+# only the compose file names the folder of a docker install: note it, for a later --purge or a new install
+if [ "$PURGE" = 0 ] && [ "$DRY" = 0 ] && [ -f compose.local.yml ] && [ -f .env ] && [ -n "$DATADIR" ]; then set_env .env PAYHOP_DATA "$DATADIR"; fi
 rm_ bin start.sh compose.local.yml deploy/generated
 if [ "$PURGE" = 1 ]; then
   rm_ .env .env.backup-* backups
