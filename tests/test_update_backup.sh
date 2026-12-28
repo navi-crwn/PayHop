@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# update.sh must not change anything when it cannot copy the database first. Runs it in a scratch clone with stand-ins
+# update.sh, and install.sh when it joins a hub, must not change anything when they cannot copy the database first. Runs them in a scratch clone with stand-ins
 # for go, npm and (where a case needs it) sqlite3 and cp. Nothing is downloaded and no hub is asked.
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -54,4 +54,37 @@ check "no database yet (never started): updates" "$(is updated)"
 
 fresh; sed -i.bak 's#/data/payhop.db#/nowhere/payhop.db#' "$tmp/w/app/.env"; run --yes
 check "the database's folder cannot be reached: stops" "$(is untouched)"
+
+# the path in .env is one inside a container
+fresh; sed -i.bak 's#^PAYHOP_DB=.*#PAYHOP_DB=/data/payhop.db#' "$tmp/w/app/.env"; run --yes
+check "docker path and no compose.local.yml: stops, and never says there is nothing to copy" "$(! grep -q 'nothing to copy' "$tmp/log" && is untouched || echo 0)"
+check "docker path and no compose.local.yml: names the path in .env" "$(is grep -q ' /data/payhop.db' "$tmp/log")"
+printf '    volumes:\n      - payhop-data:/data\n' >"$tmp/w/app/compose.local.yml"; stub docker "echo docker >>'$tmp/w/app/ran'"; run --yes
+check "docker with a volume that is no folder here: stops, and never says there is nothing to copy" "$(! grep -q 'nothing to copy' "$tmp/log" && is untouched || echo 0)"
+cp "$root/uninstall.sh" "$tmp/w/app/"; rm "$tmp/w/app/compose.local.yml"; (cd "$tmp/w/app" && PATH="$tmp/w/bin" bash ./uninstall.sh --yes --dry-run </dev/null) >"$tmp/log" 2>&1 || true
+check "uninstall.sh, docker path and no compose.local.yml: does not end without a word" "$(is grep -q 'data folder' "$tmp/log")"
+compose() { printf '    volumes:\n      - "%s:/data"\n' "$1" >"$tmp/w/app/compose.local.yml"; stub docker "echo docker >>'$tmp/w/app/ran'"; }
+compose "$tmp/w/data"; run --yes
+check "docker: copies the file in the mounted folder" "$([ "$(cat "$tmp"/w/app/backups/*.db 2>/dev/null)" = main-file ] && is updated || echo 0)"
+
+fresh; sed -i.bak '/^PAYHOP_DB=/d' "$tmp/w/app/.env"; echo in-the-folder >"$tmp/w/app/payhop.db"; run --yes
+check "no PAYHOP_DB: copies the file the server uses then" "$([ "$(cat "$tmp"/w/app/backups/*.db 2>/dev/null)" = in-the-folder ] && is updated || echo 0)"
+fresh; sed -i.bak '/^PAYHOP_DB=/d' "$tmp/w/app/.env"; mkdir "$tmp/w/app/d"; echo mounted >"$tmp/w/app/d/payhop.db"; compose ./d; run --yes
+check "docker, no PAYHOP_DB and a relative folder: copies that file" "$([ "$(cat "$tmp"/w/app/backups/*.db 2>/dev/null)" = mounted ] && is updated || echo 0)"
+
+# joining a hub with install.sh: the copy comes first, and the hub is written to .env only after it
+join() {
+  fresh; cp "$root/install.sh" "$tmp/w/app/"; printf '%s\n' "$1" >"$tmp/w/app/.env"
+  printf '#!/bin/sh\necho go version go1.99.0 linux/amd64\n' >"$tmp/w/bin/go"; printf '#!/bin/sh\necho v24.0.0\n' >"$tmp/w/bin/node"; chmod +x "$tmp/w/bin/go" "$tmp/w/bin/node"
+  rc=0; (cd "$tmp/w/app" && PATH="$tmp/w/bin:$PATH" bash ./install.sh -y --dir "$tmp/w/app" --port 18874 --run none --hub existing --hub-url https://hub.example.test --hub-secret 0123456789012345678901234567890123456789 --no-star </dev/null) >"$tmp/log" 2>&1 || rc=$?
+}
+joined() { grep -q '^PAYHOP_SSO_URL=' "$tmp/w/app/.env"; }
+join PAYHOP_DB=/data/payhop.db
+check "joining, docker path and no compose.local.yml: stops before anything" "$([ "$rc" != 0 ] && ! joined && is grep -q 'did not join' "$tmp/log" || echo 0)"
+join "PAYHOP_DB=$tmp/w/nowhere/payhop.db"
+check "joining, the folder cannot be reached: stops before anything" "$([ "$rc" != 0 ] && ! joined && is grep -q 'did not join' "$tmp/log" || echo 0)"
+join "PAYHOP_DB=$tmp/w/data/payhop.db"
+check "joining: the database is copied first" "$(joined && is ls "$tmp"/w/app/backups/payhop-before-hub-*.db || echo 0)"
+join "PAYHOP_DB=$tmp/w/app/payhop.db"
+check "joining, never started: says there is nothing to copy and goes on" "$(joined && is grep -q 'nothing to copy' "$tmp/log" || echo 0)"
 exit "$bad"
