@@ -58,6 +58,29 @@ export async function loadAccount(onlyIfSignedIn = false): Promise<boolean> {
   }
 }
 
+/** The browser's Back button can bring a page back as it was, with the name, the saved methods and the history of
+ *  somebody who has signed out since. So the page stays out of sight until the server says that this person is still
+ *  signed in, and is loaded again when not. Without an answer it is shown: a lost connection is not a sign-out. */
+export async function recheckAfterBack(): Promise<void> {
+  if (!account.signedIn) {
+    await loadAccount();
+    return;
+  }
+  const page = document.documentElement;
+  page.style.visibility = 'hidden';
+  try {
+    const res = await fetch('/api/v1/me', { headers: { accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(5000) });
+    const me = await res.json();
+    if (res.ok && (me.signed_in !== true || (me.email ?? '') !== account.email)) {
+      location.reload();
+      return;
+    }
+  } catch {
+    /* no answer */
+  }
+  page.style.visibility = '';
+}
+
 /** Two letters for the avatar circle; no remote picture (COEP would block it anyway). */
 export function initials(name: string, email: string): string {
   const src = (name || email.split('@')[0] || '?').trim();

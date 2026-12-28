@@ -5,9 +5,10 @@
 // Usage: npm run build && node tools/browser.mjs      (SMOKE_CHANNEL=msedge uses an installed Edge/Chrome)
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
-import { join } from 'node:path';
+import { extname, join } from 'node:path';
 import { SAMPLE_QRIS } from '../web/src/lib/sample.js';
 import { build } from '../web/src/lib/pay/index.js';
 
@@ -752,6 +753,89 @@ try {
     await page.reload(); await page.waitForSelector('#result');
     const sum = await page.textContent('#result');
     check(`split ${width}: a tax or a total that is too large says so`, /highlighted/.test(tax) && /too large/.test(sum), JSON.stringify({ tax, sum }));
+    await ctx.close();
+  }
+  // ---- offline: after one visit every page opens without a connection, and a code can still be made ----
+  {
+    const { ctx, page } = await open({ width: 390, path: '/', lang: 'id', member: false });
+    const active = await page.evaluate(() => Promise.race([navigator.serviceWorker.ready.then((r) => r.active?.state ?? 'none'), new Promise((r) => setTimeout(() => r('no worker'), 10000))]));
+    check('offline: the service worker is installed', active === 'activated' || active === 'activating', active);
+    await page.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 5000 }).catch(() => {});
+    await ctx.setOffline(true);
+    const opened = [];
+    for (const p of ['/split', '/dashboard', '/terms', '/generate']) opened.push(await page.goto(BASE + p).then(() => page.waitForSelector('main h1', { timeout: 5000 })).then((h) => h.textContent()).catch((e) => 'FAILED ' + e.message.slice(0, 60)));
+    check('offline: pages open, in the language of the person', opened.every((h) => h && !h.startsWith('FAILED')) && opened[0] === JSON.parse(readFileSync(new URL('../web/src/lib/i18n/id.json', import.meta.url), 'utf8'))['split.title'], JSON.stringify(opened));
+    if (!opened[3].startsWith('FAILED')) {
+      await page.click('[data-fmt=paypal]'); await page.fill('#f_user', 'ana'); await page.fill('#f_amount', '12'); await page.check('#confirm');
+      const file = await Promise.all([page.waitForEvent('download', { timeout: 5000 }), page.click('#dl')]).then(([d]) => d.suggestedFilename()).catch((e) => e.message);
+      check('offline: a code can be made and downloaded', /\.png$/.test(file), file);
+    }
+    await ctx.close();
+  }
+  // ---- a new release: it shows at the first visit, also while the worker of the old one is still there, and nothing about an account is kept ----
+  {
+    const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain' };
+    const dist = join(root, 'web', 'dist');
+    let release = 'A';
+    const old = new Set();
+    const server = createServer((q, res) => { // web/dist as the Go server gives it; release B has another page, another theme.js and another file name
+      const path = new URL(q.url, 'http://x').pathname;
+      const say = (type, body, cache = 'no-cache') => res.writeHead(200, { 'content-type': type, 'cache-control': cache }).end(body);
+      if (path === '/api/v1/me') return say('application/json', JSON.stringify(ME), 'no-store');
+      if (path === '/api/v1/saved') return say('application/json', JSON.stringify(SAVED), 'no-store');
+      if (path.startsWith('/api/')) return say('application/json', '{"item":null}', 'no-store');
+      const main = readFileSync(join(dist, 'index.html'), 'utf8').match(/\/assets\/index-[\w-]+\.js/)[0], renamed = main.replace('.js', 'B.js');
+      const b = release === 'B', file = b && path === renamed ? main : path;
+      if (b && path === main) { old.add(path); return res.writeHead(404).end(); } // the old build is gone from the server
+      if (path === '/theme.js') return say(TYPES['.js'], readFileSync(join(dist, path), 'utf8') + `;window.__theme='${release}';`);
+      if (path === '/sw.js') { const w = readFileSync(join(dist, path), 'utf8'); return say(TYPES['.js'], b ? w.replace(/payhop-\w+/, 'payhop-releaseB').replace(main, renamed) : w); }
+      if (extname(file) && existsSync(join(dist, file))) return say(TYPES[extname(file)] ?? 'application/octet-stream', readFileSync(join(dist, file)), /^\/(assets|hop-assets)\//.test(path) ? 'public, max-age=31536000, immutable' : 'no-cache');
+      if (extname(path)) return res.writeHead(404).end();
+      const html = readFileSync(join(dist, 'index.html'), 'utf8');
+      return say('text/html', (b ? html.replace(main, renamed) : html).replace('<head>', `<head><meta name="release" content="${release}">`));
+    });
+    await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+    const url = `http://127.0.0.1:${server.address().port}`;
+    const ctx = await browser.newContext({ viewport: { width: 1100, height: 900 } });
+    const seen = (p) => p.evaluate(async () => ({ page: document.querySelector('meta[name=release]')?.content, theme: window.__theme, h1: !!document.querySelector('main h1'), caches: (await caches.keys()).filter((k) => k.startsWith('payhop-')) }));
+    let page = await ctx.newPage();
+    await page.goto(url + '/dashboard'); await page.waitForSelector('#methods .srows li');
+    await page.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 10000 }).catch(() => {});
+    await page.goto(url + '/dashboard'); await page.waitForSelector('#methods .srows li');
+    const a = await seen(page);
+    const kept = await page.evaluate(async () => { const out = []; for (const k of await caches.keys()) { const c = await caches.open(k); for (const r of await c.keys()) { const body = await (await c.match(r)).text(); if (/^\/(api|auth|hop)\//.test(new URL(r.url).pathname) || body.includes('helena@example.test')) out.push(r.url); } } return out; });
+    check('offline worker: the cache holds files of the app and nothing about the account', a.caches.length === 1 && kept.length === 0, JSON.stringify({ a, kept }));
+    release = 'B';
+    await page.goto(url + '/dashboard'); await page.waitForSelector('main h1', { timeout: 5000 }).catch(() => {});
+    const first = await seen(page);
+    check('new release: the first visit shows its page and its scripts', first.page === 'B' && first.theme === 'B' && first.h1, JSON.stringify(first));
+    for (let i = 0; i < 60 && !(await page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration())?.waiting)); i++) await page.waitForTimeout(250); // the browser looks for a new worker by itself
+    await page.close();
+    page = await ctx.newPage();
+    await page.goto(url + '/split'); await page.waitForTimeout(500); await page.goto(url + '/split'); await page.waitForSelector('main h1');
+    let after = await seen(page);
+    for (let i = 0; i < 20 && after.caches.length !== 1; i++) { await page.waitForTimeout(250); after = await seen(page); }
+    check('new release: when the old pages are closed, its worker takes over and the old files go', JSON.stringify(after.caches) === '["payhop-releaseB"]', JSON.stringify(after));
+    await ctx.setOffline(true);
+    server.closeAllConnections(); server.close();
+    await page.goto(url + '/generate'); const off = await page.waitForSelector('main h1', { timeout: 5000 }).then(() => seen(page)).catch((e) => ({ err: e.message.slice(0, 80) }));
+    check('new release: offline shows the new one too', off.page === 'B' && off.h1, JSON.stringify(off));
+    await ctx.close();
+  }
+  // ---- signed out in the meantime: a page the Back button restores must not show the account again ----
+  {
+    const { ctx, page } = await open({ width: 1100 });
+    await page.waitForSelector('#methods .srows li');
+    const back = () => page.evaluate(() => { window.__same = true; dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })); });
+    await back(); await page.waitForTimeout(400);
+    check('back, still signed in: the page stays as it was', await page.evaluate(() => window.__same === true && getComputedStyle(document.documentElement).visibility === 'visible' && !!document.querySelector('#methods .srows li')));
+    await page.route('**/api/v1/me', async (r) => { await new Promise((f) => setTimeout(f, 300)); return r.fulfill({ json: GUEST }); });
+    await back();
+    const during = await page.evaluate(() => getComputedStyle(document.documentElement).visibility);
+    await page.waitForFunction(() => !window.__same && document.querySelector('main h1'), null, { timeout: 5000 }).catch(() => {});
+    await page.waitForTimeout(500);
+    const text = await page.evaluate(() => document.body.innerText);
+    check('back after signing out: hidden at once, then the page of a guest', during === 'hidden' && !text.includes(ME.name) && !(await page.locator('#methods .srows li').count()), during + ' ' + text.slice(0, 80));
     await ctx.close();
   }
   // ---- a removed row takes its button along: the keyboard goes on at the next one, never at the top of the page ----

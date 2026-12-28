@@ -19,6 +19,8 @@ jobs:
       - run: npm run lint:i18n
       - run: npm run check
       - run: npm run build
+      - name: The offline worker is a script a browser can read
+        run: node --check web/dist/sw.js
       - name: Browser smoke test of the built app
         run: |
           npx playwright install --with-deps chromium

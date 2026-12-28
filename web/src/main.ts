@@ -1,5 +1,6 @@
 import { mount } from 'svelte';
 import App from './App.svelte';
+import { recheckAfterBack } from './lib/account.svelte';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('missing #root');
@@ -10,6 +11,10 @@ import './app.css';
 root.replaceChildren();
 
 export default mount(App, { target: root });
+
+window.addEventListener('pageshow', (e) => {
+  if (e.persisted) void recheckAfterBack();
+});
 
 // Offline: the service worker is written by vite.config.ts at build time (dist/sw.js).
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
