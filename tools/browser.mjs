@@ -432,7 +432,9 @@ try {
     const all = await page.evaluate(() => [...document.querySelectorAll('a')].map((a) => a.href));
     const want = member ? ['help', 'announcements'] : ['help', 'contact', 'status', 'security'];
     check(`own hub, ${member ? 'dashboard' : 'public pages'}: hub pages at the hub, no link to hel.ink`, want.every((p) => all.includes('https://hub.example.test/' + p)) && !all.some((h) => /(^|\.)hel\.ink$/.test(new URL(h).hostname)), JSON.stringify(all.filter((h) => h.includes('hel.ink'))));
-    check(`own hub, ${member ? 'dashboard' : 'public pages'}: only the apps this hub has`, all.some((h) => h.startsWith('https://go.example.test')) && (member || (await page.locator('.fam .tile').count()) === 1));
+    check(`own hub, ${member ? 'dashboard' : 'public pages'}: only the apps this hub has`, (member
+      ? all.includes('https://hub.example.test/apps/linkhop') && !all.some((h) => h.endsWith('/apps/pixelhop'))
+      : all.includes('https://go.example.test/') && (await page.locator('.fam .tile').count()) === 1));
     await ctx.close();
   }
   { // the public family is as it was

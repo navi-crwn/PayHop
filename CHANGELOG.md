@@ -4,6 +4,23 @@ What changed in PayHop, newest release first. Each entry says what changed, wher
 
 ## [Unreleased]
 
+### Added
+
+- **Dashboard, bill history.** A long history now opens with the 20 newest bills and a "Show more" button for the next 20. Before, up to 200 bills were drawn at once, which made the page very long on a phone.
+- **Dashboard and Payment QR, full lists.** PayHop keeps up to 20 saved payment methods and your last 200 bills. The page now tells you when you reach either limit. With 20 methods saved, "Save to my methods" is grey and says to delete one first. With 200 bills, it says that the next bill replaces the oldest one. Before, you found out about the first limit only after pressing the button, and old bills disappeared without a word.
+- **Saved methods and bills, limit on changes.** One account can save or delete 30 times a minute and 300 times an hour. Over that, PayHop says how many seconds to wait and changes nothing. This stops a script from flooding the server.
+
+### Changed
+
+- **Help, Announcements, Contact, Status and Security links.** On a PayHop connected to your own HOP hub, these links in the sidebar and the footer now open the pages of that hub. Before, they always went to hel.ink. Without a connected hub they are not shown. Nothing changes on pay.hel.ink.
+- **HOP family list.** On your own hub, the sidebar, the app picker, the home page and the footer list only the apps that hub has, at their own addresses. Before, visitors were sent to the public hel.ink apps.
+
+### Fixed
+
+- **Payment QR, amounts.** A Solana amount with more than 9 decimals now says that SOL allows at most 9. Before, it only said the amount was not valid. A decimal comma such as "1,5" works for Solana too. In the other formats, an amount such as "0.125" is rounded to 0.13 with a notice where it used to be taken for a thousands separator, an amount too small for the currency says so, and currencies without decimals say that they have none. All nine languages.
+- **Signing in from the bill history.** If you open the bill history and have to sign in first, you now come back to the bill history. Before, you landed on "Saved payment methods". The "Dashboard" link in the sidebar also goes back to the first tab now.
+- **Suspended and reinstated accounts.** A delayed message from the HOP hub can no longer undo a newer one. Before, an account that was suspended and then reinstated could stay locked out of PayHop. Signing in again now puts that right. If the database fails while such a message is handled, the hub sends it again and nothing is lost.
+
 ## [0.0.8] - 2026-12-27 - QRIS for Indonesia and more ways to split a bill
 
 Payment QR can make QRIS codes in rupiah, and Split a bill gets more payment methods, a QR code for every person and a text you can paste into a chat.
