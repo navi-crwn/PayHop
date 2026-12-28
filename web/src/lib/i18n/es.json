@@ -252,7 +252,7 @@
   "gen.saved_ok": "Guardado.",
   "saved.off": "El guardado está desactivado en este servidor, así que no se puede almacenar nada. Crear un QR y dividir una cuenta funcionan como siempre.",
   "saved.unreadable": "{n} elementos guardados no se pueden leer con la clave de este servidor y están ocultos. Aún puedes eliminarlos.",
-  "saved.err_signin": "Tu sesión necesita renovarse. Recarga la página e inténtalo de nuevo.",
+  "saved.err_signin": "Tu sesión necesita renovarse. Lo que has escrito se queda aquí.",
   "saved.err_off": "El guardado está desactivado en este servidor.",
   "saved.err_limit": "Ya tienes {n} métodos guardados, el máximo. Elimina uno primero.",
   "saved.err_consent": "Marca primero la casilla de consentimiento.",
@@ -342,5 +342,6 @@
   "saved.err_rate": "Demasiados cambios en poco tiempo. Espera {n} segundos e inténtalo de nuevo.",
   "saved.bills_full": "Tu historial está lleno con {n} facturas. Si guardas otra, se elimina la más antigua.",
   "dash.show_more": "Mostrar más",
-  "dash.check_name": "«{name}» también está guardado con otra cuenta. Comprueba que corresponde a esta. Si no, elimina este método y guárdalo de nuevo."
+  "dash.check_name": "«{name}» también está guardado con otra cuenta. Comprueba que corresponde a esta. Si no, elimina este método y guárdalo de nuevo.",
+  "saved.signin_tab": "Renuévala en una pestaña nueva y vuelve aquí"
 }

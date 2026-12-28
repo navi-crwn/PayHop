@@ -25,6 +25,7 @@ export interface SavedBill {
 
 export const saved = $state({
   loaded: false,
+  error: '', // why the last read of the list failed (a code for errorKey), '' when it did not
   enabled: false,
   methods: [] as SavedMethod[],
   bills: [] as SavedBill[],
@@ -62,7 +63,12 @@ function fail(r: { status: number; data: any }): Result {
 export async function loadSaved(): Promise<Result> {
   try {
     const r = await call('GET', '/api/v1/saved');
-    if (r.status !== 200 || !r.data) return fail(r);
+    if (r.status !== 200 || !r.data) {
+      const f = fail(r);
+      saved.error = f.ok ? '' : f.code;
+      return f;
+    }
+    saved.error = '';
     saved.enabled = r.data.enabled === true;
     saved.methods = Array.isArray(r.data.methods) ? r.data.methods : [];
     saved.bills = Array.isArray(r.data.bills) ? r.data.bills : [];
@@ -74,6 +80,7 @@ export async function loadSaved(): Promise<Result> {
     saved.loaded = true;
     return { ok: true };
   } catch {
+    saved.error = 'other';
     return { ok: false, code: 'other' };
   }
 }

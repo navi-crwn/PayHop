@@ -388,7 +388,7 @@ try {
     await page.click('#methods .srows li button');
     await page.click('#confirmDelete');
     const txt = await page.locator('#dashErr').textContent({ timeout: 3000 }).catch(() => '');
-    check('dashboard: a delete after the sign-in ran out asks to reload, and never says "Could not save"', txt.includes('sign-in needs refreshing') && !txt.includes('save'), txt);
+    check('dashboard: a delete after the sign-in ran out asks to refresh it, and never says "Could not save"', txt.includes('sign-in needs refreshing') && !txt.includes('save'), txt);
     await ctx.close();
   }
   // ---- split a bill: an item nobody shares any more asks to choose who shares it ----
@@ -555,6 +555,43 @@ try {
     check(`split ${width}: every card names who the code pays, and changes with the method`, one.includes('Ana Maria') && two.includes('Bo Li') && !two.includes('Ana Maria') && bic === '', JSON.stringify({ one, two, bic }));
     await page.selectOption('#payer', { label: 'Budi' }); await page.waitForTimeout(100);
     check(`split ${width}: with another payer the account of the first one is gone`, (await page.inputValue('#m_iban')) === '' && (await page.locator('#qrList').count()) === 0);
+    await ctx.close();
+  }
+  // ---- the sign-in ran out while the page was open: refresh it in another tab, nothing typed is lost ----
+  for (const width of [1440, 390]) {
+    const { ctx, page } = await open({ width, path: '/generate' });
+    let live = false, saves = 0;
+    await page.route('**/api/v1/bills', (r) => (live ? (saves++, r.fulfill({ status: 201, json: { id: 1 } })) : r.fulfill({ status: 401, json: { error: 'signin' } })));
+    await page.click('[data-fmt=epc]'); await page.fill('#f_name', 'Ana'); await page.fill('#f_iban', 'GB82WEST12345698765432'); await page.fill('#f_amount', '12');
+    await page.evaluate(() => { document.querySelector('#saveCard').open = true; });
+    await page.check('#consentBill'); await page.click('#saveBill'); await page.waitForSelector('.signin-again a');
+    const a = await page.evaluate(() => { const e = document.querySelector('.signin-again a'); return { href: e.getAttribute('href'), target: e.target }; });
+    await ctx.route('**/auth/sso?**', (r) => r.fulfill({ body: 'hub', contentType: 'text/html' }));
+    // back too early (still a guest): the page stays as it is
+    await page.unroute('**/api/v1/me'); await page.route('**/api/v1/me', (r) => r.fulfill({ json: live ? ME : { ...GUEST, stale: true } }));
+    const [tab] = await Promise.all([ctx.waitForEvent('page'), page.click('.signin-again a')]); await tab.close();
+    await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await page.waitForTimeout(200);
+    const early = (await page.locator('.signin-again').count()) === 1 && (await page.inputValue('#f_amount')) === '12' && (await page.locator('.shell-side').count()) === 1;
+    live = true;
+    await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await page.waitForFunction(() => !document.querySelector('.signin-again'));
+    await page.click('#saveBill'); await page.waitForSelector('#saveMsg.hint');
+    check(`open page ${width}: the sign-in is refreshed in a new tab and the form is still there`, a.target === '_blank' && a.href.startsWith('/auth/sso?back=1') && early && saves === 1 && (await page.inputValue('#f_iban')) === 'GB82WEST12345698765432', JSON.stringify({ a, early, saves }));
+    // moving to the page inside the app with a session that ran out: the save card says so, not three dots for ever
+    await page.goto(BASE + '/split'); await page.waitForSelector('#newPerson');
+    await ctx.close();
+    const o = await open({ width, path: '/changelog' });
+    await o.page.unroute('**/api/v1/saved'); await o.page.route('**/api/v1/saved', (r) => r.fulfill({ status: 401, json: { error: 'signin' } }));
+    await o.page.evaluate(() => document.querySelector('a[href="/generate"]').click()); await o.page.waitForSelector('#savedErr', { state: 'attached' });
+    check(`open page ${width}: a list that cannot be read says why`, (await o.page.textContent('#savedErr')).includes('sign-in needs refreshing'));
+    await o.ctx.close();
+  }
+  // ---- split a bill: the example with your own people is your bill, and is kept ----
+  {
+    const { ctx, page } = await open({ width: 1440, path: '/split', member: false });
+    await page.check('#keepDraft'); await page.click('#exampleBtn'); await page.waitForSelector('#exampleClear');
+    await page.fill('#newPerson', 'Dewi'); await page.click('#addPerson');
+    await page.reload({ waitUntil: 'load' }); await page.waitForSelector('#people .person');
+    check('split: a changed example is kept like any bill, without the sample account', (await page.locator('#people .person').count()) === 4 && !(await page.evaluate(() => localStorage.getItem('payhop-split-draft'))).includes('DE89'));
     await ctx.close();
   }
 } catch (e) {

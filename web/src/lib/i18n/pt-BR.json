@@ -252,7 +252,7 @@
   "gen.saved_ok": "Salvo.",
   "saved.off": "O salvamento está desligado neste servidor, então nada pode ser guardado. Criar QR e dividir a conta funcionam como sempre.",
   "saved.unreadable": "{n} itens salvos não podem ser lidos com a chave deste servidor e estão ocultos. Você ainda pode excluí-los.",
-  "saved.err_signin": "Sua sessão precisa ser renovada. Recarregue a página e tente de novo.",
+  "saved.err_signin": "Seu login precisa ser renovado. O que você digitou continua aqui.",
   "saved.err_off": "O salvamento está desligado neste servidor.",
   "saved.err_limit": "Você já tem {n} métodos salvos, o máximo. Exclua um antes.",
   "saved.err_consent": "Marque a caixa de consentimento primeiro.",
@@ -342,5 +342,6 @@
   "saved.err_rate": "Muitas alterações em pouco tempo. Espere {n} segundos e tente de novo.",
   "saved.bills_full": "Seu histórico está cheio, com {n} cobranças. Ao salvar outra, a mais antiga é excluída.",
   "dash.show_more": "Mostrar mais",
-  "dash.check_name": "“{name}” também está salvo com outra conta. Confira se é mesmo desta. Se não for, exclua este método e salve de novo."
+  "dash.check_name": "“{name}” também está salvo com outra conta. Confira se é mesmo desta. Se não for, exclua este método e salve de novo.",
+  "saved.signin_tab": "Renove em uma nova aba e volte para cá"
 }

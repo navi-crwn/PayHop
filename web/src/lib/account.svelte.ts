@@ -32,11 +32,14 @@ export const account: Account = $state({
   family: null
 });
 
-export async function loadAccount(): Promise<void> {
+/** Read who is signed in. `onlyIfSignedIn`: for a page that is in use, where turning into a guest would throw away what
+ *  was typed; it returns whether somebody is signed in. */
+export async function loadAccount(onlyIfSignedIn = false): Promise<boolean> {
   try {
     const res = await fetch('/api/v1/me', { headers: { accept: 'application/json' }, credentials: 'same-origin' });
-    if (!res.ok || !(res.headers.get('content-type') ?? '').includes('application/json')) return;
+    if (!res.ok || !(res.headers.get('content-type') ?? '').includes('application/json')) return false;
     const me = await res.json();
+    if (onlyIfSignedIn && me.signed_in !== true) return false;
     account.sso = me.sso === true;
     account.signedIn = me.signed_in === true;
     account.stale = me.stale === true;
@@ -46,8 +49,10 @@ export async function loadAccount(): Promise<void> {
     account.version = typeof me.version === 'string' ? me.version : '';
     account.logoutUrl = typeof me.logout_url === 'string' ? me.logout_url : '';
     account.family = Array.isArray(me.family) ? me.family.filter((f: any) => typeof f?.slug === 'string' && URL.canParse(f?.url)) : null;
+    return account.signedIn;
   } catch {
     /* offline or no server: stay a guest */
+    return false;
   } finally {
     account.ready = true;
   }

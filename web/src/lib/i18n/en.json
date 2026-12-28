@@ -252,7 +252,7 @@
   "gen.saved_ok": "Saved.",
   "saved.off": "Saving is switched off on this server, so nothing can be stored. Making a QR and splitting a bill work as usual.",
   "saved.unreadable": "{n} saved items cannot be read with this server's key and are hidden. You can still delete them.",
-  "saved.err_signin": "Your sign-in needs refreshing. Reload the page and try again.",
+  "saved.err_signin": "Your sign-in needs refreshing. What you typed stays here.",
   "saved.err_off": "Saving is switched off on this server.",
   "saved.err_limit": "You already have {n} saved methods, the maximum. Delete one first.",
   "saved.err_consent": "Tick the consent box first.",
@@ -342,5 +342,6 @@
   "saved.err_rate": "Too many changes in a short time. Wait {n} seconds, then try again.",
   "saved.bills_full": "Your history is full at {n} bills. Saving another one removes the oldest.",
   "dash.show_more": "Show more",
-  "dash.check_name": "“{name}” is also saved with another account. Check that it belongs to this one. If it does not, delete this method and save it again."
+  "dash.check_name": "“{name}” is also saved with another account. Check that it belongs to this one. If it does not, delete this method and save it again.",
+  "saved.signin_tab": "Refresh it in a new tab, then come back"
 }

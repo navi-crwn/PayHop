@@ -252,7 +252,7 @@
   "gen.saved_ok": "Tersimpan.",
   "saved.off": "Penyimpanan dimatikan di server ini, jadi tidak ada yang bisa disimpan. Membuat QR dan membagi tagihan tetap berjalan seperti biasa.",
   "saved.unreadable": "{n} item tersimpan tidak bisa dibaca dengan kunci server ini dan disembunyikan. Anda tetap bisa menghapusnya.",
-  "saved.err_signin": "Sesi masuk Anda perlu disegarkan. Muat ulang halaman lalu coba lagi.",
+  "saved.err_signin": "Login Anda perlu disegarkan. Yang sudah Anda ketik tetap ada di sini.",
   "saved.err_off": "Penyimpanan dimatikan di server ini.",
   "saved.err_limit": "Anda sudah punya {n} metode tersimpan, batas maksimal. Hapus satu dulu.",
   "saved.err_consent": "Centang kotak persetujuan dulu.",
@@ -342,5 +342,6 @@
   "saved.err_rate": "Terlalu banyak perubahan dalam waktu singkat. Tunggu {n} detik, lalu coba lagi.",
   "saved.bills_full": "Riwayat Anda sudah penuh ({n} tagihan). Kalau Anda menyimpan satu lagi, tagihan yang paling lama akan dihapus.",
   "dash.show_more": "Tampilkan lagi",
-  "dash.check_name": "“{name}” juga tersimpan di akun lain. Pastikan itu memang milik akun ini. Kalau bukan, hapus metode ini lalu simpan lagi."
+  "dash.check_name": "“{name}” juga tersimpan di akun lain. Pastikan itu memang milik akun ini. Kalau bukan, hapus metode ini lalu simpan lagi.",
+  "saved.signin_tab": "Segarkan di tab baru, lalu kembali ke sini"
 }

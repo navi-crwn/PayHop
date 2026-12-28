@@ -6,6 +6,7 @@
   import { methodTitle, FORMAT_NAMES, maskId, ID_KEY, errorKey, doubtfulMethods, billAddress } from '../saved-model.js';
   import { route, setHash } from '../router.svelte';
   import Icon from '../Icon.svelte';
+  import SigninAgain from '../SigninAgain.svelte';
   import Announcement from '../Announcement.svelte';
 
   const t = (k: string, v?: Record<string, string | number>) => i18n.t(k, v);
@@ -80,6 +81,8 @@
 
   {#if saved.loaded && !saved.enabled}
     <p class="note" role="status" id="savedOff">{t('saved.off')}</p>
+  {:else if err?.key === 'saved.err_signin'}
+    <SigninAgain id="dashErr" onback={() => (err = null)} />
   {:else if err}
     <p class="note" role="alert" id="dashErr">{t(err.key, { n: err.n })}</p>
   {/if}

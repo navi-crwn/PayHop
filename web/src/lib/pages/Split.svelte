@@ -13,6 +13,7 @@
   import { isSample, sampleValues, dropSampleRest, livePayload, pngText } from '../sample.js';
   import { readKeep, setKeep, saveDraft, loadDraft, clearDraft, maxSeq } from '../split-draft.js';
   import Icon from '../Icon.svelte';
+  import SigninAgain from '../SigninAgain.svelte';
 
   const t = (k: string, v?: Record<string, string | number>) => i18n.t(k, v);
   const ERR = new Set(Object.keys(en).filter((k) => k.startsWith('err.')));
@@ -90,9 +91,12 @@
       restored = true;
     }
   }
-  // the example bill is never kept: it stays a sample until the person changes it
+  // the example bill is never kept; once the person changes anything in it, it is their bill (the sample payment
+  // details are never part of what is kept)
+  let example = '';
   $effect(() => {
-    if (keep && !exampleOn) saveDraft(store, { people, items, tax, tip, currency, payerId, roundTo, method });
+    const bill = { people, items, tax, tip, currency, payerId, roundTo, method };
+    if (keep && JSON.stringify(bill) !== example) saveDraft(store, bill);
   });
   function toggleKeep(e: Event) {
     keep = (e.currentTarget as HTMLInputElement).checked;
@@ -134,6 +138,7 @@
     currency = idr ? 'IDR' : 'EUR';
     method = idr ? 'qris' : 'epc';
     mvals[method] = { ...mvals[method], ...sampleValues(method) };
+    example = JSON.stringify({ people, items, tax, tip, currency, payerId, roundTo, method });
   }
   function clearExample() {
     people = [];
@@ -471,6 +476,7 @@
           <div class="method-box">
             <h2 style="margin-bottom:8px">{t('split.method_title')}</h2>
             <p class="hint" style="margin:0 0 10px">{t('split.method_hint', { payer: payer?.name ?? '' })}</p>
+            {#if canUseSaved && !saved.loaded && saved.error === 'signin'}<SigninAgain />{/if}
             {#if canUseSaved && savedHere.length}
               <div class="field field--narrow" style="margin-bottom:12px">
                 <label class="lbl" for="splitSaved">{t('gen.use_saved')}</label>

@@ -252,7 +252,7 @@
   "gen.saved_ok": "Enregistré.",
   "saved.off": "L’enregistrement est désactivé sur ce serveur, rien ne peut donc être conservé. Créer un QR et partager une addition fonctionnent comme d’habitude.",
   "saved.unreadable": "{n} éléments enregistrés ne peuvent pas être lus avec la clé de ce serveur et sont masqués. Vous pouvez toujours les supprimer.",
-  "saved.err_signin": "Votre connexion doit être renouvelée. Rechargez la page et réessayez.",
+  "saved.err_signin": "Votre connexion doit être renouvelée. Ce que vous avez saisi reste ici.",
   "saved.err_off": "L’enregistrement est désactivé sur ce serveur.",
   "saved.err_limit": "Vous avez déjà {n} moyens enregistrés, le maximum. Supprimez-en un d’abord.",
   "saved.err_consent": "Cochez d’abord la case de consentement.",
@@ -342,5 +342,6 @@
   "saved.err_rate": "Trop de modifications en peu de temps. Attendez {n} secondes, puis réessayez.",
   "saved.bills_full": "Votre historique est plein avec {n} factures. Si vous en enregistrez une autre, la plus ancienne est supprimée.",
   "dash.show_more": "Afficher plus",
-  "dash.check_name": "« {name} » est aussi enregistré avec un autre compte. Vérifiez qu’il correspond bien à celui-ci. Sinon, supprimez ce moyen de paiement et enregistrez-le à nouveau."
+  "dash.check_name": "« {name} » est aussi enregistré avec un autre compte. Vérifiez qu’il correspond bien à celui-ci. Sinon, supprimez ce moyen de paiement et enregistrez-le à nouveau.",
+  "saved.signin_tab": "La renouveler dans un nouvel onglet, puis revenir ici"
 }

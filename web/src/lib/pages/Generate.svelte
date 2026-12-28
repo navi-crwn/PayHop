@@ -11,6 +11,7 @@
   import { METHOD_KEYS, methodBody, methodTitle, applyMethod, billBody, errorKey, saveBlockedKey } from '../saved-model.js';
   import { isSample, hasSample, sampleValues, dropSampleRest, livePayload, pngText } from '../sample.js';
   import Icon from '../Icon.svelte';
+  import SigninAgain from '../SigninAgain.svelte';
 
   const t = (k: string, v?: Record<string, string | number>) => i18n.t(k, v);
   const ERR = new Set(Object.keys(en).filter((k) => k.startsWith('err.')));
@@ -37,7 +38,7 @@
   let consentMethod = $state(false);
   let consentBill = $state(false);
   let saveLabel = $state('');
-  let saveMsg = $state<{ ok: boolean; text: string } | null>(null);
+  let saveMsg = $state<{ ok: boolean; text: string; signin?: boolean } | null>(null);
   let saving = $state(false);
   // the name for the method, the two ticks and the "saved" line are about the code on the screen, not the next one
   function otherReceiver() {
@@ -203,7 +204,7 @@
       saveMsg = { ok: true, text: t('gen.saved_ok') };
       if (kind === 'method') { consentMethod = false; saveLabel = ''; } else consentBill = false;
     } else {
-      saveMsg = { ok: false, text: t(errorKey(r.code), { n: r.wait ?? saved.maxMethods }) };
+      saveMsg = { ok: false, signin: r.code === 'signin', text: t(errorKey(r.code), { n: r.wait ?? saved.maxMethods }) };
     }
   }
 
@@ -308,12 +309,12 @@
           {#if saved.billsTotal >= saved.keepBills}<p class="hint" id="historyFull">{t('saved.bills_full', { n: saved.keepBills })}</p>{/if}
           <div class="actions"><button class="btn btn--outline" id="saveBill" disabled={!!billWhy || saving} aria-describedby={billWhy ? 'saveBillWhy' : undefined} onclick={() => keep('bill')}>{t('gen.hist_btn')}</button></div>
           {#if billWhy}<p class="hint" id="saveBillWhy">{t(billWhy)}</p>{/if}
-          {#if saveMsg}<p class={saveMsg.ok ? 'hint' : 'err'} role="status" id="saveMsg">{saveMsg.text}</p>{/if}
+          {#if saveMsg?.signin}<SigninAgain id="saveMsg" onback={() => (saveMsg = null)} />{:else if saveMsg}<p class={saveMsg.ok ? 'hint' : 'err'} role="status" id="saveMsg">{saveMsg.text}</p>{/if}
           <p class="hint">{t('saved.encrypted')}</p>
         {:else if canSave && saved.loaded}
           <p class="hint" style="margin:0">{t('saved.off')}</p>
         {:else if canSave}
-          <p class="hint" style="margin:0">…</p>
+          {#if saved.error === 'signin'}<SigninAgain id="savedErr" />{:else if saved.error}<p class="err" id="savedErr" role="alert">{t('dash.err_load')}</p>{:else}<p class="hint" style="margin:0">…</p>{/if}
         {:else}
           <p class="hint" style="margin:0 0 12px">{t('gen.save_hint')}</p>
           {#if account.ready && account.sso}<a class="btn btn--outline" id="saveSignin" href={signInHref('/generate')}>{t('top.signin')}</a>{/if}

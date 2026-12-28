@@ -252,7 +252,7 @@
   "gen.saved_ok": "Gespeichert.",
   "saved.off": "Das Speichern ist auf diesem Server abgeschaltet, daher kann nichts gespeichert werden. QR-Codes erstellen und Rechnungen teilen funktionieren wie gewohnt.",
   "saved.unreadable": "{n} gespeicherte Einträge lassen sich mit dem Schlüssel dieses Servers nicht lesen und sind ausgeblendet. Du kannst sie weiterhin löschen.",
-  "saved.err_signin": "Deine Anmeldung muss erneuert werden. Lade die Seite neu und versuche es noch einmal.",
+  "saved.err_signin": "Deine Anmeldung muss erneuert werden. Was du eingegeben hast, bleibt hier stehen.",
   "saved.err_off": "Das Speichern ist auf diesem Server abgeschaltet.",
   "saved.err_limit": "Du hast bereits {n} gespeicherte Methoden, das Maximum. Lösche zuerst eine.",
   "saved.err_consent": "Kreuze zuerst das Einwilligungskästchen an.",
@@ -342,5 +342,6 @@
   "saved.err_rate": "Zu viele Änderungen in kurzer Zeit. Warte {n} Sekunden und versuche es dann noch einmal.",
   "saved.bills_full": "Dein Verlauf ist mit {n} Rechnungen voll. Wenn du eine weitere speicherst, wird die älteste gelöscht.",
   "dash.show_more": "Mehr anzeigen",
-  "dash.check_name": "„{name}“ ist auch bei einem anderen Konto gespeichert. Prüfe, ob es zu diesem gehört. Wenn nicht, lösche diese Methode und speichere sie neu."
+  "dash.check_name": "„{name}“ ist auch bei einem anderen Konto gespeichert. Prüfe, ob es zu diesem gehört. Wenn nicht, lösche diese Methode und speichere sie neu.",
+  "saved.signin_tab": "In einem neuen Tab erneuern, dann hierher zurückkommen"
 }
