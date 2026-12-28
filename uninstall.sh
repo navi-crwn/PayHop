@@ -194,7 +194,7 @@ if have systemctl && systemctl list-unit-files 2>/dev/null | grep -q '^payhop.se
 fi
 rm_ bin start.sh compose.local.yml deploy/generated
 if [ "$PURGE" = 1 ]; then
-  rm_ .env backups
+  rm_ .env .env.backup-* backups
   [ -n "$DATADIR" ] && [ "$DATADIR" != "/" ] && [ "$DATADIR" != "$HOME" ] && rm_ "$DATADIR"
 fi
 hdr "Done"

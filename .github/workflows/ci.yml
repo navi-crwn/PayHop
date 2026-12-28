@@ -49,6 +49,8 @@ jobs:
         run: bash tests/test_check_commit_messages.sh
       - name: Test that an update stops without a database copy
         run: bash tests/test_update_backup.sh
+      - name: Test that running the installer again keeps the settings
+        run: bash tests/test_install_again.sh
   commit-messages:
     # Only the commits of the pull request, never the older history.
     if: github.event_name == 'pull_request'

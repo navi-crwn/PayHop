@@ -8,3 +8,12 @@ testdata/
 *.db
 *.db-*
 __pycache__/
+# what install.sh and update.sh make in the folder: settings with secrets, the database, the program
+/.env
+/.env.backup-*
+/data/
+/backups/
+/bin/
+/start.sh
+/compose.local.yml
+/deploy/generated/
