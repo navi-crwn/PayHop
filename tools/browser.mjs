@@ -443,6 +443,14 @@ try {
     check('public family: the five links stay on hel.ink and all apps are listed', ['help', 'contact', 'status', 'security'].every((p) => all.includes('https://hel.ink/' + p)) && (await page.locator('.fam .tile').count()) === 5);
     await ctx.close();
   }
+  { // two tiles on a phone sit side by side; the fifth of five still fills its row
+    for (const [family, want] of [[[{ slug: 'linkhop', url: 'https://go.example.test' }, { slug: 'filehop', url: 'https://file.example.test' }], 'side by side'], [undefined, 'last one wide']]) {
+      const { ctx, page } = await open({ width: 390, path: '/', member: false, me: { ...GUEST, family } });
+      const b = await page.evaluate(() => [...document.querySelectorAll('.fam .tile')].map((e) => { const r = e.getBoundingClientRect(); return { y: Math.round(r.y), w: Math.round(r.width) }; }));
+      check(`home family 390: ${want}`, family ? b.length === 2 && b[0].y === b[1].y : b.length === 5 && b[4].w > b[0].w * 1.8, JSON.stringify(b));
+      await ctx.close();
+    }
+  }
   // ---- the dashboard tab follows the address, and signing in comes back to it ----
   {
     const { ctx, page } = await open({ width: 1440, path: '/account#history' });
@@ -498,7 +506,9 @@ try {
       return r.fulfill({ status: 201, json: { id: 1 } });
     });
     await page.locator('button', { hasText: 'EU bank transfer' }).first().click();
-    await page.fill('#f_name', 'Ana'); await page.fill('#f_iban', 'DE89370400440532013000');
+    await page.fill('#f_name', 'Ana'); await page.fill('#f_iban', 'GB82WEST12345698765432');
+    await page.waitForSelector('#consentBill', { state: 'attached' });
+    await page.evaluate(() => { document.querySelector('#consentBill').closest('details').open = true; });
     for (let i = 0; i < 4; i++) {
       await page.check('#consentBill');
       await page.click('#saveBill');

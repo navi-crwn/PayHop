@@ -292,7 +292,7 @@ section.blk { padding: 56px 0; }
   section.blk { padding: 36px 0; }
   .fam { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .fam .tile, .fam .tile:nth-child(n+4) { grid-column: auto; }
-  .fam .tile:last-child { grid-column: span 2; }
+  .fam .tile:last-child:nth-child(odd) { grid-column: span 2; }
   .tile img { max-width: 120px; }
   .input, .select { font-size: 16px; }
   .cta .btn { width: 100%; }
