@@ -6,7 +6,7 @@
   import { familyList, familyHref, tileSrc } from '../family';
   import Icon from '../Icon.svelte';
 
-  const t = (k: string) => i18n.t(k);
+  const t = (k: string, v?: Record<string, string>) => i18n.t(k, v);
   const FORMATS = [
     ['PayPal.me', 'world', 'paypal'],
     ['Cash App', 'us', 'cashapp'],
@@ -109,7 +109,7 @@
       <div class="f x" style="--k:0"><span>{t('home.b5_card')}</span><span>{t('home.b5_never')}</span></div>
       <div class="f x" style="--k:1"><span>CVV</span><span>{t('home.b5_never')}</span></div></div></div>
       <h3>{t('home.b5_t')}</h3><p>{t('home.b5_p')}</p></article>
-    <article class="box" data-rv data-scene use:reveal style="--i:5"><div class="scene"><div class="sc-honest"><div class="dots"><i style="--k:0"></i><i style="--k:1"></i><i style="--k:2"></i><i style="--k:3"></i><i style="--k:4"></i><i style="--k:5"></i></div><span class="cap">{t('home.b6_cap')}</span></div></div>
+    <article class="box" data-rv data-scene use:reveal style="--i:5"><div class="scene"><div class="sc-honest"><div class="dots"><i style="--k:0"></i><i style="--k:1"></i><i style="--k:2"></i><i style="--k:3"></i><i style="--k:4"></i><i style="--k:5"></i></div><span class="cap">{t('home.b6_cap', { n: String(FORMATS.length) })}</span></div></div>
       <h3>{t('home.b6_t')}</h3><p>{t('home.b6_p')}</p></article>
   </div>
 </div></section>

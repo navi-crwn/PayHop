@@ -597,6 +597,24 @@ try {
     check('split: a changed example is kept like any bill, without the sample account', (await page.locator('#people .person').count()) === 4 && !(await page.evaluate(() => localStorage.getItem('payhop-split-draft'))).includes('DE89'));
     await ctx.close();
   }
+  // ---- the privacy page sends people to the hub this PayHop is connected to ----
+  for (const [name, me, link] of [
+    ['own hub', GUEST, 'https://hub.example.test/contact'],
+    ['public hub', { ...GUEST, hub_url: 'https://hub.hel.ink' }, 'https://hel.ink/contact'],
+    ['no hub', { sso: false, signed_in: false, version: '0.0.7' }, null]]) {
+    const { ctx, page } = await open({ width: 390, path: '/privacy', member: false, me });
+    await page.waitForSelector('#dataContact');
+    const got = await page.evaluate(() => { const e = document.querySelector('#dataContact'), a = e.querySelector('a'); return { text: e.textContent, href: a?.getAttribute('href') ?? null }; });
+    check(`privacy, ${name}: names that hub`, got.href === link && !got.text.includes('{') && (link ? got.text.includes(new URL(link).host) : got.text.includes('whoever runs this site')) && (name === 'public hub' || !/hel\.ink/.test(got.text)) && (await overflowX(page)) <= 0, JSON.stringify(got));
+    await ctx.close();
+  }
+  for (const lang of LANGS) {
+    const { ctx, page } = await open({ width: 390, lang, path: '/', member: false });
+    await page.waitForFunction((l) => document.documentElement.lang === l, lang);
+    const cap = await page.textContent('.sc-honest .cap');
+    check(`home ${lang}: the wallet count is out of nine`, /9/.test(cap) && !/[6{]/.test(cap) && (await overflowX(page)) <= 0, cap);
+    await ctx.close();
+  }
 } catch (e) {
   results.push(false);
   console.error('browser: ' + (e?.stack ?? e));

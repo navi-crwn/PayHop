@@ -14,6 +14,9 @@ What changed in PayHop, newest release first. Each entry says what changed, wher
 
 - **Help, Announcements, Contact, Status and Security links.** On a PayHop connected to your own HOP hub, these links in the sidebar and the footer now open the pages of that hub. Before, they always went to hel.ink. Without a connected hub they are not shown. Nothing changes on pay.hel.ink.
 - **HOP family list.** On your own hub, the sidebar, the app picker, the home page and the footer list only the apps that hub has, at their own addresses. Before, visitors were sent to the public hel.ink apps.
+- **Privacy page.** To ask about your data or have it deleted, the page now sends you to the hub this PayHop is connected to. Before, every PayHop named hel.ink, also one on somebody's own server. The list of what your browser keeps now also names your colours, the announcements you closed and the copy of the app for offline use. PayHop kept these before too; the page did not say so.
+- **Home page.** The page now counts nine payment formats, QRIS included. Before, it said eight in one place and six in another. It also says that PayHop shows who gets paid. Before, it promised a name, but a PayPal.me, Cash App or Venmo code shows the user name you typed, and a Solana code without a label shows the shortened address. The note under the download button says the same.
+- **README and guides.** They now name QRIS, explain how to add an amount to the QRIS code from your bank, and give the commands to install, update and remove PayHop.
 
 ### Fixed
 
@@ -137,7 +140,7 @@ Payment QR can make QRIS codes in rupiah, and Split a bill gets more payment met
 The first release: payment QR codes and a bill splitter that run in your browser, with accounts that can keep payment methods and bills, part of the HOP family.
 
 ### Added
-- **Payment QR.** Make a payment QR code for PayPal.me, Cash App, Venmo, Solana Pay, UPI, EPC SEPA, PromptPay and VietQR. The receiver name is required, shown next to the code and printed under it, and a tick is needed before download, so a wrong code is less likely to be paid. Every format says it has not been tested in a wallet yet, because that is true.
+- **Payment QR.** Make a payment QR code for PayPal.me, Cash App, Venmo, Solana Pay, UPI, EPC SEPA, PromptPay and VietQR. Who gets paid is shown next to the code and printed under it, and a tick is needed before download, so a wrong code is less likely to be paid. Every format says it has not been tested in a wallet yet, because that is true.
 - **Split a bill.** Add who was there, what each item cost and who shared it; taxes and tips are spread by what each person ordered and the shares add up exactly.
 - **Account page.** Signed in with your HOP ID, you can keep up to 20 payment methods and the last 200 bills. They are stored encrypted, only when you tick a box for each one, and you can delete one or all at any time. Without that choice nothing is saved.
 - **Nine languages and both themes.** English, Chinese, German, Indonesian, Japanese, Portuguese, Spanish, French and Russian, light and dark, with a calm static page for people who prefer reduced motion. It works offline after the first visit.

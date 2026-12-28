@@ -102,3 +102,19 @@ test('the Docker image has every language file, not only the English one', () =>
   assert.match(rd('Dockerfile'), /^COPY web\/src\/lib\/i18n\/\*\.json web\/src\/lib\/i18n\/$/m);
   assert.match(rd('install.sh'), /user: "\$RUN_AS"/, 'and it may write into the data folder');
 });
+
+test('the texts name every payment format, in every language', () => {
+  const src = rd('web/src/lib/formats.ts').split('export const FORMAT_DEFS')[1];
+  const labels = [...src.matchAll(/\{ id: '\w+', label: '([^']+)'/g)].map((m) => m[1]);
+  assert.equal(labels.length, 9, 'the texts say nine: README, home.b1_t');
+  const nine = { en: 'Nine', de: 'Neun', es: 'Nueve', fr: 'Neuf', id: 'Sembilan', ja: '9', 'pt-BR': 'Nove', ru: 'Девять', 'zh-CN': '九' };
+  for (const [l, word] of Object.entries(nine)) {
+    const readme = rd(l === 'en' ? 'README.md' : `README.${l}.md`), dict = JSON.parse(rd(`web/src/lib/i18n/${l}.json`));
+    const intro = readme.split('\n').find((x) => x.includes('<br>PayHop') || x.includes('<br>O PayHop'));
+    for (const f of labels) assert.ok(intro.includes(f), `${l}: the README introduction names ${f}`);
+    assert.ok(readme.includes('/PayHop/main/install.sh | bash') && readme.includes('./update.sh') && readme.includes('./uninstall.sh'), `${l}: install, update, remove`);
+    assert.ok(dict['home.b1_t'].includes(word), `${l}: ${dict['home.b1_t']}`);
+    assert.ok(dict['home.b6_cap'].includes('{n}'), `${l}: the number of formats is filled in`);
+    assert.deepEqual(Object.entries(dict).filter(([, v]) => /hel\.ink/.test(v)).map(([k]) => k), [], `${l}: no text names the public site, a self-hosted PayHop has its own hub`);
+  }
+});
