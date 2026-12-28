@@ -72,7 +72,9 @@
     // English lives at the bare address; a page asked for in another language has its own (?lang=, as the server wrote it)
     const q = langFromQuery(location.search);
     void locale;
-    document.querySelector('link[rel="canonical"]')?.setAttribute('href', 'https://' + BRAND.host + (p === '/' ? '/' : p) + (q && q !== 'en' ? '?lang=' + q : ''));
+    // the server gave the page the address of this installation, or no canonical when it has no public one
+    const canon = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (canon) canon.setAttribute('href', new URL(canon.href).origin + (p === '/' ? '/' : p) + (q && q !== 'en' ? '?lang=' + q : ''));
     let robots = document.querySelector('meta[name="robots"]');
     if (route.path === '/dashboard') {
       if (!robots) {

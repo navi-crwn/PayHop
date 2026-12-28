@@ -4,7 +4,7 @@
 
 <h1 align="center">PayHop</h1>
 
-<p align="center"><b>在你的设备上生成收款二维码并分摊账单。</b><br>PayHop 在浏览器中为 PayPal.me、Cash App、Venmo、Solana Pay、UPI、EPC SEPA、PromptPay、VietQR 和 QRIS 生成收款二维码，并在多人之间分摊账单。不会上传任何内容。</p>
+<p align="center"><b>在你的设备上生成收款二维码并分摊账单。</b><br>PayHop 在浏览器中为 PayPal.me、Cash App、Venmo、Solana Pay、UPI、EPC SEPA、PromptPay、VietQR 和 QRIS 生成收款二维码，并在多人之间分摊账单。除非你保存到账户，否则不会上传任何内容。</p>
 
 <p align="center">
   <a href="https://pay.hel.ink"><b>在线试用</b></a> ·

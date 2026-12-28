@@ -6,6 +6,7 @@
 package app
 
 import (
+	"bytes"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
@@ -40,7 +41,9 @@ type App struct {
 	cfg     Config
 	db      *db.DB
 	static  fs.FS
-	index   []byte
+	origin  string                       // the public address of this installation, "" when it has none (origin.go)
+	index   []byte                       // index.html with that address
+	robots  []byte                       // robots.txt with that address
 	pages   map[string]map[string][]byte // the shell as each public route is served, per language (pages.go)
 	used    usedTickets
 	nonces  hop.Nonces
@@ -57,7 +60,13 @@ func New(cfg Config, d *db.DB, static fs.FS) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
-	a := &App{cfg: cfg, db: d, static: static, index: index, pages: buildPages(index, dictionaries(), hubForPages(cfg)), used: usedTickets{m: map[string]int64{}}, started: time.Now()}
+	origin := publicOrigin(cfg.BaseURL)
+	built := originOf(index) != ""
+	index = withOrigin(index, origin)
+	a := &App{cfg: cfg, db: d, static: static, origin: origin, index: index, robots: robotsFor(static, origin), used: usedTickets{m: map[string]int64{}}, started: time.Now()}
+	if built { // an index.html that states no address is not the built app: it is served as it is
+		a.pages = buildPages(index, origin, dictionaries(), hubForPages(cfg))
+	}
 	a.hubUp = newHubProbe(cfg.SSOURL).Up
 	a.ann = newAnnCache(cfg.SSOURL)
 	a.writes = newWriteLimit()
@@ -173,6 +182,10 @@ func (a *App) serveStatic(w http.ResponseWriter, r *http.Request) {
 		h.Set("Content-Type", "text/javascript; charset=utf-8")
 	} else if strings.HasSuffix(name, ".webmanifest") {
 		h.Set("Content-Type", "application/manifest+json")
+	}
+	if name == "robots.txt" {
+		http.ServeContent(w, r, name, st.ModTime(), bytes.NewReader(a.robots))
+		return
 	}
 	http.ServeContent(w, r, name, st.ModTime(), f.(readSeeker))
 }

@@ -192,6 +192,24 @@ try {
       check('lang: /split' + q + ' has the canonical ' + want, (await canonical(c.page)) === want, String(await canonical(c.page)));
       await c.ctx.close();
     }
+    // another installation: the server gave the page its own address, or no canonical when it has no public one
+    for (const own of ['https://pay.example.test', '']) {
+      const c = await open({ width: 1024, path: '/', member: false });
+      await c.page.route('**/generate*', async (r) => {
+        const res = await r.fetch();
+        const html = await res.text();
+        await r.fulfill({ response: res, body: own ? html.replace('rel="canonical" href="https://pay.hel.ink/', 'rel="canonical" href="' + own + '/') : html.replace(/<link rel="canonical"[^>]*>/, '') });
+      });
+      await c.page.goto(BASE + '/generate?lang=de', { waitUntil: 'load' });
+      await c.page.waitForSelector('header.top nav a[href="/split"]');
+      await c.page.waitForTimeout(300);
+      const first = await canonical(c.page);
+      await c.page.click('header.top nav a[href="/split"]');
+      await c.page.waitForTimeout(300);
+      const then = await canonical(c.page);
+      check('canonical: ' + (own ? 'an installation at ' + own + ' keeps its own address on every page' : 'without a public address none is added'), own ? first === own + '/generate?lang=de' && then === own + '/split' : first === undefined && then === undefined, first + ' ' + then);
+      await c.ctx.close();
+    }
   }
   // ---- the uniform sidebar footer (family contract L-9, seven items since the Feedback link): Help, Feedback, Terms, Privacy, Changelog, GitHub, Announcement, then "Part of" ----
   for (const [w, h] of [[1440, 900], [390, 560]]) {

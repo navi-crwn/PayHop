@@ -4,7 +4,7 @@
 
 <h1 align="center">PayHop</h1>
 
-<p align="center"><b>Códigos QR de pago y cuentas compartidas, hechos en tu dispositivo.</b><br>PayHop crea códigos QR de pago para PayPal.me, Cash App, Venmo, Solana Pay, UPI, EPC SEPA, PromptPay, VietQR y QRIS y divide una cuenta entre personas, todo en tu navegador. No se sube nada.</p>
+<p align="center"><b>Códigos QR de pago y cuentas compartidas, hechos en tu dispositivo.</b><br>PayHop crea códigos QR de pago para PayPal.me, Cash App, Venmo, Solana Pay, UPI, EPC SEPA, PromptPay, VietQR y QRIS y divide una cuenta entre personas, todo en tu navegador. Solo se sube lo que guardas en tu cuenta.</p>
 
 <p align="center">
   <a href="https://pay.hel.ink"><b>Pruébalo en línea</b></a> ·

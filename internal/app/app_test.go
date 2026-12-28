@@ -319,8 +319,8 @@ func TestSignOutLinkReturnsToApp(t *testing.T) {
 func TestPublicRoutesCarryTheirOwnCanonicalInTheServedHTML(t *testing.T) {
 	d, _ := db.Open(":memory:")
 	t.Cleanup(func() { d.Close() })
-	files := fstest.MapFS{"index.html": {Data: []byte(`<head><link rel="canonical" href="https://pay.example.org/"></head>`)}}
-	a, err := New(Config{Version: "test"}, d, files)
+	files := fstest.MapFS{"index.html": {Data: []byte(`<head><link rel="canonical" href="https://built.example.net/"></head>`)}}
+	a, err := New(Config{Version: "test", BaseURL: "https://pay.example.org"}, d, files)
 	if err != nil {
 		t.Fatal(err)
 	}

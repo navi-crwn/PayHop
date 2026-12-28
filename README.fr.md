@@ -4,7 +4,7 @@
 
 <h1 align="center">PayHop</h1>
 
-<p align="center"><b>QR de paiement et partage d’addition, faits sur votre appareil.</b><br>PayHop crée des QR de paiement pour PayPal.me, Cash App, Venmo, Solana Pay, UPI, EPC SEPA, PromptPay, VietQR et QRIS et partage une addition entre plusieurs personnes, le tout dans votre navigateur. Rien n’est envoyé.</p>
+<p align="center"><b>QR de paiement et partage d’addition, faits sur votre appareil.</b><br>PayHop crée des QR de paiement pour PayPal.me, Cash App, Venmo, Solana Pay, UPI, EPC SEPA, PromptPay, VietQR et QRIS et partage une addition entre plusieurs personnes, le tout dans votre navigateur. Rien n’est envoyé, sauf ce que vous enregistrez dans votre compte.</p>
 
 <p align="center">
   <a href="https://pay.hel.ink"><b>Essayer en ligne</b></a> ·

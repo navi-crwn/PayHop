@@ -4,7 +4,7 @@
 
 <h1 align="center">PayHop</h1>
 
-<p align="center"><b>Zahlungs-QR-Codes und geteilte Rechnungen, direkt auf deinem Gerät.</b><br>PayHop erstellt im Browser Zahlungs-QR-Codes für PayPal.me, Cash App, Venmo, Solana Pay, UPI, EPC SEPA, PromptPay, VietQR und QRIS und teilt eine Rechnung unter mehreren Personen auf. Es wird nichts hochgeladen.</p>
+<p align="center"><b>Zahlungs-QR-Codes und geteilte Rechnungen, direkt auf deinem Gerät.</b><br>PayHop erstellt im Browser Zahlungs-QR-Codes für PayPal.me, Cash App, Venmo, Solana Pay, UPI, EPC SEPA, PromptPay, VietQR und QRIS und teilt eine Rechnung unter mehreren Personen auf. Hochgeladen wird nur, was du in deinem Konto speicherst.</p>
 
 <p align="center">
   <a href="https://pay.hel.ink"><b>Online ausprobieren</b></a> ·

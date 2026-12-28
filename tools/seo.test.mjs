@@ -118,3 +118,15 @@ test('the texts name every payment format, in every language', () => {
     assert.deepEqual(Object.entries(dict).filter(([, v]) => /hel\.ink/.test(v)).map(([k]) => k), [], `${l}: no text names the public site, a self-hosted PayHop has its own hub`);
   }
 });
+
+// Saved methods and bills are stored on the server, so "nothing is uploaded" is only true with the exception next to it.
+test('the promise that nothing is uploaded names what is saved to the account: README, home page and QR page, in every language', () => {
+  const saved = { en: 'unless you save it to your account', de: 'nur, was du in deinem Konto speicherst', es: 'Solo se sube lo que guardas en tu cuenta', fr: 'sauf ce que vous enregistrez dans votre compte', id: /kecuali yang (Anda|kamu) simpan ke akun/, ja: 'アカウントに保存しない限り', 'pt-BR': 'a não ser o que você salva na sua conta', ru: 'только то, что вы сохраняете в аккаунте', 'zh-CN': '除非你保存到账户' };
+  const has = (text, words) => (typeof words === 'string' ? text.includes(words) : words.test(text)); // the Indonesian README says kamu, the app Anda
+  for (const [lang, words] of Object.entries(saved)) {
+    const dict = JSON.parse(rd('web/src/lib/i18n/' + lang + '.json'));
+    for (const key of ['hero.proof', 'gen.sub']) assert.ok(has(dict[key], words), lang + ' ' + key + ': ' + dict[key]);
+    const intro = rd(lang === 'en' ? 'README.md' : 'README.' + lang + '.md').split('\n')[6];
+    assert.ok(has(intro, words), lang + ' README: ' + intro.slice(-160));
+  }
+});

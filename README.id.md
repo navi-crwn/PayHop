@@ -4,7 +4,7 @@
 
 <h1 align="center">PayHop</h1>
 
-<p align="center"><b>QR pembayaran dan patungan tagihan, dibuat di perangkatmu.</b><br>PayHop membuat QR pembayaran untuk PayPal.me, Cash App, Venmo, Solana Pay, UPI, EPC SEPA, PromptPay, VietQR, dan QRIS, serta membagi tagihan antar orang, semuanya di browsermu. Tidak ada yang diunggah.</p>
+<p align="center"><b>QR pembayaran dan patungan tagihan, dibuat di perangkatmu.</b><br>PayHop membuat QR pembayaran untuk PayPal.me, Cash App, Venmo, Solana Pay, UPI, EPC SEPA, PromptPay, VietQR, dan QRIS, serta membagi tagihan antar orang, semuanya di browsermu. Tidak ada yang diunggah, kecuali yang kamu simpan ke akunmu.</p>
 
 <p align="center">
   <a href="https://pay.hel.ink"><b>Coba online</b></a> ·

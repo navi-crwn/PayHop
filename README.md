@@ -4,7 +4,7 @@
 
 <h1 align="center">PayHop</h1>
 
-<p align="center"><b>Payment QR codes and split bills, made on your device.</b><br>PayHop builds payment QR codes for PayPal.me, Cash App, Venmo, Solana Pay, UPI, EPC SEPA, PromptPay, VietQR and QRIS, and splits a bill between people, all in your browser. Nothing is uploaded.</p>
+<p align="center"><b>Payment QR codes and split bills, made on your device.</b><br>PayHop builds payment QR codes for PayPal.me, Cash App, Venmo, Solana Pay, UPI, EPC SEPA, PromptPay, VietQR and QRIS, and splits a bill between people, all in your browser. Nothing is uploaded unless you save it to your account.</p>
 
 <p align="center">
   <a href="https://pay.hel.ink"><b>Try it online</b></a> ·

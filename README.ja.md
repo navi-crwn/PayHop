@@ -4,7 +4,7 @@
 
 <h1 align="center">PayHop</h1>
 
-<p align="center"><b>支払いQRコードと割り勘を、あなたの端末で。</b><br>PayHopは、PayPal.me、Cash App、Venmo、Solana Pay、UPI、EPC SEPA、PromptPay、VietQR、QRISの支払いQRコードを作り、複数人で会計を割り勘にします。すべてブラウザ内で完結し、何もアップロードしません。</p>
+<p align="center"><b>支払いQRコードと割り勘を、あなたの端末で。</b><br>PayHopは、PayPal.me、Cash App、Venmo、Solana Pay、UPI、EPC SEPA、PromptPay、VietQR、QRISの支払いQRコードを作り、複数人で会計を割り勘にします。すべてブラウザ内で完結します。アカウントに保存しない限り、何もアップロードされません。</p>
 
 <p align="center">
   <a href="https://pay.hel.ink"><b>オンラインで試す</b></a> ·

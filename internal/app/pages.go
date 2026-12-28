@@ -172,7 +172,7 @@ func dictionaries() map[string]map[string]string {
 	return out
 }
 
-// originOf is the address index.html states for the site ("" when it states none).
+// originOf is the address index.html was built with ("" when it states none).
 func originOf(index []byte) string {
 	if m := pageOriginRe.FindSubmatch(index); m != nil {
 		return string(m[1])
@@ -200,13 +200,9 @@ func hubPages(raw string) string {
 	return base
 }
 
-// buildPages is the shell as each public route is served in each language. The site's address is
-// the one index.html already states; without it the shell is served as it is.
-func buildPages(index []byte, dicts map[string]map[string]string, hub string) map[string]map[string][]byte {
-	origin := originOf(index)
-	if origin == "" {
-		return nil
-	}
+// buildPages is the shell as each public route is served in each language. origin is the public address of this
+// installation (origin.go); without one the pages say nothing about an address.
+func buildPages(index []byte, origin string, dicts map[string]map[string]string, hub string) map[string]map[string][]byte {
 	out := map[string]map[string][]byte{}
 	for _, l := range pageLangs {
 		out[l] = map[string][]byte{}
@@ -244,14 +240,13 @@ func sitemapXML(origin string) []byte {
 }
 
 func (a *App) sitemap(w http.ResponseWriter, r *http.Request) {
-	origin := originOf(a.index)
-	if origin == "" {
+	if a.origin == "" {
 		http.NotFound(w, r)
 		return
 	}
 	w.Header().Set("Content-Type", "application/xml; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-cache")
-	w.Write(sitemapXML(origin))
+	w.Write(sitemapXML(a.origin))
 }
 
 var pageHTMLLangRe = regexp.MustCompile(`<html lang="[^"]*">`)
@@ -282,17 +277,19 @@ func renderPage(index []byte, origin string, p publicPage, dict map[string]strin
 	}
 	b = pageOGURLRe.ReplaceAllLiteral(b, []byte(`<meta property="og:url" content="`+url+`">`))
 
-	canonical := `<link rel="canonical" href="` + url + `">`
-	head := alternates(origin, p.Path)
-	if pageCanonRe.Match(b) {
-		b = pageCanonRe.ReplaceAllLiteral(b, []byte(canonical))
-	} else {
-		head = canonical + "\n" + head
+	if origin != "" {
+		canonical := `<link rel="canonical" href="` + url + `">`
+		head := alternates(origin, p.Path)
+		if pageCanonRe.Match(b) {
+			b = pageCanonRe.ReplaceAllLiteral(b, []byte(canonical))
+		} else {
+			head = canonical + "\n" + head
+		}
+		if p.App {
+			head += "\n" + appData(b, origin)
+		}
+		b = bytes.Replace(b, []byte("</head>"), []byte(head+"\n</head>"), 1)
 	}
-	if p.App {
-		head += "\n" + appData(b, origin)
-	}
-	b = bytes.Replace(b, []byte("</head>"), []byte(head+"\n</head>"), 1)
 
 	return bytes.Replace(b, []byte(pageMount), []byte(`<div id="root">`+firstView(p, text, lang, hub)+`</div>`), 1)
 }
