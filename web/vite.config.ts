@@ -6,8 +6,8 @@ import { join, relative, sep } from 'node:path';
 import { Script } from 'node:vm';
 
 /* Writes dist/sw.js after the build: precache every built file, so the generator and the split calculator work offline
-   once the page has loaded. A page always comes from the server when there is one, so a new release shows at once; the
-   kept shell is only for no connection. Files that never change under their name (the server calls them immutable)
+   once the page has loaded. A page comes from the server when it answers within 4 seconds, so a new release shows at
+   once; the kept shell is for no connection and for one that hangs. Files that never change under their name (the server calls them immutable)
    come from the cache, the few others (theme.js, the manifest) from the server first. Never touches /api, /auth or
    /hop, and keeps nothing but the build's own files: no answer about an account is ever in the cache. */
 function offline(): Plugin {
@@ -37,6 +37,18 @@ const FILES = ${JSON.stringify(list)};
 const fixed = (path) => /^\/(assets|hop-assets|fonts)\//.test(path);
 // only this worker's own cache, and whatever Vary a proxy adds: these are plain files
 const kept = (what) => caches.open(CACHE).then((c) => c.match(what, { ignoreVary: true }));
+// The server first. Without an answer in time the kept copy, so that a connection that hangs does not leave the page
+// white. Only when there is no copy does it go on waiting.
+const WAIT = 4000;
+const fromStore = new Set(); // pages that were answered from the store: their files come from there too, at once
+const first = (e, path) => new Promise((done, fail) => {
+  const copy = () => kept(path).then((hit) => {
+    if (hit && e.resultingClientId) fromStore.add(e.resultingClientId);
+    return hit;
+  });
+  const late = setTimeout(() => copy().then((hit) => hit && done(hit), () => {}), WAIT);
+  fetch(e.request).then(done, (err) => copy().then((hit) => (hit ? done(hit) : fail(err)), fail)).finally(() => clearTimeout(late));
+});
 self.addEventListener('install', (e) => {
   // No skipWaiting: a page that is open keeps the files it was built with until its last tab is closed.
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { credentials: 'omit', cache: fixed(f) ? 'default' : 'reload' })))));
@@ -48,10 +60,10 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== location.origin || /^\/(api|auth|hop)\//.test(url.pathname)) return;
-  if (req.mode === 'navigate') e.respondWith(fetch(req).catch(() => kept('/')));
+  if (req.mode === 'navigate') e.respondWith(first(e, '/'));
   else if (!FILES.includes(url.pathname)) return;
-  else if (fixed(url.pathname)) e.respondWith(kept(url.pathname).then((hit) => hit || fetch(req)));
-  else e.respondWith(fetch(req).catch(() => kept(url.pathname)));
+  else if (fixed(url.pathname) || fromStore.has(e.clientId)) e.respondWith(kept(url.pathname).then((hit) => hit || fetch(req)));
+  else e.respondWith(first(e, url.pathname));
 });
 `;
       new Script(code, { filename: 'sw.js' }); // a browser drops a worker with a mistake in it without a word: stop the build instead

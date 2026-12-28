@@ -46,7 +46,8 @@ export function forgetSaved(): void {
 export type Result = { ok: true } | { ok: false; code: string; wait?: number };
 
 async function call(method: string, path: string, body?: unknown, key?: string): Promise<{ status: number; data: any }> {
-  const init: RequestInit = { method, credentials: 'same-origin', headers: { accept: 'application/json' } };
+  // a connection that hangs ends like one that is not there; a second try of a change carries the same key
+  const init: RequestInit = { method, credentials: 'same-origin', headers: { accept: 'application/json' }, signal: AbortSignal.timeout(method === 'GET' ? 15000 : 30000) };
   if (method !== 'GET') {
     (init.headers as Record<string, string>)['X-Requested-With'] = 'payhop';
     if (key) (init.headers as Record<string, string>)['Idempotency-Key'] = key;

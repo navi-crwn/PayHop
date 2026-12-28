@@ -76,7 +76,7 @@ async function askWho(ms: number): Promise<Record<string, any> | 'none' | null> 
  *  was typed; it returns whether somebody is signed in. */
 export async function loadAccount(onlyIfSignedIn = false): Promise<boolean> {
   takeSignOut();
-  const answer = await askWho(8000);
+  const answer = await askWho(6000);
   const me = answer === 'none' || !answer ? {} : answer;
   if (onlyIfSignedIn && me.signed_in !== true) return false;
   account.offline = answer === null;

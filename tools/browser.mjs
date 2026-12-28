@@ -777,9 +777,10 @@ try {
   {
     const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain' };
     const dist = join(root, 'web', 'dist');
-    let release = 'A';
+    let release = 'A', hang = false;
     const old = new Set();
     const server = createServer((q, res) => { // web/dist as the Go server gives it; release B has another page, another theme.js and another file name
+      if (hang) return; // the connection stands and nothing comes back
       const path = new URL(q.url, 'http://x').pathname;
       const say = (type, body, cache = 'no-cache') => res.writeHead(200, { 'content-type': type, 'cache-control': cache }).end(body);
       if (path === '/api/v1/me') return say('application/json', JSON.stringify(ME), 'no-store');
@@ -806,6 +807,15 @@ try {
     const a = await seen(page);
     const kept = await page.evaluate(async () => { const out = []; for (const k of await caches.keys()) { const c = await caches.open(k); for (const r of await c.keys()) { const body = await (await c.match(r)).text(); if (/^\/(api|auth|hop)\//.test(new URL(r.url).pathname) || body.includes('helena@example.test')) out.push(r.url); } } return out; });
     check('offline worker: the cache holds files of the app and nothing about the account', a.caches.length === 1 && kept.length === 0, JSON.stringify({ a, kept }));
+    hang = true;
+    const slow = await ctx.newPage(), from = Date.now();
+    await slow.goto(url + '/split', { timeout: 12000 }).catch(() => {});
+    const form = await slow.waitForSelector('#newPerson', { timeout: 3000 }).then(() => Date.now() - from).catch(() => 0);
+    check('a connection that hangs: Split a bill opens from the stored copy in about 4 seconds', form > 0 && form < 7000 && (await slow.evaluate(() => window.__theme).catch(() => '')) === 'A', String(form));
+    await slow.goto(url + '/dashboard', { timeout: 12000 }).catch(() => {});
+    check('a connection that hangs: the dashboard says that PayHop does not answer', await slow.waitForSelector('#offlineDash', { timeout: 9000 }).then(() => true).catch(() => false));
+    await slow.close();
+    hang = false; server.closeAllConnections();
     release = 'B';
     await page.goto(url + '/dashboard'); await page.waitForSelector('main h1', { timeout: 5000 }).catch(() => {});
     const first = await seen(page);
