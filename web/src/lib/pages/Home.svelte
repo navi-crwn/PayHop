@@ -3,7 +3,7 @@
   import { i18n } from '../i18n/index.svelte';
   import { account } from '../account.svelte';
   import { BRAND } from '../brand';
-  import { FAMILY, familyHref, tileSrc } from '../family';
+  import { familyList, familyHref, tileSrc } from '../family';
   import Icon from '../Icon.svelte';
 
   const t = (k: string) => i18n.t(k);
@@ -19,7 +19,7 @@
     ['QRIS', 'id', 'qris']
   ];
   const LATER = ['Pix', 'PayNow'];
-  const TILES = FAMILY.filter((f) => f.slug !== 'hub');
+  const TILES = $derived(familyList(account.family).filter((f) => f.slug !== 'hub'));
   const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   let canvas: HTMLCanvasElement | undefined = $state();
@@ -130,6 +130,7 @@
   <p class="later"><span>{t('home.later')}</span>{#each LATER as l}<span class="chip">{l}</span>{/each}</p>
 </div></section>
 
+{#if TILES.length}
 <section class="blk" style="padding-top:8px"><div class="wrap">
   <div class="sec-head"><h2 class="sec">{t('home.s3_pre')} <em>{t('home.s3_accent')}</em></h2><p class="sec-sub">{t('home.s3_sub')}</p></div>
   <div class="fam">
@@ -142,3 +143,4 @@
     {/each}
   </div>
 </div></section>
+{/if}

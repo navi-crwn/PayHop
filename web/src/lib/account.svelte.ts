@@ -15,6 +15,8 @@ export interface Account {
   hubUrl: string;
   version: string;
   logoutUrl: string;
+  /** the apps of this installation's own hub; null on the public family (family.ts has that list) */
+  family: { slug: string; url: string }[] | null;
 }
 
 export const account: Account = $state({
@@ -26,7 +28,8 @@ export const account: Account = $state({
   email: '',
   hubUrl: '',
   version: '',
-  logoutUrl: ''
+  logoutUrl: '',
+  family: null
 });
 
 export async function loadAccount(): Promise<void> {
@@ -42,6 +45,7 @@ export async function loadAccount(): Promise<void> {
     account.hubUrl = typeof me.hub_url === 'string' ? me.hub_url : '';
     account.version = typeof me.version === 'string' ? me.version : '';
     account.logoutUrl = typeof me.logout_url === 'string' ? me.logout_url : '';
+    account.family = Array.isArray(me.family) ? me.family.filter((f: any) => typeof f?.slug === 'string' && URL.canParse(f?.url)) : null;
   } catch {
     /* offline or no server: stay a guest */
   } finally {
@@ -76,7 +80,7 @@ export function takeRecheckMark(): boolean {
   return true;
 }
 
-/** The Sign in link that returns to the given path afterwards. Every in-app sign-in link must be built here: the server
+/** The Sign in link that returns to the given path (with its #tab) afterwards. Every in-app sign-in link must be built here: the server
  *  (ssoStart in internal/app/sso.go) treats a start with next=/ and no back=1 as the hub launcher and lands on /dashboard. */
 export function signInHref(path: string): string {
   return '/auth/sso?back=1&next=' + encodeURIComponent(path);

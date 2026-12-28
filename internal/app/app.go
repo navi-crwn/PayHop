@@ -47,6 +47,7 @@ type App struct {
 	started time.Time
 	hubUp   func() bool // is the hub reachable (cached); replaced in tests
 	ann     *annCache   // the family announcement from the hub (announce.go)
+	famReg  famRegCache // the apps of this installation's own hub (family.go)
 }
 
 // New builds the handler. static is the built browser app (web/dist).

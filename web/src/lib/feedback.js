@@ -24,6 +24,13 @@ export function hubBase(hubUrl) {
   }
 }
 
+/** Where the hub's Help, Announcements, Contact, Status and Security pages are, or '' (no links) without a hub. Every hub
+ *  answers them at its own address; the public family's have their home on hel.ink, next to its hub.hel.ink. */
+export function hubPages(hubUrl) {
+  const base = hubBase(hubUrl);
+  return base === 'https://hub.hel.ink' ? 'https://hel.ink' : base;
+}
+
 /** {hub}/feedback?app=payhop&from=<screen>&v=<version>, or '' (no link) without a usable hub address. */
 export function feedbackUrl(hubUrl, path, version) {
   const base = hubBase(hubUrl);

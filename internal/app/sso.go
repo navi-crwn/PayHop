@@ -37,12 +37,41 @@ var recheckAfter = 5 * time.Minute
 // treated as the dashboard (isDashboard) and lands on /dashboard.
 const dashboardPath = "/dashboard"
 
-// isDashboard says whether a local path (with or without a query) is the
+// isDashboard says whether a local path (with or without a query or a #tab) is the
 // signed-in dashboard, under its address or the old /account one.
 func isDashboard(p string) bool {
-	p, _, _ = strings.Cut(p, "?")
+	p, _ = splitPath(p)
 	p = strings.TrimRight(p, "/")
 	return p == dashboardPath || p == "/account"
+}
+
+// dashboardAddress is a dashboard path (isDashboard) under today's address. What follows the path stays: the
+// open tab is in the fragment (/dashboard#history).
+func dashboardAddress(p string) string {
+	_, rest := splitPath(p)
+	return dashboardPath + rest
+}
+
+// splitPath cuts a local address where its query or fragment begins.
+func splitPath(p string) (path, rest string) {
+	if i := strings.IndexAny(p, "?#"); i >= 0 {
+		return p[:i], p[i:]
+	}
+	return p, ""
+}
+
+// withMark adds _rc=1 to the query of a local address, in front of its fragment.
+func withMark(dest string) string {
+	base, frag, hasFrag := strings.Cut(dest, "#")
+	if strings.Contains(base, "?") {
+		base += "&_rc=1"
+	} else {
+		base += "?_rc=1"
+	}
+	if hasFrag {
+		base += "#" + frag
+	}
+	return base
 }
 
 // usedTickets remembers ticket ids until they expire, so each works once.
@@ -99,7 +128,7 @@ func (a *App) ssoStart(w http.ResponseWriter, r *http.Request) {
 		next = dashboardPath
 	}
 	if isDashboard(next) {
-		next = dashboardPath
+		next = dashboardAddress(next)
 	}
 	mark := state + "|" + url.QueryEscape(next)
 	if silent {
@@ -138,7 +167,7 @@ func (a *App) ssoCallback(w http.ResponseWriter, r *http.Request) {
 		a.endSession(w, r)
 		http.SetCookie(w, &http.Cookie{Name: ssoCookie, Path: "/auth/", MaxAge: -1})
 		if isDashboard(next) {
-			http.Redirect(w, r, "/auth/sso?next="+url.QueryEscape(dashboardPath), http.StatusSeeOther)
+			http.Redirect(w, r, "/auth/sso?next="+url.QueryEscape(dashboardAddress(next)), http.StatusSeeOther)
 		} else {
 			http.Redirect(w, r, safeNext(next), http.StatusSeeOther)
 		}
@@ -189,11 +218,7 @@ func (a *App) ssoCallback(w http.ResponseWriter, r *http.Request) {
 	// ?_rc=1 says "you have just been through the hub". If the session is still not readable
 	// when the page asks for it (cookies blocked), the page shows an error instead of going round again.
 	if silent || isDashboard(dest) {
-		if strings.Contains(dest, "?") {
-			dest += "&_rc=1"
-		} else {
-			dest += "?_rc=1"
-		}
+		dest = withMark(dest)
 	}
 	http.Redirect(w, r, dest, http.StatusSeeOther)
 }
@@ -262,6 +287,9 @@ func (a *App) apiMe(w http.ResponseWriter, r *http.Request) {
 	}
 	if a.cfg.SSOEnabled() {
 		out["hub_url"] = a.cfg.SSOURL
+		if fam := a.family(); fam != nil {
+			out["family"] = fam // the apps of this hub; absent on the public family, whose list the browser app ships
+		}
 		// Signing out goes through the hub, which walks every app's logout in
 		// turn; return= brings the person back to this app afterwards.
 		out["logout_url"] = a.cfg.SSOURL + "/logout"

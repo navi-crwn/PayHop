@@ -6,8 +6,8 @@
   import { route, startRouter, known } from './lib/router.svelte';
   import { readTheme as readThemePref, saveTheme, saveLang, langFromQuery, readPalette, savePalette, PALETTES, browserCtx } from './lib/prefs.js';
   import { BRAND } from './lib/brand';
-  import { FAMILY, familyHref } from './lib/family';
-  import { feedbackUrl, hubBase } from './lib/feedback.js';
+  import { FAMILY, familyList, familyHref } from './lib/family';
+  import { feedbackUrl, hubBase, hubPages } from './lib/feedback.js';
   import Icon from './lib/Icon.svelte';
   import FamilySwitcher from './lib/FamilySwitcher.svelte';
   import Home from './lib/pages/Home.svelte';
@@ -18,7 +18,6 @@
   import Legal from './lib/pages/Legal.svelte';
 
   const t = (k: string, v?: Record<string, string | number>) => i18n.t(k, v);
-  const HUB = 'https://hel.ink';
   const REPO = 'https://github.com/navi-crwn/PayHop';
 
   let locale = $state(guessLocale());
@@ -133,7 +132,7 @@
     void loadAccount().then(() => {
       // a session the hub has not vouched for lately: ask it once, quietly, on this page load only
       const act = recheckAction({ stale: account.stale, justBack });
-      if (act === 'recheck') recheckQuietly(location.pathname);
+      if (act === 'recheck') recheckQuietly(location.pathname + location.search + location.hash);
       else if (act === 'cookies') showToast(t('auth.err_cookies'));
     });
     const err = takeAuthError();
@@ -174,10 +173,12 @@
   const homeHref = $derived(signedIn ? '/dashboard' : '/');
   // "Part of HEL.ink" links to the hub this PayHop is connected to; without one it is plain text
   const partHub = $derived(hubBase(account.hubUrl));
-  const hubHref = $derived(signedIn && account.hubUrl ? account.hubUrl.replace(/\/+$/, '') + '/dashboard' : HUB);
+  const hubHref = $derived(partHub + '/dashboard');
+  // Help, Announcements, Contact, Status and Security are pages of that hub; without one there is nothing to link to
+  const HUB = $derived(hubPages(account.hubUrl));
   // the Feedback link opens the HOP ID form in a new tab; with no hub address it is empty and nothing is drawn
   const feedback = $derived(feedbackUrl(account.hubUrl, path, account.version));
-  const others = FAMILY;
+  const others = $derived(familyList(account.family));
   const here = (p: string) => (path === p ? 'page' : undefined);
   // the page title the dashboard bar shows (keys that already exist; each page keeps its own heading below)
   const TITLE: Record<string, string> = { '/dashboard': 'nav.dashboard', '/generate': 'nav.generate', '/split': 'nav.split', '/changelog': 'cl.title', '/terms': 'terms.t', '/privacy': 'priv.t' };
@@ -226,7 +227,7 @@
       </div>
     </details>
   {:else if account.ready && account.sso}
-    <a class="btn btn--sm btn--outline" id="signin" href={signInHref(path)}>{t('top.signin')}</a>
+    <a class="btn btn--sm btn--outline" id="signin" href={signInHref(path + route.hash)}>{t('top.signin')}</a>
   {/if}
 {/snippet}
 
@@ -248,7 +249,7 @@
           <li>{t('dash.guest_private')}</li>
         </ul>
         <div class="actions">
-          {#if account.sso}<a class="btn btn--primary" id="guestSignin" href={signInHref('/dashboard')}>{t('top.signin')}</a>{/if}
+          {#if account.sso}<a class="btn btn--primary" id="guestSignin" href={signInHref('/dashboard' + route.hash)}>{t('top.signin')}</a>{/if}
           <a class="btn btn--outline" href="/generate">{t('nav.generate')}</a>
           <a class="btn btn--outline" href="/split">{t('nav.split')}</a>
         </div>
@@ -289,13 +290,13 @@
       </div>
       <nav class="shell-side-foot links">
         <ul>
-          <li><a href="{HUB}/help" rel="noopener">{t('ft.help')}</a></li>
+          {#if HUB}<li><a href="{HUB}/help" rel="noopener">{t('ft.help')}</a></li>{/if}
           {#if feedback}<li><a href={feedback} target="_blank" rel="noopener">{t('ft.feedback')}</a></li>{/if}
           <li><a href="/terms" aria-current={here('/terms')}>{t('ft.terms')}</a></li>
           <li><a href="/privacy" aria-current={here('/privacy')}>{t('ft.privacy')}</a></li>
           <li><a href="/changelog" aria-current={here('/changelog')}>{t('nav.changelog')}</a></li>
           <li><a href={REPO} rel="noopener">GitHub</a></li>
-          <li><a href="{HUB}/announcements" rel="noopener">{t('announce.title')}</a></li>
+          {#if HUB}<li><a href="{HUB}/announcements" rel="noopener">{t('announce.title')}</a></li>{/if}
         </ul>
       </nav>
       {@render partOf()}
@@ -329,16 +330,18 @@
     <div class="ft-cols">
       <div class="ft-brand"><a class="brand" href={homeHref}><img src={BRAND.mark} alt="" width="28" height="28"><span class="pname hop-name-payhop">{BRAND.name}</span></a><p>{t('ft.tagline')}</p></div>
       <div><h2 class="ft-h">{t('ft.support')}</h2><ul>
-        <li><a href="{HUB}/help" rel="noopener">{t('ft.help')}</a></li>
+        {#if HUB}<li><a href="{HUB}/help" rel="noopener">{t('ft.help')}</a></li>{/if}
         {#if feedback}<li><a href={feedback} target="_blank" rel="noopener">{t('ft.feedback')}</a></li>{/if}
-        <li><a href="{HUB}/contact" rel="noopener">{t('ft.contact')}</a></li>
-        <li><a href="{HUB}/status" rel="noopener">{t('ft.status')}</a></li>
+        {#if HUB}
+          <li><a href="{HUB}/contact" rel="noopener">{t('ft.contact')}</a></li>
+          <li><a href="{HUB}/status" rel="noopener">{t('ft.status')}</a></li>
+        {/if}
         <li><a href="/changelog">{t('nav.changelog')}</a></li>
       </ul></div>
       <div><h2 class="ft-h">{t('ft.policies')}</h2><ul>
         <li><a href="/terms">{t('ft.terms')}</a></li>
         <li><a href="/privacy">{t('ft.privacy')}</a></li>
-        <li><a href="{HUB}/security" rel="noopener">{t('ft.security')}</a></li>
+        {#if HUB}<li><a href="{HUB}/security" rel="noopener">{t('ft.security')}</a></li>{/if}
         <li><a href={REPO} rel="noopener">{t('ft.source')}</a></li>
       </ul></div>
       <div><h2 class="ft-h">{t('ft.family')}</h2><ul>

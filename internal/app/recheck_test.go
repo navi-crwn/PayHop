@@ -59,6 +59,24 @@ func TestStaleSessionHubStillSignedInAsTheSameAccount(t *testing.T) {
 	}
 }
 
+// A quiet re-check brings the person back to the tab they had open.
+func TestSilentCheckKeepsTheTab(t *testing.T) {
+	for next, want := range map[string]string{
+		"/dashboard#history": "/dashboard?_rc=1#history", "/account#history": "/dashboard?_rc=1#history",
+		"/split?lang=de": "/split?lang=de&_rc=1", "/split?lang=de#x": "/split?lang=de&_rc=1#x",
+	} {
+		_, srv := newTestApp(t, true)
+		c := noRedirect()
+		signIn(t, c, srv.URL, "1", "Ana", "rt-1", "")
+		restore := goStale(t)
+		state := silentStart(t, c, srv.URL, next)
+		restore()
+		if got := silentTicket(t, c, srv.URL, state, "1", "Ana", "rt-2").Header.Get("Location"); got != want {
+			t.Errorf("%s: %s, want %s", next, got, want)
+		}
+	}
+}
+
 func TestStaleSessionHubHasAnotherAccount(t *testing.T) { // the owner's case
 	a, srv := newTestApp(t, true)
 	c := noRedirect()
@@ -78,8 +96,10 @@ func TestStaleSessionHubHasAnotherAccount(t *testing.T) { // the owner's case
 func TestStaleSessionHubSignedOut(t *testing.T) {
 	for _, tc := range []struct{ next, want string }{
 		{"/", "/"}, // the public page stays public
-		{"/dashboard", "/auth/sso?next=%2Fdashboard"}, // the dashboard goes to the normal sign-in
-		{"/account", "/auth/sso?next=%2Fdashboard"},   // and so does its old address
+		{"/dashboard", "/auth/sso?next=%2Fdashboard"},                   // the dashboard goes to the normal sign-in
+		{"/account", "/auth/sso?next=%2Fdashboard"},                     // and so does its old address
+		{"/dashboard#history", "/auth/sso?next=%2Fdashboard%23history"}, // with the tab that was open
+		{"/account#history", "/auth/sso?next=%2Fdashboard%23history"},
 	} {
 		a, srv := newTestApp(t, true)
 		c := noRedirect()

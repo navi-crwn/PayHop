@@ -38,6 +38,16 @@ export const FAMILY: FamilyApp[] = (manifest.apps as unknown as ManifestApp[])
     tile: a.slug
   }));
 
+/** The family as this installation has it. On a hub of its own the server names that hub's apps and their addresses
+    (account.family, internal/app/family.go), and only those are listed; on the public family it is null: the list above. */
+export function familyList(links: { slug: string; url: string }[] | null): FamilyApp[] {
+  if (!links) return FAMILY;
+  return FAMILY.flatMap((f) => {
+    const url = links.find((l) => l.slug === f.slug)?.url;
+    return url ? [{ ...f, url, host: new URL(url).hostname }] : [];
+  });
+}
+
 /** The tile image of an app on the home page: `light` or `dark`. */
 export const tileSrc = (f: FamilyApp, scheme: 'light' | 'dark') => `/hop-assets/${ASSET_VERSION}/home/${f.tile}-${scheme}.webp`;
 
