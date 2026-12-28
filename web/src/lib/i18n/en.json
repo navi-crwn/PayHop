@@ -341,5 +341,6 @@
   "err.amount_too_small": "This amount is smaller than the currency's smallest unit.",
   "saved.err_rate": "Too many changes in a short time. Wait {n} seconds, then try again.",
   "saved.bills_full": "Your history is full at {n} bills. Saving another one removes the oldest.",
-  "dash.show_more": "Show more"
+  "dash.show_more": "Show more",
+  "dash.check_name": "“{name}” is also saved with another account. Check that it belongs to this one. If it does not, delete this method and save it again."
 }

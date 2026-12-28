@@ -62,6 +62,6 @@ test('Split shows every person\'s code at once and offers copy, share and downlo
 
 test('item rows are edited in place, and a saved method can fill "pay the payer with"', () => {
   assert.ok(split.includes('bind:value={it.name}') && split.includes('bind:value={it.price}'));
-  assert.ok(split.includes('id="splitSaved"') && split.includes('applyMethod(mvals[m.format], m)'));
+  assert.ok(split.includes('id="splitSaved"') && split.includes('applyMethod(mvals[m.format], m, emptyValues()[m.format])'));
   assert.ok(split.includes('methodsFor(currency).includes(m.format)'), 'only saved methods that work with the currency');
 });

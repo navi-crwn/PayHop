@@ -3,7 +3,7 @@
   import { i18n } from '../i18n/index.svelte';
   import { account } from '../account.svelte';
   import { saved, loadSaved, deleteMethod, deleteBill, deleteEverything, type Result } from '../saved.svelte';
-  import { methodTitle, FORMAT_NAMES, maskId, ID_KEY, errorKey } from '../saved-model.js';
+  import { methodTitle, FORMAT_NAMES, maskId, ID_KEY, errorKey, doubtfulMethods, billAddress } from '../saved-model.js';
   import { route, setHash } from '../router.svelte';
   import Icon from '../Icon.svelte';
   import Announcement from '../Announcement.svelte';
@@ -47,6 +47,7 @@
   }
 
   const date = (s: number) => new Date(s * 1000).toLocaleDateString(i18n.locale, { year: 'numeric', month: 'short', day: 'numeric' });
+  const doubtful = $derived(doubtfulMethods(saved.methods));
   const hasAny = $derived(saved.methods.length + saved.bills.length + saved.unreadable > 0);
   const fmtName = (f: string) => (FORMAT_NAMES as Record<string, string>)[f] ?? f;
 
@@ -101,6 +102,7 @@
               <div class="s-main">
                 <b>{methodTitle(m)}</b>
                 <span class="s-sub"><span class="chip chip--brand">{fmtName(m.format)}</span>{#if m.label}<span class="mono">{maskId(m.values[(ID_KEY as Record<string, string>)[m.format]])}</span>{/if}<span>{t('dash.saved_on', { date: date(m.created_at) })}</span></span>
+                {#if doubtful.has(m.id)}<span class="hint doubt">{t('dash.check_name', { name: doubtful.get(m.id)! })}</span>{/if}
               </div>
               <button class="btn btn--sm btn--outline" type="button" onclick={() => ask({ kind: 'method', id: m.id, name: methodTitle(m) })}>{t('dash.delete')}</button>
             </li>
@@ -121,7 +123,7 @@
             <li tabindex="-1">
               <div class="s-main">
                 <b>{b.receiver || fmtName(b.format)}</b>
-                <span class="s-sub"><span class="chip chip--brand">{fmtName(b.format)}</span><span class="num">{b.amount ? `${b.amount} ${b.currency}` : t('gen.no_amount')}</span><span>{t('dash.saved_on', { date: date(b.created_at) })}</span></span>
+                <span class="s-sub"><span class="chip chip--brand">{fmtName(b.format)}</span><span class="num">{b.amount ? `${b.amount} ${b.currency}` : t('gen.no_amount')}</span>{#if billAddress(b)}<span class="mono">{billAddress(b)}</span>{/if}<span>{t('dash.saved_on', { date: date(b.created_at) })}</span></span>
               </div>
               <button class="btn btn--sm btn--outline" type="button" onclick={() => ask({ kind: 'bill', id: b.id, name: b.receiver || fmtName(b.format) })}>{t('dash.delete')}</button>
             </li>

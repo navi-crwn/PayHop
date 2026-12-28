@@ -341,5 +341,6 @@
   "err.amount_too_small": "Dieser Betrag ist kleiner als die kleinste Einheit der Währung.",
   "saved.err_rate": "Zu viele Änderungen in kurzer Zeit. Warte {n} Sekunden und versuche es dann noch einmal.",
   "saved.bills_full": "Dein Verlauf ist mit {n} Rechnungen voll. Wenn du eine weitere speicherst, wird die älteste gelöscht.",
-  "dash.show_more": "Mehr anzeigen"
+  "dash.show_more": "Mehr anzeigen",
+  "dash.check_name": "„{name}“ ist auch bei einem anderen Konto gespeichert. Prüfe, ob es zu diesem gehört. Wenn nicht, lösche diese Methode und speichere sie neu."
 }

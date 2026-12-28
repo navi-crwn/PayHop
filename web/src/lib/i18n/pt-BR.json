@@ -341,5 +341,6 @@
   "err.amount_too_small": "Este valor é menor que a menor unidade da moeda.",
   "saved.err_rate": "Muitas alterações em pouco tempo. Espere {n} segundos e tente de novo.",
   "saved.bills_full": "Seu histórico está cheio, com {n} cobranças. Ao salvar outra, a mais antiga é excluída.",
-  "dash.show_more": "Mostrar mais"
+  "dash.show_more": "Mostrar mais",
+  "dash.check_name": "“{name}” também está salvo com outra conta. Confira se é mesmo desta. Se não for, exclua este método e salve de novo."
 }

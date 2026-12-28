@@ -341,5 +341,6 @@
   "err.amount_too_small": "Este importe es menor que la unidad más pequeña de la moneda.",
   "saved.err_rate": "Demasiados cambios en poco tiempo. Espera {n} segundos e inténtalo de nuevo.",
   "saved.bills_full": "Tu historial está lleno con {n} facturas. Si guardas otra, se elimina la más antigua.",
-  "dash.show_more": "Mostrar más"
+  "dash.show_more": "Mostrar más",
+  "dash.check_name": "«{name}» también está guardado con otra cuenta. Comprueba que corresponde a esta. Si no, elimina este método y guárdalo de nuevo."
 }

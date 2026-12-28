@@ -8,8 +8,8 @@
   import { makeQr, qrPng } from '../qr';
   import { account, signInHref } from '../account.svelte';
   import { saved, loadSaved, saveMethod, saveBill } from '../saved.svelte';
-  import { methodBody, methodTitle, applyMethod, billBody, errorKey, saveBlockedKey } from '../saved-model.js';
-  import { isSample, hasSample, sampleValues, livePayload, pngText } from '../sample.js';
+  import { METHOD_KEYS, methodBody, methodTitle, applyMethod, billBody, errorKey, saveBlockedKey } from '../saved-model.js';
+  import { isSample, hasSample, sampleValues, dropSampleRest, livePayload, pngText } from '../sample.js';
   import Icon from '../Icon.svelte';
 
   const t = (k: string, v?: Record<string, string | number>) => i18n.t(k, v);
@@ -19,7 +19,11 @@
   // person picks a format themselves, the start format follows it.
   let fmt = $state(defaultFormat(i18n.locale));
   let fmtChosen = false;
-  const pickFmt = (id: string) => { fmt = id; fmtChosen = true; };
+  const pickFmt = (id: string) => {
+    if (id !== fmt) otherReceiver();
+    fmt = id;
+    fmtChosen = true;
+  };
   $effect(() => {
     const want = defaultFormat(i18n.locale);
     if (!fmtChosen && want !== fmt && isPristine(def, vals[fmt])) fmt = want;
@@ -35,6 +39,12 @@
   let saveLabel = $state('');
   let saveMsg = $state<{ ok: boolean; text: string } | null>(null);
   let saving = $state(false);
+  // the name for the method, the two ticks and the "saved" line are about the code on the screen, not the next one
+  function otherReceiver() {
+    saveLabel = '';
+    consentMethod = consentBill = false;
+    saveMsg = null;
+  }
   // on a phone or tablet the "save" card is folded so the code comes right after the form; on a wide screen it is open and stays open
   const narrowMq = typeof matchMedia === 'function' ? matchMedia('(max-width: 1024px)') : null;
   let saveOpen = $state(!narrowMq?.matches);
@@ -49,13 +59,19 @@
   // Sample mode: on while the form holds a documented example value that says who gets paid (lib/sample.js).
   // Nothing about it is stored: a reload starts empty, and a sample can be neither saved nor added to the history.
   const sample = $derived(isSample(fmt, vals[fmt]));
+  // typing over the sample's receiver ends sample mode: the rest of the sample goes too
+  let sampleOf = '';
+  $effect(() => {
+    if (sampleOf === fmt && !sample) vals[fmt] = dropSampleRest(fmt, vals[fmt]);
+    sampleOf = sample ? fmt : '';
+  });
   // the sample fills the format you picked: every format has one (lib/sample.js)
   function loadSample() {
     if (!hasSample(fmt)) return;
     vals[fmt] = { ...vals[fmt], ...sampleValues(fmt) };
     touched = {};
     confirmed = false;
-    saveMsg = null;
+    otherReceiver();
   }
   function clearSample() {
     vals[fmt] = emptyValues()[fmt];
@@ -98,7 +114,17 @@
     if (p !== lastPayload) {
       lastPayload = p;
       confirmed = false;
+      consentBill = false;
+      saveMsg = null;
     }
+  });
+
+  // the tick "store this account number" is for the receiver it was given for
+  const receiver = $derived(JSON.stringify((METHOD_KEYS as Record<string, string[]>)[fmt].map((k) => vals[fmt][k])));
+  let lastReceiver = '';
+  $effect(() => {
+    if (receiver !== lastReceiver) consentMethod = false;
+    lastReceiver = receiver;
   });
 
   function errText(code: string): string {
@@ -135,11 +161,12 @@
     input.value = '';
     if (!file) return;
     scanMsg = '';
+    const into = fmt; // reading takes a moment, and another format may be open by then
     try {
       const text = await readQrFromFile(file);
       if (!text) { scanMsg = t('scan.none'); return; }
-      vals[fmt][key] = text;
-      touched[fmt + key] = true;
+      vals[into][key] = text;
+      touched[into + key] = true;
     } catch {
       scanMsg = t('scan.none');
     }
@@ -154,7 +181,9 @@
     const m = saved.methods.find((x) => x.id === id);
     if (!m || !vals[m.format]) return;
     pickFmt(m.format);
-    vals[m.format] = applyMethod(vals[m.format], m);
+    otherReceiver();
+    sampleOf = '';
+    vals[m.format] = applyMethod(vals[m.format], m, emptyValues()[m.format]);
     touched = {};
     (e.currentTarget as HTMLSelectElement).value = '';
   }
@@ -163,11 +192,13 @@
     if (!result.ok || saving || sample) return;
     saving = true;
     saveMsg = null;
+    const about = result.out.payload;
     const r =
       kind === 'method'
         ? await saveMethod(methodBody(fmt, vals[fmt], saveLabel, consentMethod))
         : await saveBill(billBody(fmt, result.out.display, result.out.payload, consentBill));
     saving = false;
+    if (!result.ok || result.out.payload !== about) return; // the form is about something else by now
     if (r.ok) {
       saveMsg = { ok: true, text: t('gen.saved_ok') };
       if (kind === 'method') { consentMethod = false; saveLabel = ''; } else consentBill = false;

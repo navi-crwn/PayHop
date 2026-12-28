@@ -341,5 +341,6 @@
   "err.amount_too_small": "Jumlah ini lebih kecil dari satuan terkecil mata uangnya.",
   "saved.err_rate": "Terlalu banyak perubahan dalam waktu singkat. Tunggu {n} detik, lalu coba lagi.",
   "saved.bills_full": "Riwayat Anda sudah penuh ({n} tagihan). Kalau Anda menyimpan satu lagi, tagihan yang paling lama akan dihapus.",
-  "dash.show_more": "Tampilkan lagi"
+  "dash.show_more": "Tampilkan lagi",
+  "dash.check_name": "“{name}” juga tersimpan di akun lain. Pastikan itu memang milik akun ini. Kalau bukan, hapus metode ini lalu simpan lagi."
 }

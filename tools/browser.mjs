@@ -517,6 +517,46 @@ try {
     check('save: the same key until there is an answer, then a new one', keys.length === 4 && /^[0-9a-f]{32}$/.test(keys[0]) && keys[0] === keys[1] && keys[1] === keys[2] && keys[3] !== keys[0], JSON.stringify(keys));
     await ctx.close();
   }
+  // ---- what is shown above a code belongs to that code: nothing of the receiver before it ----
+  for (const width of [1440, 390]) {
+    const A = 'So11111111111111111111111111111111111111112', B = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', TOKEN = 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB';
+    const methods = [
+      { id: 1, format: 'solana', label: '', values: { recipient: A, label: 'Alice', splToken: TOKEN }, created_at: 1, consent_at: 1 },
+      { id: 2, format: 'solana', label: 'Bob wallet', values: { recipient: B }, created_at: 1, consent_at: 1 },
+      { id: 3, format: 'epc', label: 'Ana bank', values: { name: 'Ana Maria', iban: 'GB82WEST12345698765432', bic: 'WESTGB22' }, created_at: 1, consent_at: 1 },
+      { id: 4, format: 'epc', label: 'Bo bank', values: { name: 'Bo Li', iban: 'FR1420041010050500013M02606' }, created_at: 1, consent_at: 1 },
+      { id: 5, format: 'solana', label: 'Mixed up', values: { recipient: B, label: 'Alice' }, created_at: 1, consent_at: 1 }];
+    const { ctx, page } = await open({ width, path: '/generate' });
+    await page.unroute('**/api/v1/saved');
+    await page.route('**/api/v1/saved', (r) => r.fulfill({ json: { ...SAVED, methods } }));
+    await page.reload(); await page.waitForSelector('#useSaved', { state: 'attached' });
+    await page.evaluate(() => { document.querySelector('#saveCard').open = true; });
+    await page.selectOption('#useSaved', '1');
+    await page.fill('#f_amount', '1.5'); await page.fill('#f_message', 'rent for Alice'); await page.fill('#saveLabel', 'Alice again');
+    await page.check('#consentMethod'); await page.check('#consentBill'); await page.check('#confirm');
+    await page.selectOption('#useSaved', '2');
+    const card = await page.textContent('#qrBox') + await page.textContent('#who'), code = await page.textContent('#payload');
+    const left = await page.evaluate(() => ['saveLabel', 'f_label', 'f_splToken', 'f_amount', 'f_message'].map((i) => document.getElementById(i).value).join('') + ['consentMethod', 'consentBill', 'confirm'].filter((i) => document.getElementById(i).checked).join());
+    check(`receiver ${width}: Bob's code says nothing of Alice`, code === 'solana:' + B && !/Alice|1\.5/.test(card) && left === '', JSON.stringify({ code, card, left }));
+    // the sample's phone number does not become the account behind a real name
+    await page.click('[data-fmt=promptpay]'); await page.click('#sampleBtn'); await page.fill('#f_name', 'Somchai');
+    check(`receiver ${width}: a name typed over the sample does not keep the sample's phone number`, (await page.inputValue('#f_phone')) === '' && (await page.inputValue('#f_amount')) === '' && (await page.inputValue('#f_name')) === 'Somchai' && (await page.locator('#payload').count()) === 0);
+    await page.goto(BASE + '/dashboard'); await page.waitForSelector('#methods .srows li');
+    check(`receiver ${width}: the dashboard asks to check a name that is on two addresses`, (await page.locator('#methods .doubt').count()) === 2 && (await overflowX(page)) <= 0);
+    // split: the card names the receiver in the code, and another payer starts with an empty form
+    await page.goto(BASE + '/split'); await page.waitForSelector('#newPerson');
+    for (const n of ['Ana', 'Budi', 'Citra']) { await page.fill('#newPerson', n); await page.click('#addPerson'); }
+    await page.selectOption('#cur', 'EUR');
+    await page.fill('#newItem', 'Pizza'); await page.fill('#newPrice', '30'); await page.click('#addItem');
+    await page.waitForSelector('#splitSaved'); await page.selectOption('#splitSaved', '3');
+    const one = await page.textContent('#qrList');
+    await page.selectOption('#splitSaved', '4');
+    const two = await page.textContent('#qrList'), bic = await page.inputValue('#m_bic');
+    check(`split ${width}: every card names who the code pays, and changes with the method`, one.includes('Ana Maria') && two.includes('Bo Li') && !two.includes('Ana Maria') && bic === '', JSON.stringify({ one, two, bic }));
+    await page.selectOption('#payer', { label: 'Budi' }); await page.waitForTimeout(100);
+    check(`split ${width}: with another payer the account of the first one is gone`, (await page.inputValue('#m_iban')) === '' && (await page.locator('#qrList').count()) === 0);
+    await ctx.close();
+  }
 } catch (e) {
   results.push(false);
   console.error('browser: ' + (e?.stack ?? e));

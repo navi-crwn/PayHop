@@ -341,5 +341,6 @@
   "err.amount_too_small": "这个金额小于该币种的最小单位。",
   "saved.err_rate": "短时间内更改次数过多。请等待 {n} 秒后再试。",
   "saved.bills_full": "历史记录已满（{n} 张账单）。再保存一张会删除最早的一张。",
-  "dash.show_more": "显示更多"
+  "dash.show_more": "显示更多",
+  "dash.check_name": "“{name}”也保存在另一个账户上。请确认它确实属于这个账户；如果不是，请删除此方法并重新保存。"
 }

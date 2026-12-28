@@ -10,7 +10,7 @@
   import { saved, loadSaved } from '../saved.svelte';
   import { methodTitle, applyMethod } from '../saved-model.js';
   import { splitSummary } from '../split-share.js';
-  import { isSample, sampleValues, livePayload, pngText } from '../sample.js';
+  import { isSample, sampleValues, dropSampleRest, livePayload, pngText } from '../sample.js';
   import { readKeep, setKeep, saveDraft, loadDraft, clearDraft, maxSeq } from '../split-draft.js';
   import Icon from '../Icon.svelte';
 
@@ -58,9 +58,10 @@
     input.value = '';
     if (!file) return;
     scanMsg = '';
+    const into = method; // reading takes a moment, and another method may be open by then
     try {
       const text = await readQrFromFile(file);
-      if (text) mvals[method][key] = text;
+      if (text) mvals[into][key] = text;
       else scanMsg = t('scan.none');
     } catch {
       scanMsg = t('scan.none');
@@ -107,7 +108,7 @@
     payerId = '';
     roundTo = '0';
     currency = defaultCurrency(i18n.locale);
-    mvals[method] = emptyValues()[method];
+    mvals = emptyValues();
     restored = false;
   }
 
@@ -115,6 +116,12 @@
   // "QR per person" box shows at once. It is marked as a sample there; nothing here is ever saved. Indonesian visitors
   // get it in rupiah with the sample QRIS, everyone else in euros with the SEPA sample.
   const exampleOn = $derived(isSample(method, mvals[method]));
+  // typing over the sample's receiver ends it: the rest of the sample (its reference) goes too
+  let sampleOf = '';
+  $effect(() => {
+    if (sampleOf === method && !exampleOn) mvals[method] = dropSampleRest(method, mvals[method]);
+    sampleOf = exampleOn ? method : '';
+  });
   function loadExample() {
     const idr = defaultCurrency(i18n.locale) === 'IDR';
     people = ['A', 'B', 'C'].map((name) => ({ id: uid('p'), name }));
@@ -148,6 +155,14 @@
 
   const exp = $derived(exponent(currency));
   const payer = $derived(people.find((p) => p.id === payerId) ?? people[0]);
+  // the payment details are those of the person who paid: with somebody else there, the old account must not stay under
+  // the new name
+  let detailsOf = '';
+  $effect(() => {
+    const id = payer?.id ?? '';
+    if (detailsOf && id && id !== detailsOf && !exampleOn) mvals = emptyValues();
+    if (id) detailsOf = id;
+  });
 
   // ONE amount parser (lib/pay) for the whole app: the price field and the generator read amounts the same way.
   // Nothing is guessed: a thousands separator or a decimal part the currency does not have is an error shown beside the item.
@@ -342,7 +357,8 @@
     el.value = '';
     if (!m || !mvals[m.format]) return;
     method = m.format;
-    mvals[m.format] = applyMethod(mvals[m.format], m);
+    sampleOf = '';
+    mvals[m.format] = applyMethod(mvals[m.format], m, emptyValues()[m.format]);
   }
 </script>
 
@@ -500,7 +516,9 @@
                   <div class="mini-qr" data-person={x.p.name}>
                     <div class="qrcard">{@html x.qr!.svg}</div>
                     <div>
-                      <div class="n">{t('split.pays', { name: x.p.name, payer: payer?.name ?? '' })}</div>
+                      <!-- who the code itself pays, as on the picture: that is what the person has to check -->
+                      <div class="n">{t('split.pays', { name: x.p.name, payer: x.out!.display.receiverName })}</div>
+                      {#if x.out!.display.receiverId !== x.out!.display.receiverName}<div class="hint mono">{x.out!.display.receiverId}</div>{/if}
                       <div class="amt2 num">{money(x.p.due)}</div>
                       <span class="chip">{x.out!.display.scheme}</span> <span class="chip chip--warn">{t('gen.not_tested')}</span>
                       <div class="actions" style="margin-top:8px"><button class="btn btn--sm btn--ghost" onclick={() => downloadOne(x)}><Icon name="down" />{t('split.png_one')}</button></div>

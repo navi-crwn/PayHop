@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { build, checkCrc } from './pay/index.js';
 import { FORMAT_DEFS } from './formats.ts';
-import { SAMPLES, SAMPLE_NAME, SAMPLE_ID_KEYS, hasSample, sampleValues, isSample, livePayload, samplePayload, pngText } from './sample.js';
+import { SAMPLES, SAMPLE_NAME, SAMPLE_ID_KEYS, hasSample, sampleValues, isSample, dropSampleRest, livePayload, samplePayload, pngText } from './sample.js';
 import { methodBody, billBody } from './saved-model.js';
 import { qrPng, wrapLines } from './qr.ts';
 
@@ -170,4 +170,12 @@ test('typing a real number that happens to equal the placeholder is not sample m
   assert.equal(isSample('promptpay', { name: 'Somchai', phone: '0812345678', amount: '' }), false);
   assert.equal(isSample('vietqr', { name: 'Nguyen Van A', bin: '970436', account: '0000000000', amount: '' }), false);
   assert.equal(isSample('promptpay', { name: SAMPLE_NAME, phone: '0899999999' }), true, 'the DEMO name still marks it');
+});
+
+test('typing over the sample receiver leaves no sample number, amount or reference in the real form', () => {
+  const pp = dropSampleRest('promptpay', { ...sampleValues('promptpay'), name: 'Somchai' });
+  assert.deepEqual(pp, { name: 'Somchai', phone: '', amount: '' });
+  assert.equal(dropSampleRest('vietqr', { ...sampleValues('vietqr'), name: 'Van A' }).account, '');
+  assert.deepEqual(dropSampleRest('epc', { ...sampleValues('epc'), name: 'Ana', iban: 'GB82WEST12345698765432', amount: '7' }), { name: 'Ana', iban: 'GB82WEST12345698765432', bic: '', amount: '7', reference: '' });
+  assert.equal(dropSampleRest('paypal', { ...sampleValues('paypal'), user: 'ana' }).currency, 'USD');
 });
