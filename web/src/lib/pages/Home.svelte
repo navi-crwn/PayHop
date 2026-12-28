@@ -97,9 +97,9 @@
     <article class="box" data-rv data-scene use:reveal style="--i:1"><div class="scene"><div class="sc-name"><div class="nm">Café Ana<s> &lrm;moc.xyz</s></div><span class="chip chip--brand">{t('home.b2_chip')}</span></div></div>
       <h3>{t('home.b2_t')}</h3><p>{t('home.b2_p')}</p></article>
     <article class="box" data-rv data-scene use:reveal style="--i:2"><div class="scene"><div class="sc-split">
-      <div class="br"><span>A</span><div class="track"><i style="--w:100%;--k:0"></i></div><span class="num mono">34.00</span></div>
-      <div class="br"><span>B</span><div class="track"><i style="--w:97%;--k:1"></i></div><span class="num mono">33.00</span></div>
-      <div class="br"><span>C</span><div class="track"><i style="--w:97%;--k:2"></i></div><span class="num mono">33.00</span></div>
+      <div class="br"><span>A</span><div class="track"><i style="--w:100%;--k:0"></i></div><span class="num mono">33.34</span></div>
+      <div class="br"><span>B</span><div class="track"><i style="--w:99%;--k:1"></i></div><span class="num mono">33.33</span></div>
+      <div class="br"><span>C</span><div class="track"><i style="--w:99%;--k:2"></i></div><span class="num mono">33.33</span></div>
       <div class="sum num">= 100.00</div></div></div>
       <h3>{t('home.b3_t')}</h3><p>{t('home.b3_p')}</p></article>
     <article class="box" data-rv data-scene use:reveal style="--i:3"><div class="scene"><div class="sc-net"><span class="node">{t('home.b4_tab')}</span><span class="wire"><i class="dot"></i></span><span class="wall"></span><span class="node">{t('home.b4_server')}</span></div></div>

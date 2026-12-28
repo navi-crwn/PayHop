@@ -754,6 +754,33 @@ try {
     check(`split ${width}: a tax or a total that is too large says so`, /highlighted/.test(tax) && /too large/.test(sum), JSON.stringify({ tax, sum }));
     await ctx.close();
   }
+  // ---- split a bill on a phone: long names and amounts stay inside the card, a price can be read whole ----
+  for (const width of [360, 390, 768, 1280]) for (const lang of LANGS) {
+    const { ctx, page } = await open({ width, lang, path: '/split', member: false });
+    for (const n of ['Siti Rahmawati', 'Budi', 'Bartholomäus-Maximilian', 'W'.repeat(40)]) { await page.fill('#newPerson', n); await page.click('#addPerson'); }
+    await page.selectOption('#cur', 'EUR');
+    for (const v of ['125.50', '1234567.89']) { await page.fill('#newItem', 'Pizza Quattro Stagioni'); await page.fill('#newPrice', v); await page.click('#addItem'); }
+    await page.fill('#tax', '11'); await page.locator('.method-box [role=radio]', { hasText: 'SEPA' }).click(); await page.fill('#m_name', 'Bartholomäus-Maximilian von Hohenlohe'); await page.fill('#m_iban', 'GB82WEST12345698765432');
+    const bad = await page.evaluate(() => {
+      const out = [], one = (e) => e.textContent.trim().slice(0, 30);
+      for (const e of document.querySelectorAll('.card *')) {
+        if (e.closest('svg') || e.closest('.vh') || e.closest('thead')) continue;
+        const r = e.getBoundingClientRect(), c = e.closest('.card').getBoundingClientRect();
+        if (r.width && (r.right > c.right + 0.5 || r.left < c.left - 0.5)) out.push('outside: ' + e.className + ' ' + one(e));
+      }
+      for (const i of document.querySelectorAll('.items .p input')) if (i.scrollWidth > i.clientWidth) out.push('price cut: ' + i.value);
+      for (const n of document.querySelectorAll('.res-row .n')) if (n.getBoundingClientRect().width < 150) out.push('name squeezed: ' + one(n));
+      return out.slice(0, 5);
+    });
+    check(`split layout ${width} ${lang}`, bad.length === 0 && (await overflowX(page)) <= 0, JSON.stringify(bad));
+    await ctx.close();
+  }
+  for (const lang of LANGS) { // both tabs of the dashboard can be read on a small phone
+    const { ctx, page } = await open({ width: 360, lang });
+    const w = await page.evaluate(() => { const t = document.querySelector('.dash-tabs'); return t.scrollWidth - t.clientWidth; });
+    check(`dashboard tabs 360 ${lang}: both are on the screen`, w <= 0, String(w));
+    await ctx.close();
+  }
 } catch (e) {
   results.push(false);
   console.error('browser: ' + (e?.stack ?? e));

@@ -406,11 +406,11 @@
                 <tr>
                   <td class="nm"><input class="input input--cell" aria-label={t('split.item')} bind:value={it.name} maxlength="40"></td>
                   <td class="p"><input class="input input--cell num" aria-label={t('split.price')} bind:value={it.price} inputmode="decimal" aria-invalid={parsed[idx]?.err ? 'true' : undefined}></td>
-                  <td>
-                    <div class="who-t">
+                  <td class="by">
+                    <div class="who-t" role="group" aria-label={t('split.shared_by')}>
                       <button type="button" class="toggle" aria-pressed={!it.shares.length && !it.orphan} onclick={() => { it.shares = []; it.orphan = false; }}>{t('split.everyone')}</button>
                       {#each people as p (p.id)}
-                        <button type="button" class="toggle" aria-pressed={it.shares.includes(p.id)} onclick={() => toggleShare(it, p.id)}>{p.name}</button>
+                        <button type="button" class="toggle" aria-pressed={it.shares.includes(p.id)} title={p.name} onclick={() => toggleShare(it, p.id)}>{p.name}</button>
                       {/each}
                     </div>
                   </td>
@@ -467,7 +467,7 @@
               {@const isPayer = p.id === calc.payerId}
               <div class="res-row">
                 <div>
-                  <div class="n">{p.name}{#if isPayer} <span class="chip chip--brand">{t('split.paid_bill')}</span>{/if}</div>
+                  <div class="n">{p.name}{#if isPayer}{' '}<span class="chip chip--brand">{t('split.paid_bill')}</span>{/if}</div>
                   <div class="s num">{p.charges ? t('split.items_amt', { a: money(p.subtotal), b: money(p.charges) }) : t('split.items_only', { a: money(p.subtotal) })}{#if p.roundingDelta}&nbsp;·&nbsp;{t('split.rounding', { a: (p.roundingDelta > 0 ? '+' : '-') + money(Math.abs(p.roundingDelta)) })}{/if}</div>
                 </div>
                 <div class="amt num">{money(p.due)}</div>
