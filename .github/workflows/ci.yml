@@ -55,6 +55,8 @@ jobs:
         run: bash tests/test_install_again.sh
       - name: Test that uninstalling leaves other files alone
         run: bash tests/test_uninstall.sh
+      - name: Test that no pipe in the scripts is cut off
+        run: bash tests/test_pipes.sh
   commit-messages:
     # Only the commits of the pull request, never the older history.
     if: github.event_name == 'pull_request'

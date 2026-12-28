@@ -10,7 +10,7 @@ set -euo pipefail
 
 hub=${1:?usage: check-vendored-assets.sh <HEL.ink clone> [version] [hub-ref]}
 root=$(cd "$(dirname "$0")/.." && pwd)
-version=${2:-$(grep -o 'hop-assets/v[0-9]*' "$root/web/index.html" | head -1 | cut -d/ -f2)}
+version=${2:-$(grep -o 'hop-assets/v[0-9]*' "$root/web/index.html" | sed -n 1p | cut -d/ -f2)}
 ref=${3:-origin/main}
 dir="web/public/hop-assets/$version"
 

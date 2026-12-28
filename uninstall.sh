@@ -73,7 +73,7 @@ confirm() {
 }
 # proceed "Question": like confirm (default no), but --yes means yes. For steps the person asked for by name.
 proceed() { [ "$YES" = 1 ] && return 0; confirm "$1" n; }
-rand_hex() { if have openssl; then openssl rand -hex "$1"; else LC_ALL=C tr -dc 'a-f0-9' </dev/urandom | head -c $(( $1 * 2 )); fi; }
+rand_hex() { if have openssl; then openssl rand -hex "$1"; else head -c "$1" /dev/urandom | od -An -v -tx1 | tr -d ' \n'; fi; }
 
 # set_env FILE KEY VALUE: replace "KEY=" or "#KEY=" in place, or append.
 set_env() {
@@ -91,16 +91,16 @@ set_env() {
   cat "$tmp" >"$f"; rm -f "$tmp"
 }
 # get_env FILE KEY: the value as it was given to set_env; nothing, and no error, when there is no such file or key.
-get_env() { [ -f "$1" ] || return 0; sed -n "s/^$2=//p" "$1" | head -1 | sed -e '/^"/!b' -e 's/^"//; s/"$//; s/\\\(["$\\]\)/\1/g'; }
+get_env() { [ -f "$1" ] || return 0; sed -n "/^$2=/{s/^$2=//p;q;}" "$1" | sed -e '/^"/!b' -e 's/^"//; s/"$//; s/\\\(["$\\]\)/\1/g'; }
 
 port_free() {
   if have lsof; then ! lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1
-  elif have ss; then ! ss -ltn "sport = :$1" 2>/dev/null | grep -q LISTEN
+  elif have ss; then ! ss -ltn "sport = :$1" 2>/dev/null | grep LISTEN >/dev/null
   else ! (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; fi
 }
 free_port() { local p="$1"; while ! port_free "$p"; do p=$((p + 1)); done; echo "$p"; }
 disk_free_mb() { df -Pm "${1:-.}" 2>/dev/null | awk 'NR==2{print $4}'; }
-version_ge() { [ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | head -1)" = "$2" ]; }  # version_ge HAVE NEED
+version_ge() { [ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | sed -n 1p)" = "$2" ]; }  # version_ge HAVE NEED
 open_url() { if have open; then open "$1" >/dev/null 2>&1 || true; elif have xdg-open; then xdg-open "$1" >/dev/null 2>&1 || true; else say "   $1"; fi; }
 
 # After a good install: one question, never silent, never repeated, nothing sent anywhere.
@@ -119,6 +119,7 @@ star_prompt() {
 
 # q PATH: as it must stand in a command that somebody copies (a folder with a space, a $ ...)
 q() { printf '%q' "$1"; }
+NL=$'\n'
 # Run a step, show it, stop with a clear message when it fails.
 step() { local msg="$1"; shift; printf ' %s…%s %s\n' "$D" "$Z" "$msg"; if [ "$DRY" = 1 ]; then say "   (dry run)$(printf ' %q' "$@")"; return 0; fi; "$@" || die "Step failed: $msg"; }
 
@@ -182,7 +183,7 @@ find_db() {
   FOUND_DB="$(get_env "$1/.env" PAYHOP_DB)"
   if [ -z "$FOUND_DB" ]; then if [ -f "$1/compose.local.yml" ]; then FOUND_DB=/data/payhop.db; else FOUND_DB=payhop.db; fi; fi   # the server's own defaults
   case "$FOUND_DB" in /data/*)
-    mnt="$(sed -n 's#.*"\(.*\):/data".*#\1#p' "$1/compose.local.yml" 2>/dev/null | head -1)" || mnt=""
+    mnt="$(sed -n '/".*:\/data"/{s#.*"\(.*\):/data".*#\1#p;q;}' "$1/compose.local.yml" 2>/dev/null)" || mnt=""
     [ -n "$mnt" ] || mnt="$(get_env "$1/.env" PAYHOP_DATA)"   # uninstall.sh leaves it here
     if [ -n "$mnt" ]; then FOUND_DB="$mnt/${FOUND_DB#/data/}"; else DB_UNSURE=1; fi ;;
   esac
@@ -194,12 +195,12 @@ here() { local p; for p in "$@"; do if [ -e "$p" ] || [ -L "$p" ]; then printf '
 # What PayHop makes itself, by name. Everything else in these folders is yours and stays.
 DATA_FILES="$(here .env .env.backup-*; here backups/payhop-*.db backups/payhop-*.db-wal; [ -z "$DBF" ] || here "$DBF" "$DBF-wal" "$DBF-shm" "$DBF-journal")"
 # others FOLDER: what is in it that is not on the list above
-others() { local p; for p in "$1"/* "$1"/.[!.]* "$1"/..?*; do if [ -e "$p" ] || [ -L "$p" ]; then printf '%s\n' "$DATA_FILES" | grep -qxF "$p" || printf '%s\n' "${p##*/}"; fi; done; }
+others() { local p; for p in "$1"/* "$1"/.[!.]* "$1"/..?*; do if [ -e "$p" ] || [ -L "$p" ]; then case "$NL$DATA_FILES$NL" in *"$NL$p$NL"*) ;; *) printf '%s\n' "${p##*/}" ;; esac; fi; done; }
 stays() {   # stays FOLDER: say which files in it are not PayHop's
   local list n; [ -d "$1" ] && [ "$(cd "$1" && pwd -P)" != "$(pwd -P)" ] || return 0
   list="$(others "$1")"; [ -n "$list" ] || return 0
   n="$(printf '%s\n' "$list" | wc -l | tr -d ' ')"
-  say "  Stays in $1, not made by PayHop:"; printf '%s\n' "$list" | head -5 | sed 's/^/     /'
+  say "  Stays in $1, not made by PayHop:"; printf '%s\n' "$list" | sed -n '1,5s/^/     /p'
   [ "$n" -le 5 ] || say "     and $((n - 5)) more"
 }
 say "  Will remove:     bin/  start.sh  compose.local.yml  deploy/generated/  (and stop the docker container, if there is one)"
@@ -232,7 +233,7 @@ rmdir_() {
 if [ -f compose.local.yml ] && have docker; then
   if [ "$DRY" = 1 ]; then say "   (dry run) docker compose down"; else docker compose -f compose.local.yml down >/dev/null 2>&1 && ok "Stopped the docker container"; fi
 fi
-if have systemctl && systemctl list-unit-files 2>/dev/null | grep -q '^payhop.service'; then
+if have systemctl && systemctl list-unit-files 2>/dev/null | grep '^payhop.service' >/dev/null; then
   warn "A systemd service named payhop is installed. Remove it yourself:  sudo systemctl disable --now payhop && sudo rm /etc/systemd/system/payhop.service && sudo systemctl daemon-reload"
 fi
 # only the compose file names the folder of a docker install: note it, for a later --purge or a new install

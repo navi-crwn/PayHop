@@ -80,7 +80,7 @@ confirm() {
 }
 # proceed "Question": like confirm (default no), but --yes means yes. For steps the person asked for by name.
 proceed() { [ "$YES" = 1 ] && return 0; confirm "$1" n; }
-rand_hex() { if have openssl; then openssl rand -hex "$1"; else LC_ALL=C tr -dc 'a-f0-9' </dev/urandom | head -c $(( $1 * 2 )); fi; }
+rand_hex() { if have openssl; then openssl rand -hex "$1"; else head -c "$1" /dev/urandom | od -An -v -tx1 | tr -d ' \n'; fi; }
 
 # set_env FILE KEY VALUE: replace "KEY=" or "#KEY=" in place, or append.
 set_env() {
@@ -98,16 +98,16 @@ set_env() {
   cat "$tmp" >"$f"; rm -f "$tmp"
 }
 # get_env FILE KEY: the value as it was given to set_env; nothing, and no error, when there is no such file or key.
-get_env() { [ -f "$1" ] || return 0; sed -n "s/^$2=//p" "$1" | head -1 | sed -e '/^"/!b' -e 's/^"//; s/"$//; s/\\\(["$\\]\)/\1/g'; }
+get_env() { [ -f "$1" ] || return 0; sed -n "/^$2=/{s/^$2=//p;q;}" "$1" | sed -e '/^"/!b' -e 's/^"//; s/"$//; s/\\\(["$\\]\)/\1/g'; }
 
 port_free() {
   if have lsof; then ! lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1
-  elif have ss; then ! ss -ltn "sport = :$1" 2>/dev/null | grep -q LISTEN
+  elif have ss; then ! ss -ltn "sport = :$1" 2>/dev/null | grep LISTEN >/dev/null
   else ! (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; fi
 }
 free_port() { local p="$1"; while ! port_free "$p"; do p=$((p + 1)); done; echo "$p"; }
 disk_free_mb() { df -Pm "${1:-.}" 2>/dev/null | awk 'NR==2{print $4}'; }
-version_ge() { [ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | head -1)" = "$2" ]; }  # version_ge HAVE NEED
+version_ge() { [ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | sed -n 1p)" = "$2" ]; }  # version_ge HAVE NEED
 open_url() { if have open; then open "$1" >/dev/null 2>&1 || true; elif have xdg-open; then xdg-open "$1" >/dev/null 2>&1 || true; else say "   $1"; fi; }
 
 # After a good install: one question, never silent, never repeated, nothing sent anywhere.
@@ -126,6 +126,7 @@ star_prompt() {
 
 # q PATH: as it must stand in a command that somebody copies (a folder with a space, a $ ...)
 q() { printf '%q' "$1"; }
+NL=$'\n'
 # Run a step, show it, stop with a clear message when it fails.
 step() { local msg="$1"; shift; printf ' %s…%s %s\n' "$D" "$Z" "$msg"; if [ "$DRY" = 1 ]; then say "   (dry run)$(printf ' %q' "$@")"; return 0; fi; "$@" || die "Step failed: $msg"; }
 
@@ -255,9 +256,10 @@ hub_register() {
   local here; here="$(pwd)"
   if [ "$DRY" = 1 ]; then say "   (dry run) cd $(q "$HUB_DIR") && $(q "$PHP_BIN") artisan hop:app-add $HOP_SLUG --url $(q "$URL") --dir $(q "$here") --port $PORT --print-secret"; return 0; fi
   have "$PHP_BIN" || die "PHP ($PHP_BIN) is needed to add $APP to the hub in $HUB_DIR."
-  (cd "$HUB_DIR" && "$PHP_BIN" artisan list --raw 2>/dev/null | grep -q '^hop:app-add ') \
+  # into a variable first: with pipefail, "| grep -q" can call a good hub too old (it stops reading, artisan is cut off)
+  local s; s="$(cd "$HUB_DIR" && "$PHP_BIN" artisan list --raw 2>/dev/null)" || s=""
+  case "$NL$s" in *"${NL}hop:app-add "*) ;; *) false ;; esac \
     || die "The hub in $HUB_DIR is too old to add apps by itself. Update it first:  cd $(q "$HUB_DIR") && ./update.sh   (then run this again)"
-  local s
   s="$(cd "$HUB_DIR" && "$PHP_BIN" artisan hop:app-add "$HOP_SLUG" --url "$URL" --dir "$here" --port "$PORT" --print-secret)" \
     || die "Could not add $APP to the hub in $HUB_DIR (see above)."
   s="$(printf '%s\n' "$s" | tail -n 1)"
@@ -364,7 +366,7 @@ say "${D}Free and open source. Nothing is sent anywhere; this script only runs o
 hdr "Checking this computer"
 PROBLEMS=0
 need() { bad "$1"; say "     ${D}$2${Z}"; PROBLEMS=$((PROBLEMS + 1)); }
-GOWANT="$(sed -n 's/^go \([0-9.]*\).*/\1/p' "$SELF_DIR/go.mod" 2>/dev/null | head -1 || true)"; GOWANT="${GOWANT:-1.27}"
+GOWANT="$(sed -n '/^go [0-9]/{s/^go \([0-9.]*\).*/\1/p;q;}' "$SELF_DIR/go.mod" 2>/dev/null || true)"; GOWANT="${GOWANT:-1.27}"
 HAVE_GO=0; HAVE_DOCKER=0
 if have go; then
   GOV="$(go env GOVERSION 2>/dev/null | sed 's/^go//')"
@@ -395,7 +397,7 @@ find_db() {
   FOUND_DB="$(get_env "$1/.env" PAYHOP_DB)"
   if [ -z "$FOUND_DB" ]; then if [ -f "$1/compose.local.yml" ]; then FOUND_DB=/data/payhop.db; else FOUND_DB=payhop.db; fi; fi   # the server's own defaults
   case "$FOUND_DB" in /data/*)
-    mnt="$(sed -n 's#.*"\(.*\):/data".*#\1#p' "$1/compose.local.yml" 2>/dev/null | head -1)" || mnt=""
+    mnt="$(sed -n '/".*:\/data"/{s#.*"\(.*\):/data".*#\1#p;q;}' "$1/compose.local.yml" 2>/dev/null)" || mnt=""
     [ -n "$mnt" ] || mnt="$(get_env "$1/.env" PAYHOP_DATA)"   # uninstall.sh leaves it here
     if [ -n "$mnt" ]; then FOUND_DB="$mnt/${FOUND_DB#/data/}"; else DB_UNSURE=1; fi ;;
   esac
@@ -409,7 +411,7 @@ OLD_PORT=''; FOUND_DB=''; USE_DB=''; WAS_DOCKER=0
 if [ -f "$DIR/.env" ]; then
   if [ -f "$DIR/compose.local.yml" ]; then
     WAS_DOCKER=1
-    OLD_PORT="$(sed -n 's#.*"127\.0\.0\.1:\([0-9]*\):8080".*#\1#p' "$DIR/compose.local.yml" | head -1)"
+    OLD_PORT="$(sed -n '/"127\.0\.0\.1:[0-9]*:8080"/{s#.*"127\.0\.0\.1:\([0-9]*\):8080".*#\1#p;q;}' "$DIR/compose.local.yml")"
     [ -n "$RUN" ] || RUN=docker
   else
     OLD_PORT="$(get_env "$DIR/.env" PAYHOP_ADDR)"; OLD_PORT="${OLD_PORT##*:}"
