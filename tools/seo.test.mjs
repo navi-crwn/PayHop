@@ -119,10 +119,22 @@ test('the texts name every payment format, in every language', () => {
   }
 });
 
+// One way to address the reader, from the first page to the last button. Only the legal pages may be formal, and then all of them.
+test('Indonesian says kamu everywhere except on the legal pages, German says du', () => {
+  const legal = (k) => /^(terms|priv)\./.test(k);
+  const id = Object.entries(JSON.parse(rd('web/src/lib/i18n/id.json')));
+  const formal = /\bAnda\b/i, informal = /\bkamu\b|\b(akun|perangkat|browser|dompet|kode|riwayat|tagihan|data|kunci|bank)mu\b/i;
+  assert.deepEqual(id.filter(([k, v]) => !legal(k) && formal.test(v)).map(([k]) => k), [], 'app texts that say Anda');
+  assert.deepEqual(id.filter(([k, v]) => legal(k) && informal.test(v)).map(([k]) => k), [], 'legal texts that say kamu');
+  assert.doesNotMatch(rd('README.id.md'), formal);
+  const de = Object.entries(JSON.parse(rd('web/src/lib/i18n/de.json')));
+  assert.deepEqual(de.filter(([, v]) => /\b(Ihr|Ihre|Ihren|Ihrem|Ihrer|Ihnen)\b|[a-zäöüß,] Sie\b/.test(v)).map(([k]) => k), [], 'German texts that say Sie');
+});
+
 // Saved methods and bills are stored on the server, so "nothing is uploaded" is only true with the exception next to it.
 test('the promise that nothing is uploaded names what is saved to the account: README, home page and QR page, in every language', () => {
-  const saved = { en: 'unless you save it to your account', de: 'nur, was du in deinem Konto speicherst', es: 'Solo se sube lo que guardas en tu cuenta', fr: 'sauf ce que vous enregistrez dans votre compte', id: /kecuali yang (Anda|kamu) simpan ke akun/, ja: 'アカウントに保存しない限り', 'pt-BR': 'a não ser o que você salva na sua conta', ru: 'только то, что вы сохраняете в аккаунте', 'zh-CN': '除非你保存到账户' };
-  const has = (text, words) => (typeof words === 'string' ? text.includes(words) : words.test(text)); // the Indonesian README says kamu, the app Anda
+  const saved = { en: 'unless you save it to your account', de: 'nur, was du in deinem Konto speicherst', es: 'Solo se sube lo que guardas en tu cuenta', fr: 'sauf ce que vous enregistrez dans votre compte', id: 'kecuali yang kamu simpan ke akun', ja: 'アカウントに保存しない限り', 'pt-BR': 'a não ser o que você salva na sua conta', ru: 'только то, что вы сохраняете в аккаунте', 'zh-CN': '除非你保存到账户' };
+  const has = (text, words) => text.includes(words);
   for (const [lang, words] of Object.entries(saved)) {
     const dict = JSON.parse(rd('web/src/lib/i18n/' + lang + '.json'));
     for (const key of ['hero.proof', 'gen.sub']) assert.ok(has(dict[key], words), lang + ' ' + key + ': ' + dict[key]);
