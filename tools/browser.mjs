@@ -938,6 +938,14 @@ try {
     check('split: names have no hidden characters, and a name of nothing else is not added', JSON.stringify(people) === '["anaA","Bo"]' && item === 'Tea', JSON.stringify({ people, item }));
     await ctx.close();
   }
+  // ---- the item table on a computer: name and price on one line, no loose line in the heading ----
+  {
+    const { ctx, page } = await open({ width: 1440, path: '/split', member: false });
+    await page.click('#exampleBtn'); await page.waitForSelector('.items .nm input');
+    const m = await page.evaluate(() => ({ off: [...document.querySelectorAll('.items tbody tr')].map((r) => { const [a, b] = [...r.querySelectorAll('input')].map((i) => i.getBoundingClientRect().top); return Math.abs(a - b); }), line: getComputedStyle(document.querySelector('.items thead tr').lastElementChild).borderTopWidth }));
+    check('split 1440: item name and price stand on one line, the heading has no loose line', m.off.length === 3 && Math.max(...m.off) < 0.6 && m.line === '0px', JSON.stringify(m));
+    await ctx.close();
+  }
   // ---- a removed row takes its button along: the keyboard goes on at the next one, never at the top of the page ----
   {
     const { ctx, page } = await open({ width: 390 });
