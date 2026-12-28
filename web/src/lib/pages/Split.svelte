@@ -3,7 +3,9 @@
   import { i18n } from '../i18n/index.svelte';
   import en from '../i18n/en.json';
   import { build, splitBill, parseAmount, formatMinor, exponent, formats, HopPayError } from '../pay';
-  import { FORMAT_BY_ID, emptyValues, defaultCurrency } from '../formats';
+  import { FORMAT_BY_ID, emptyValues, defaultCurrency, warnText } from '../formats';
+  import { typed } from '../typed';
+  import { fileSlug } from '../text.js';
   import { readQrFromFile } from '../scan';
   import { makeQr, qrPng, qrSheetPng } from '../qr';
   import { account } from '../account.svelte';
@@ -27,26 +29,28 @@
       until someone is chosen (an empty list would otherwise quietly mean everyone). */
   interface Item { id: string; name: string; price: string; shares: string[]; orphan?: boolean }
 
-  let seq = 0;
+  // what was typed here before, when the person comes back from another page of the app
+  const was = typed.split;
+  let seq = was?.seq ?? 0;
   const uid = (p: string) => p + ++seq;
 
-  let people = $state<Person[]>([]);
-  let items = $state<Item[]>([]);
+  let people = $state<Person[]>(was?.people ?? []);
+  let items = $state<Item[]>(was?.items ?? []);
   let newPerson = $state('');
   let newItem = $state('');
   let newPrice = $state('');
   let priceErr = $state('');
-  let tax = $state('');
-  let tip = $state('');
+  let tax = $state(was?.tax ?? '');
+  let tip = $state(was?.tip ?? '');
   // rupiah for Indonesian visitors; the language may load after this page, so follow it until the bill is started
-  let currency = $state(defaultCurrency(i18n.locale));
+  let currency = $state(was?.currency ?? defaultCurrency(i18n.locale));
   $effect(() => {
     const want = defaultCurrency(i18n.locale);
     if (!people.length && !items.length && currency !== want) currency = want;
   });
-  let payerId = $state('');
-  let roundTo = $state('0');
-  let method = $state('paypal');
+  let payerId = $state(was?.payerId ?? '');
+  let roundTo = $state(was?.roundTo ?? '0');
+  let method = $state(was?.method ?? 'paypal');
   // a currency the chosen method cannot ask for: switch to the first method that can (QRIS for IDR), if there is one
   $effect(() => {
     const ok = methodsFor(currency);
@@ -68,15 +72,15 @@
       scanMsg = t('scan.none');
     }
   }
-  let mvals = $state(emptyValues());
+  let mvals = $state(was?.mvals ?? emptyValues());
 
   // "Keep this bill on this device": off unless the person turns it on; the bill (never the payment details)
   // is then kept in this browser's localStorage and comes back after a reload (lib/split-draft.js).
   const noStore = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
   const store: Storage | typeof noStore = (() => { try { return localStorage; } catch { return noStore; } })();
   let keep = $state(readKeep(store));
-  let restored = $state(false);
-  {
+  let restored = $state(was?.restored ?? false);
+  if (!was) {
     const d = loadDraft(store, { currencies: CURRENCIES, methods: METHODS });
     if (d) {
       seq = maxSeq(d);
@@ -93,7 +97,7 @@
   }
   // the example bill is never kept; once the person changes anything in it, it is their bill (the sample payment
   // details are never part of what is kept)
-  let example = '';
+  let example = was?.example ?? '';
   $effect(() => {
     const bill = { people, items, tax, tip, currency, payerId, roundTo, method };
     if (keep && JSON.stringify(bill) !== example) saveDraft(store, bill);
@@ -156,6 +160,7 @@
       const rest = q.toString();
       history.replaceState(null, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
     }
+    return () => (typed.split = $state.snapshot({ seq, people, items, tax, tip, currency, payerId, roundTo, method, mvals, restored, example }));
   });
 
   const exp = $derived(exponent(currency));
@@ -183,11 +188,11 @@
     }
   }
   const parsed = $derived(items.map((it) => parseItem(it.price)));
-  /** tax / tip: a plain number with at most two decimals, to basis points; null when it is not one */
+  /** tax / tip: a plain number up to 999 with at most two decimals, to basis points; null when it is not one */
   function pct(v: string): number | null {
     const x = v.trim();
     if (!x) return 0;
-    if (!/^\d+([.,]\d{1,2})?$/.test(x)) return null;
+    if (!/^\d{1,3}([.,]\d{1,2})?$/.test(x)) return null;
     return Math.round(parseFloat(x.replace(',', '.')) * 100);
   }
   const taxBp = $derived(pct(tax));
@@ -200,15 +205,15 @@
     }
   }
 
-  const calc = $derived.by(() => {
-    if (!people.length || !items.length) return null;
-    if (parsed.some((p) => p.err) || taxBp === null || tipBp === null || items.some((i) => i.orphan)) return null;
+  const work = $derived.by((): { calc: ReturnType<typeof splitBill> | null; err: string } => {
+    if (!people.length || !items.length) return { calc: null, err: '' };
+    if (parsed.some((p) => p.err) || taxBp === null || tipBp === null || items.some((i) => i.orphan)) return { calc: null, err: '' };
     try {
       const charges = [
         { label: t('split.charge_tax'), percent: taxBp },
         { label: t('split.charge_tip'), percent: tipBp }
       ].filter((c) => c.percent > 0);
-      return splitBill({
+      const calc = splitBill({
         currency,
         people,
         items: items.map((i) => ({ name: i.name, price: parsed[items.indexOf(i)].m, shares: i.shares.length ? i.shares : undefined })),
@@ -216,11 +221,14 @@
         payerId: payer?.id,
         roundTo: Number(roundTo) * 10 ** exp
       });
+      return { calc, err: '' };
     } catch (e) {
-      if (e instanceof HopPayError) return null;
+      // every field is right by itself, so only the sum can be more than PayHop can count exactly
+      if (e instanceof HopPayError) return { calc: null, err: 'amount_too_large' };
       throw e;
     }
   });
+  const calc = $derived(work.calc);
 
   function addPerson() {
     const name = newPerson.trim();
@@ -261,11 +269,10 @@
   function errText(code: string): string {
     return t(ERR.has('err.' + code) ? 'err.' + code : 'err.other');
   }
-  const warnText = (w: string) => t('warn.' + w);
   const issues = $derived(
     parsed.flatMap((p, i) => [
       ...(p.err ? [`${items[i].name}: ${errText(p.err)}`] : []),
-      ...p.warns.map((w) => `${items[i].name}: ${warnText(w)}`),
+      ...p.warns.map((w) => `${items[i].name}: ${warnText(w, method, t)}`),
       ...(items[i].orphan ? [`${items[i].name}: ${t('split.orphan')}`] : [])
     ])
   );
@@ -291,6 +298,8 @@
   });
   const shareErr = $derived(shares.find((x) => x.error)?.error ?? '');
   const ready = $derived(shares.filter((x) => x.out && x.qr));
+  // the same payment details are in every code, so what there is to say about them is said once
+  const notes = $derived([...new Set(ready.flatMap((x) => x.out!.warnings))]);
 
   // sharing the result: a chat text, the system share sheet, one picture with every code, or one person's picture
   let copiedWhat = $state('');
@@ -342,12 +351,11 @@
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
-  const fileSlug = (s: string) => s.normalize('NFKD').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase().slice(0, 32) || 'person';
   async function downloadAll() {
     if (ready.length) saveBlob(await sheet(), `payhop-split${exampleOn ? '-sample' : ''}.png`);
   }
   async function downloadOne(x: Share) {
-    saveBlob(await qrPng(x.payload!, { ...cardText(x), name: t('split.pays', { name: x.p.name, payer: x.out!.display.receiverName }) }), `payhop-split-${fileSlug(x.p.name)}.png`);
+    saveBlob(await qrPng(x.payload!, { ...cardText(x), name: t('split.pays', { name: x.p.name, payer: x.out!.display.receiverName }) }), `payhop-split-${fileSlug(x.p.name, 'person')}.png`);
   }
 
   // a signed-in person can fill "pay the payer with" from a saved method (only those that work with the currency)
@@ -383,7 +391,7 @@
           {/each}
         </div>
         <form class="row" style="margin-top:14px;align-items:flex-end" onsubmit={(e) => { e.preventDefault(); addPerson(); }}>
-          <label class="field field--narrow" style="max-width:14rem"><span class="lbl">{t('split.add_person')}</span><input class="input" id="newPerson" bind:value={newPerson} placeholder={t('split.person_ph')} maxlength="40"></label>
+          <label class="field field--narrow" style="max-width:14rem"><span class="lbl">{t('split.add_person')}</span><input class="input" id="newPerson" bind:value={newPerson} placeholder={t('split.person_ph')} maxlength="40" required></label>
           <button class="btn btn--outline" type="submit" id="addPerson">{t('split.add')}</button>
         </form>
       </div>
@@ -413,8 +421,8 @@
           </table>
         {/if}
         <form class="row" style="margin-top:14px;align-items:flex-end" onsubmit={(e) => { e.preventDefault(); addItem(); }}>
-          <label class="field field--narrow" style="max-width:12rem"><span class="lbl">{t('split.item')}</span><input class="input" id="newItem" bind:value={newItem} placeholder={t('split.person_ph')} maxlength="40"></label>
-          <label class="field field--short" style="max-width:8rem"><span class="lbl">{t('split.price')}</span><input class="input num" id="newPrice" bind:value={newPrice} inputmode="decimal" placeholder={exp ? '0.00' : '0'} aria-invalid={priceErr ? 'true' : undefined}></label>
+          <label class="field field--narrow" style="max-width:12rem"><span class="lbl">{t('split.item')}</span><input class="input" id="newItem" bind:value={newItem} placeholder={t('split.person_ph')} maxlength="40" required></label>
+          <label class="field field--short" style="max-width:8rem"><span class="lbl">{t('split.price')}</span><input class="input num" id="newPrice" bind:value={newPrice} inputmode="decimal" placeholder={exp ? '0.00' : '0'} required aria-invalid={priceErr ? 'true' : undefined}></label>
           <button class="btn btn--outline" type="submit" id="addItem">{t('split.add_item')}</button>
         </form>
         {#if priceErr}<p class="err">{errText(priceErr)}</p>{/if}
@@ -452,7 +460,7 @@
       <div class="card" aria-live="polite">
         <h2>{t('split.owes')}</h2>
         {#if !calc}
-          <p class="hint" id="result">{parsed.some((p) => p.err) || pctBad ? t('split.fix_items') : people.length && items.some((i) => i.orphan) ? t('split.fix_shares') : t('split.empty')}</p>
+          <p class="hint" id="result">{work.err ? errText(work.err) : parsed.some((p) => p.err) || pctBad ? t('split.fix_items') : people.length && items.some((i) => i.orphan) ? t('split.fix_shares') : t('split.empty')}</p>
         {:else}
           <div id="result">
             {#each calc.people as p (p.id)}
@@ -517,6 +525,7 @@
                 {#if canShare}<button class="btn btn--sm btn--outline" id="shareAll" onclick={shareAll}>{t('split.share')}</button>{/if}
                 <button class="btn btn--sm btn--outline" id="downloadAll" onclick={downloadAll}><Icon name="down" />{t('split.download_all')}</button>
               </div>
+              {#if notes.length}<ul class="warns" id="codeNotes">{#each notes as w}<li>{warnText(w, method, t)}</li>{/each}</ul>{/if}
               <div class="qr-list" id="qrList">
                 {#each ready as x (x.p.id)}
                   <div class="mini-qr" data-person={x.p.name}>

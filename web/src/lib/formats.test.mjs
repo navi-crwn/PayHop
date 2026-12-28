@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { FORMAT_DEFS, FORMAT_BY_ID, emptyValues, isPristine, showFieldError } from './formats.ts';
+import { FORMAT_DEFS, FORMAT_BY_ID, emptyValues, isPristine, showFieldError, warnText } from './formats.ts';
 import { build, HopPayError } from './pay/index.js';
 
 const errField = (fmt, vals) => {
@@ -61,4 +61,16 @@ test('?sample=1 waits for the language, so an Indonesian visitor gets the rupiah
   }
   const i18n = readFileSync(new URL('./i18n/index.svelte.ts', import.meta.url), 'utf8');
   assert.ok(i18n.includes('this.markLoaded();'), 'load() settles i18n.loaded');
+});
+
+test('a warning about a field names it as the form does, in the language of the page', () => {
+  for (const [loc, want] of [['en', 'Note'], ['de', 'Notiz'], ['ja', 'メモ'], ['zh-CN', '备注']]) {
+    const d = JSON.parse(readFileSync(new URL('./i18n/' + loc + '.json', import.meta.url), 'utf8'));
+    const t = (k, v = {}) => d[k].replace(/\{(\w+)\}/g, (_, n) => v[n]);
+    const [w] = build('venmo', { user: 'ana-ana', note: 'a\u202eb' }).warnings;
+    const text = warnText(w, 'venmo', t);
+    assert.ok(text.includes(want) && !/note\b|[(（{]/.test(text), text);
+    assert.equal(warnText('hidden_characters_removed:name', 'qris', t), t('warn.hidden', { field: d['f.name'] }));
+    assert.equal(warnText('qris_dynamic', 'qris', t), d['warn.qris_dynamic']);
+  }
 });

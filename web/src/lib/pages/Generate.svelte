@@ -3,7 +3,9 @@
   import { i18n } from '../i18n/index.svelte';
   import en from '../i18n/en.json';
   import { build, HopPayError } from '../pay';
-  import { FORMAT_DEFS, FORMAT_BY_ID, emptyValues, isPristine, showFieldError, defaultFormat } from '../formats';
+  import { FORMAT_DEFS, FORMAT_BY_ID, emptyValues, isPristine, showFieldError, defaultFormat, warnText } from '../formats';
+  import { typed } from '../typed';
+  import { fileSlug } from '../text.js';
   import { readQrFromFile } from '../scan';
   import { makeQr, qrPng } from '../qr';
   import { account, signInHref } from '../account.svelte';
@@ -18,8 +20,8 @@
 
   // Indonesian visitors start on QRIS, everyone else on PayPal.me. The language may load after this page; until the
   // person picks a format themselves, the start format follows it.
-  let fmt = $state(defaultFormat(i18n.locale));
-  let fmtChosen = false;
+  let fmt = $state(typed.generate?.fmt ?? defaultFormat(i18n.locale));
+  let fmtChosen = typed.generate?.fmtChosen ?? false;
   const pickFmt = (id: string) => {
     if (id !== fmt) otherReceiver();
     fmt = id;
@@ -29,7 +31,7 @@
     const want = defaultFormat(i18n.locale);
     if (!fmtChosen && want !== fmt && isPristine(def, vals[fmt])) fmt = want;
   });
-  let vals = $state(emptyValues());
+  let vals = $state(typed.generate?.vals ?? emptyValues());
   let touched = $state<Record<string, boolean>>({});
   let confirmed = $state(false);
   let copied = $state(false);
@@ -86,12 +88,13 @@
       // after the language is in, so an Indonesian visitor gets the QRIS sample
       void i18n.loaded.then(() => {
         if (!fmtChosen) fmt = defaultFormat(i18n.locale);
-        loadSample();
+        if (sample || isPristine(def, vals[fmt])) loadSample(); // never over something the person typed
       });
       q.delete('sample');
       const rest = q.toString();
       history.replaceState(null, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
     }
+    return () => (typed.generate = { fmt, fmtChosen, vals: $state.snapshot(vals) });
   });
 
   type Built = ReturnType<typeof build>;
@@ -133,11 +136,6 @@
   function errText(code: string): string {
     return t(ERR.has('err.' + code) ? 'err.' + code : 'err.other');
   }
-  function warnText(w: string): string {
-    const [k, arg] = w.split(':');
-    if (k === 'hidden_characters_removed') return t('warn.hidden', { field: arg });
-    return t('warn.' + k);
-  }
   // nothing typed yet: no red fields, and the code panel asks to fill the form in
   const pristine = $derived(isPristine(def, vals[fmt]));
   function fieldError(key: string): string {
@@ -173,10 +171,6 @@
     } catch {
       scanMsg = t('scan.none');
     }
-  }
-
-  function slug(s: string): string {
-    return s.normalize('NFKD').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase().slice(0, 32) || 'code';
   }
 
   function pickSaved(e: Event) {
@@ -216,7 +210,7 @@
     const blob = await qrPng(payload, pngText(d, amountText(d), sample, t));
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `payhop-${sample ? 'sample-' : ''}${fmt}-${slug(d.receiverName)}.png`;
+    a.download = `payhop-${sample ? 'sample-' : ''}${fmt}-${fileSlug(d.receiverName, 'code')}.png`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
@@ -346,7 +340,7 @@
             {#if sample}<p class="hint" id="sampleUnpayable">{t('sample.unpayable')}</p>{/if}
           </div>
           {#if result.out.warnings.length}
-            <ul class="warns">{#each result.out.warnings as w}<li>{warnText(w)}</li>{/each}</ul>
+            <ul class="warns">{#each result.out.warnings as w}<li>{warnText(w, fmt, t)}</li>{/each}</ul>
           {/if}
           {#if !sample}<label class="check consent"><input type="checkbox" id="confirm" bind:checked={confirmed}><span>{t('gen.confirm')}</span></label>{/if}
           <div class="actions">

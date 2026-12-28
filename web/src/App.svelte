@@ -267,8 +267,10 @@
   <div class="ft-part"><img src={FAMILY.find((f) => f.slug === "hub")?.mark} alt="" width="20" height="20"><span>{t('ft.part')} {#if partHub}<a href={partHub} rel="noopener">HEL.ink</a>{:else}HEL.ink{/if}</span></div>
 {/snippet}
 
-{#if dash}
-  <div class="shell" class:open={sideOpen}>
+<!-- One frame, so that the page inside it stays the same when the answer comes back that somebody is signed in: what was
+     typed until then, and the cursor, stay where they are. For the public pages the two boxes are not there (.bare). -->
+<div class={dash ? 'shell' : 'bare'} class:open={dash && sideOpen}>
+  {#if dash}
     <aside class="shell-side" id="shell-side" aria-label={t('side.menu')}>
       <a class="shell-brand" href={homeHref}><img src={BRAND.mark} alt="" width="26" height="26"><span class="pname hop-name-payhop">{BRAND.name}</span></a>
       <nav class="shell-nav" aria-label={t('side.menu')}>
@@ -304,7 +306,9 @@
       {@render partOf()}
     </aside>
     {#if sideOpen}<div class="shell-scrim" onclick={() => (sideOpen = false)} role="presentation"></div>{/if}
-    <div class="shell-body">
+  {/if}
+  <div class={dash ? 'shell-body' : 'bare'}>
+    {#if dash}
       <header class="shell-top">
         <button class="btn btn--sm btn--outline btn--icon shell-burger" type="button" style="width:32px" aria-label={t('side.menu')} aria-controls="shell-side" aria-expanded={sideOpen} onclick={() => (sideOpen = !sideOpen)}><Icon name={sideOpen ? 'x' : 'menu'} /></button>
         <p class="shell-title">{t(TITLE[path] ?? 'nav.dashboard')}</p>
@@ -312,54 +316,55 @@
         <a class="btn btn--sm btn--primary" href="/generate"><Icon name="qr" /><span class="hide-sm">{t('nav.generate')}</span></a>
         {@render tools()}
       </header>
-      <main class="shell-main">{@render page()}</main>
-    </div>
+    {:else}
+      <header class="top"><div class="wrap">
+        <a class="brand" href={homeHref}><img src={BRAND.mark} alt="" width="28" height="28"><span class="pname hop-name-payhop">{BRAND.name}</span></a>
+        <nav class="nav" aria-label={t('nav.main')}>
+          <a href="/generate" aria-current={here('/generate')}>{t('nav.generate')}</a>
+          <a href="/split" aria-current={here('/split')}>{t('nav.split')}</a>
+        </nav>
+        <span class="sp"></span>
+        <FamilySwitcher />
+        {@render tools()}
+      </div></header>
+    {/if}
+    <main class:shell-main={dash}>{@render page()}</main>
+    {#if !dash}
+      <footer class="ft" id="footer"><div class="wrap">
+        {@render partOf()}
+        <div class="ft-cols">
+          <div class="ft-brand"><a class="brand" href={homeHref}><img src={BRAND.mark} alt="" width="28" height="28"><span class="pname hop-name-payhop">{BRAND.name}</span></a><p>{t('ft.tagline')}</p></div>
+          <div><h2 class="ft-h">{t('ft.support')}</h2><ul>
+            {#if HUB}<li><a href="{HUB}/help" rel="noopener">{t('ft.help')}</a></li>{/if}
+            {#if feedback}<li><a href={feedback} target="_blank" rel="noopener">{t('ft.feedback')}</a></li>{/if}
+            {#if HUB}
+              <li><a href="{HUB}/contact" rel="noopener">{t('ft.contact')}</a></li>
+              <li><a href="{HUB}/status" rel="noopener">{t('ft.status')}</a></li>
+            {/if}
+            <li><a href="/changelog">{t('nav.changelog')}</a></li>
+          </ul></div>
+          <div><h2 class="ft-h">{t('ft.policies')}</h2><ul>
+            <li><a href="/terms">{t('ft.terms')}</a></li>
+            <li><a href="/privacy">{t('ft.privacy')}</a></li>
+            {#if HUB}<li><a href="{HUB}/security" rel="noopener">{t('ft.security')}</a></li>{/if}
+            <li><a href={REPO} rel="noopener">{t('ft.source')}</a></li>
+          </ul></div>
+          <div><h2 class="ft-h">{t('ft.family')}</h2><ul>
+            {#each others as f}
+              <li><a href={familyHref(f, signedIn, account.hubUrl)} rel="noopener" data-app={f.slug}><img src={f.mark} alt="" width="16" height="16">{f.name}</a></li>
+            {/each}
+          </ul></div>
+        </div>
+        <div class="ft-bottom">
+          <span class="ui-switch" role="group" aria-label={t('ui.style')}>{t('ui.style')}
+            <button type="button" class="toggle" aria-pressed={ui === 'hop'} onclick={() => setUi('hop')}>{t('ui.default')}</button>
+            <button type="button" class="toggle" id="uiClean" aria-pressed={ui === 'clean'} title={t('ui.clean_hint')} onclick={() => setUi('clean')}>{t('ui.clean')}</button>
+          </span>
+          <p class="ft-copy">© 2026 navi-crwn · MIT License</p>
+        </div>
+      </div></footer>
+    {/if}
   </div>
-{:else}
-  <header class="top"><div class="wrap">
-    <a class="brand" href={homeHref}><img src={BRAND.mark} alt="" width="28" height="28"><span class="pname hop-name-payhop">{BRAND.name}</span></a>
-    <nav class="nav" aria-label={t('nav.main')}>
-      <a href="/generate" aria-current={here('/generate')}>{t('nav.generate')}</a>
-      <a href="/split" aria-current={here('/split')}>{t('nav.split')}</a>
-    </nav>
-    <span class="sp"></span>
-    <FamilySwitcher />
-    {@render tools()}
-  </div></header>
-  <main>{@render page()}</main>
-  <footer class="ft" id="footer"><div class="wrap">
-    {@render partOf()}
-    <div class="ft-cols">
-      <div class="ft-brand"><a class="brand" href={homeHref}><img src={BRAND.mark} alt="" width="28" height="28"><span class="pname hop-name-payhop">{BRAND.name}</span></a><p>{t('ft.tagline')}</p></div>
-      <div><h2 class="ft-h">{t('ft.support')}</h2><ul>
-        {#if HUB}<li><a href="{HUB}/help" rel="noopener">{t('ft.help')}</a></li>{/if}
-        {#if feedback}<li><a href={feedback} target="_blank" rel="noopener">{t('ft.feedback')}</a></li>{/if}
-        {#if HUB}
-          <li><a href="{HUB}/contact" rel="noopener">{t('ft.contact')}</a></li>
-          <li><a href="{HUB}/status" rel="noopener">{t('ft.status')}</a></li>
-        {/if}
-        <li><a href="/changelog">{t('nav.changelog')}</a></li>
-      </ul></div>
-      <div><h2 class="ft-h">{t('ft.policies')}</h2><ul>
-        <li><a href="/terms">{t('ft.terms')}</a></li>
-        <li><a href="/privacy">{t('ft.privacy')}</a></li>
-        {#if HUB}<li><a href="{HUB}/security" rel="noopener">{t('ft.security')}</a></li>{/if}
-        <li><a href={REPO} rel="noopener">{t('ft.source')}</a></li>
-      </ul></div>
-      <div><h2 class="ft-h">{t('ft.family')}</h2><ul>
-        {#each others as f}
-          <li><a href={familyHref(f, signedIn, account.hubUrl)} rel="noopener" data-app={f.slug}><img src={f.mark} alt="" width="16" height="16">{f.name}</a></li>
-        {/each}
-      </ul></div>
-    </div>
-    <div class="ft-bottom">
-      <span class="ui-switch" role="group" aria-label={t('ui.style')}>{t('ui.style')}
-        <button type="button" class="toggle" aria-pressed={ui === 'hop'} onclick={() => setUi('hop')}>{t('ui.default')}</button>
-        <button type="button" class="toggle" id="uiClean" aria-pressed={ui === 'clean'} title={t('ui.clean_hint')} onclick={() => setUi('clean')}>{t('ui.clean')}</button>
-      </span>
-      <p class="ft-copy">© 2026 navi-crwn · MIT License</p>
-    </div>
-  </div></footer>
-{/if}
+</div>
 
 {#if toast}<div class="toast" role="status">{toast}</div>{/if}

@@ -66,6 +66,8 @@ test('an amount already in the code is replaced and the change is reported', () 
   const kept = H.build('qris', { qris: dyn });
   assert.equal(kept.display.amount, '10000');
   assert.ok(kept.warnings.includes('qris_dynamic'), 'a one-time code is flagged');
+  assert.ok(r.warnings.includes('qris_dynamic'), 'and still is once an amount is typed');
+  assert.deepEqual(q({ amount: '20000' }).warnings, [], 'the printed code of a shop is not');
 });
 
 test('line breaks and outer spaces from copying are ignored; spaces inside names are kept', () => {

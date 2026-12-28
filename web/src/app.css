@@ -329,6 +329,7 @@ section.blk { padding: 56px 0; }
 /* dashboard frame (signed in), the family's floating-card frame (same numbers as FileHop, NoteHop and PixelHop):
    a card-shaped sidebar with the app name, menu, HOP family and links; a floating bar with the page title,
    primary action, language, theme and account. */
+.bare { display: contents; } /* the same two boxes around a public page: not there */
 .shell { --side: 264px; min-height: 100vh; }
 .shell-side { position: fixed; inset: 12px auto 12px 12px; width: calc(var(--side) - 12px); z-index: 60; display: flex; flex-direction: column; padding: 8px 10px 10px; overflow-y: auto; overscroll-behavior: contain;
   border: 1px solid var(--line); border-radius: 24px; background: var(--panel); box-shadow: var(--shadow); transition: transform .28s cubic-bezier(.2, .8, .2, 1), visibility .28s; }

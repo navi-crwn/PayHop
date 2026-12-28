@@ -47,6 +47,18 @@ test('T11 IBAN checksum and length', () => {
   assert.equal(H.ibanValid('DE89 3704 0044 0532 0130 0'), false); // too short
   assert.equal(H.ibanValid('XX00'), false);
   throwsCode(() => H.build('epc', { name: 'A', iban: 'DE89370400440532013001' }), 'bad_iban');
+  // the countries that joined SEPA in 2024 and 2025 (the examples of the IBAN registry)
+  for (const iban of ['AL47212110090000000235698741', 'ME25505000012345678951', 'MK07250120000058984', 'MD24AG000225100013104168', 'RS35260005601001611379']) {
+    const r = H.build('epc', { name: 'A', iban });
+    assert.ok(r.payload.includes(iban) && r.warnings.includes('bic_needed'), iban);
+    throwsCode(() => H.build('epc', { name: 'A', iban: iban.slice(0, -1) }), 'bad_iban');
+  }
+  // the bank code: asked for outside the EEA only, and not once it is there
+  assert.deepEqual(H.build('epc', { name: 'A', iban: 'DE89370400440532013000' }).warnings, []);
+  assert.deepEqual(H.build('epc', { name: 'A', iban: 'GB82WEST12345698765432', bic: 'WESTGB22' }).warnings, []);
+  // a complete IBAN from elsewhere is not "a character missing"
+  throwsCode(() => H.build('epc', { name: 'A', iban: 'TR330006100519786457841326' }), 'iban_not_sepa');
+  throwsCode(() => H.build('epc', { name: 'A', iban: 'TR330006100519786457841327' }), 'bad_iban');
 });
 
 // ---- Format groups 1 and 2

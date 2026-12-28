@@ -254,13 +254,17 @@ FORMATS.upi = {
   },
 };
 
-// IBAN length by country (SEPA area plus a few neighbours).
-const IBAN_LEN = { AD: 24, AT: 20, BE: 16, BG: 22, CH: 21, CY: 28, CZ: 24, DE: 22, DK: 18, EE: 20, ES: 24, FI: 18, FR: 27, GB: 22, GI: 23, GR: 27, HR: 21, HU: 28, IE: 22, IS: 26, IT: 27, LI: 21, LT: 20, LU: 20, LV: 21, MC: 27, MT: 31, NL: 18, NO: 15, PL: 28, PT: 25, RO: 24, SE: 24, SI: 19, SK: 24, SM: 27, VA: 22 };
+// IBAN length by country: the countries and territories of the SEPA schemes (EPC409-09).
+const IBAN_LEN = { AD: 24, AL: 28, AT: 20, BE: 16, BG: 22, CH: 21, CY: 28, CZ: 24, DE: 22, DK: 18, EE: 20, ES: 24, FI: 18, FR: 27, GB: 22, GI: 23, GR: 27, HR: 21, HU: 28, IE: 22, IS: 26, IT: 27, LI: 21, LT: 20, LU: 20, LV: 21, MC: 27, MD: 24, ME: 22, MK: 19, MT: 31, NL: 18, NO: 15, PL: 28, PT: 25, RO: 24, RS: 22, SE: 24, SI: 19, SK: 24, SM: 27, VA: 22 };
+// Those outside the European Economic Area: for a transfer to them a bank may ask for the BIC as well (EPC069-12).
+const NON_EEA = new Set(['AD', 'AL', 'CH', 'GB', 'GI', 'MC', 'MD', 'ME', 'MK', 'RS', 'SM', 'VA']);
 
 function ibanValid(raw) {
   const iban = String(raw || '').replace(/\s+/g, '').toUpperCase();
+  return IBAN_LEN[iban.slice(0, 2)] === iban.length && ibanChecksum(iban);
+}
+function ibanChecksum(iban) {
   if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(iban)) return false;
-  if (IBAN_LEN[iban.slice(0, 2)] !== iban.length) return false;
   const moved = iban.slice(4) + iban.slice(0, 4);
   let rem = 0;
   for (const ch of moved) {
@@ -276,7 +280,10 @@ FORMATS.epc = {
   build(p, w) {
     const name = needName(cleanText(p.name, 'name', w, 70), 'name');
     const iban = String(p.iban || '').replace(/\s+/g, '').toUpperCase();
-    if (!ibanValid(iban)) fail('bad_iban', 'iban', 'IBAN checksum or length is wrong');
+    if (!ibanValid(iban)) {
+      if (!IBAN_LEN[iban.slice(0, 2)] && ibanChecksum(iban)) fail('iban_not_sepa', 'iban', 'a complete IBAN of a country outside SEPA');
+      fail('bad_iban', 'iban', 'IBAN checksum or length is wrong');
+    }
     const bic = String(p.bic || '').replace(/\s+/g, '').toUpperCase();
     if (bic && !/^[A-Z]{4}[A-Z]{2}[A-Z0-9]{2}([A-Z0-9]{3})?$/.test(bic)) fail('bad_bic', 'bic');
     const minor = parseAmount(p.amount, 'EUR', w);
@@ -292,6 +299,7 @@ FORMATS.epc = {
     const payload = lines.join('\n');
     if (byteLength(payload) > 331) fail('too_long', 'payload', 'an EPC QR holds at most 331 bytes');
     if (!/^[\x20-\x7e]*$/.test(name + ref + info)) w.push('non_sepa_characters');
+    if (!bic && NON_EEA.has(iban.slice(0, 2))) w.push('bic_needed');
     return {
       payload,
       display: display('EPC SEPA', { receiverName: name, receiverNameKind: 'legal', receiverId: mask(iban), amount, currency: 'EUR', country: iban.slice(0, 2) }),
@@ -435,9 +443,9 @@ FORMATS.qris = {
       fields = fields.filter((f) => f.tag !== '54').map((f) => (f.tag === '01' ? { tag: '01', value: '12' } : f));
       const at = fields.findIndex((f) => Number(f.tag) > 54);
       fields.splice(at < 0 ? fields.length : at, 0, { tag: '54', value: amount });
-    } else if (get('01') === '12') {
-      w.push('qris_dynamic'); // a one-time code from a cashier app: ask the merchant for the printed static one
     }
+    // a one-time code from a cashier app, with or without another amount: ask the merchant for the printed static one
+    if (get('01') === '12') w.push('qris_dynamic');
     const nmid = String(t51['02'] || '');
     return {
       payload: emvFinish(fields.map((f) => tlv(f.tag, f.value))),

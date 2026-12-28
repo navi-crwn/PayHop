@@ -8,6 +8,8 @@ import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
+import { SAMPLE_QRIS } from '../web/src/lib/sample.js';
+import { build } from '../web/src/lib/pay/index.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const PORT = 4190;
@@ -33,6 +35,8 @@ const check = (name, ok, detail = '') => {
 const ME = { sso: true, signed_in: true, name: 'Helena', email: 'helena@example.test', hub_url: 'https://hub.example.test', logout_url: 'https://hub.example.test/logout', version: '0.0.7' };
 const GUEST = { sso: true, signed_in: false, hub_url: 'https://hub.example.test', version: '0.0.7' };
 const FB = (from) => `https://hub.example.test/feedback?app=payhop&from=${from}&v=0.0.7`;
+// a QRIS as a cashier app makes it for one payment: dynamic, with an amount, of the made-up shop of the sample
+const ONE_TIME = build('qris', { qris: SAMPLE_QRIS, amount: '15000' }).payload;
 const SAVED = { enabled: true, max_methods: 20, keep_bills: 200, unreadable: 0, bills: [],
   methods: [{ id: 1, format: 'paypal', label: 'PayPal personal', values: { user: 'helena' }, created_at: 1760000000, consent_at: 1760000000 }] };
 
@@ -631,6 +635,123 @@ try {
     await page.waitForFunction((l) => document.documentElement.lang === l, lang);
     const cap = await page.textContent('.sc-honest .cap');
     check(`home ${lang}: the wallet count is out of nine`, /9/.test(cap) && !/[6{]/.test(cap) && (await overflowX(page)) <= 0, cap);
+    await ctx.close();
+  }
+  // ---- the picture people send: every line under the code is on it whole, with the real fonts ----
+  const RECORD = () => {
+    window.__drawn = [];
+    const put = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (s, x, y) {
+      const w = this.measureText(s).width;
+      window.__drawn.push({ s, fits: x - w / 2 >= 0 && x + w / 2 <= this.canvas.width && y + 6 <= this.canvas.height, w: Math.round(w), W: this.canvas.width });
+      return put.apply(this, arguments);
+    };
+  };
+  for (const lang of LANGS) {
+    const { ctx, page } = await open({ width: 1024, lang, path: '/terms', member: false });
+    await page.addInitScript(RECORD);
+    await page.goto(BASE + '/generate', { waitUntil: 'load' });
+    await page.waitForSelector('[data-fmt=paypal]');
+    const seen = [];
+    for (const [fmt, fields, amount] of [
+      ['paypal', { user: 'ana', amount: '12500' }, '12500.00 USD'],
+      ['paypal', { user: 'Wwwwwwwwwwwwwwwwwwww', amount: '99999999999.99' }, '99999999999.99 USD'],
+      ['promptpay', { name: 'สมชาย ใจดีมากที่สุดในโลกและนามสกุลยาวมาก', phone: '0812345678', amount: '12500' }, '12500.00 THB'],
+      ['upi', { vpa: 'ana@bank', name: 'محمد عبد الرحمن بن عبد العزيز آل سعود', amount: '99999999999.99' }, '99999999999.99 INR']]) {
+      await page.click(`[data-fmt=${fmt}]`);
+      for (const [k, v] of Object.entries(fields)) await page.fill('#f_' + k, v);
+      await page.check('#confirm');
+      await page.evaluate(() => { window.__drawn = []; });
+      await Promise.all([page.waitForEvent('download'), page.click('#dl')]);
+      const drawn = await page.evaluate(() => window.__drawn);
+      const flat = (s) => s.replace(/\s+/g, ''), all = flat(drawn.map((d) => d.s).join(''));
+      if (!drawn.every((d) => d.fits) || !drawn.some((d) => d.s.includes(amount)) || !all.includes(flat(fields.name ?? fields.user))) seen.push(fmt + ' ' + JSON.stringify(drawn));
+    }
+    check(`picture ${lang}: the name, the amount and every line under the code are on it whole`, seen.length === 0, seen.join(' | '));
+    // the picture with every code of a split bill
+    await page.evaluate(() => document.querySelector('a[href="/split"]').click()); await page.waitForSelector('#newPerson');
+    for (const n of ['Wolfeschlegelsteinhausenbergerdorff Karl', 'Александра Константинопольская-Ильина']) { await page.fill('#newPerson', n); await page.click('#addPerson'); }
+    await page.selectOption('#cur', 'USD'); await page.fill('#newItem', 'x'); await page.fill('#newPrice', '9999999999.99'); await page.click('#addItem');
+    await page.locator('.method-box [role=radio]', { hasText: 'PayPal' }).click(); await page.fill('#m_user', 'ana');
+    await page.evaluate(() => { window.__drawn = []; });
+    await Promise.all([page.waitForEvent('download'), page.click('#downloadAll')]);
+    const sheet = await page.evaluate(() => window.__drawn), due = await page.textContent('#qrList .amt2'), total = await page.textContent('.tot .num');
+    const has = (s) => sheet.some((d) => d.s.includes(s)) || sheet.map((d) => d.s).join(' ').replace(/\s+/g, ' ').includes(s.replace(/\s+/g, ' '));
+    check(`picture ${lang}: the one with every code has the total and each amount whole`, sheet.every((d) => d.fits) && has(due) && has(total), JSON.stringify({ due, total, sheet }));
+    await ctx.close();
+  }
+  // ---- what is typed before the server has said who is signed in stays, and so does the cursor ----
+  for (const width of [1440, 390]) {
+    const { ctx, page } = await open({ width, path: '/terms' });
+    let answer;
+    await page.unroute('**/api/v1/me');
+    await page.route('**/api/v1/me', async (r) => { await new Promise((go) => { answer = go; }); await r.fulfill({ json: ME }); });
+    await page.goto(BASE + '/generate', { waitUntil: 'load' }); await page.waitForSelector('#f_user');
+    await page.click('#f_user'); await page.keyboard.type('anas'); answer(); await page.waitForSelector('.shell-side', { state: 'attached' });
+    await page.keyboard.type('ouza');
+    const user = await page.inputValue('#f_user');
+    await page.goto(BASE + '/split', { waitUntil: 'load' }); await page.waitForSelector('#newPerson');
+    await page.fill('#newPerson', 'Ana'); await page.click('#addPerson'); await page.fill('#newPerson', 'Bu'); answer(); await page.waitForSelector('.shell-side', { state: 'attached' });
+    await page.keyboard.type('di');
+    const next = await page.inputValue('#newPerson'), people = await page.locator('#people .person').count();
+    check(`slow sign-in ${width}: the form and the cursor stay when the dashboard frame appears`, user === 'anasouza' && next === 'Budi' && people === 1, JSON.stringify({ user, next, people }));
+    await ctx.close();
+  }
+  // ---- leaving a page of the app and coming back: the form is as it was; a reload starts empty ----
+  for (const member of [true, false]) {
+    const { ctx, page } = await open({ width: 1024, path: '/generate', member });
+    const to = async (p, sel) => { await page.evaluate((h) => document.querySelector(`a[href="${h}"]`).click(), p); await page.waitForSelector(sel, { state: 'attached' }); };
+    await page.click('[data-fmt=epc]'); await page.fill('#f_name', 'Ana'); await page.fill('#f_iban', 'RS35260005601001611379'); await page.fill('#f_amount', '12');
+    await page.check('#confirm');
+    await to('/split', '#newPerson');
+    for (const n of ['Ana', 'Budi']) { await page.fill('#newPerson', n); await page.click('#addPerson'); }
+    await page.fill('#newItem', 'Pizza'); await page.fill('#newPrice', '30'); await page.click('#addItem'); await page.fill('#m_user', 'ana');
+    await to('/privacy', '#dataContact');
+    await page.goBack(); await page.waitForSelector('#newPerson');
+    const split = { people: await page.locator('#people .person').count(), user: await page.inputValue('#m_user'), codes: await page.locator('#qrList .mini-qr').count() };
+    await page.fill('#newPerson', 'Citra'); await page.click('#addPerson'); // a new id, not one that is there already
+    split.after = await page.locator('#people .person').count();
+    await to('/generate', '#f_iban');
+    const gen = { iban: await page.inputValue('#f_iban'), amount: await page.inputValue('#f_amount'), confirmed: await page.isChecked('#confirm') };
+    await page.reload(); await page.waitForSelector('#formCard');
+    const fresh = (await page.locator('#f_iban').count()) === 0;
+    check(`back to the form, ${member ? 'signed in' : 'guest'}: nothing typed is lost inside the app, and a reload forgets it`, split.people === 2 && split.user === 'ana' && split.codes === 1 && split.after === 3 && gen.iban === 'RS35260005601001611379' && gen.amount === '12' && !gen.confirmed && fresh, JSON.stringify({ split, gen, fresh }));
+    await ctx.close();
+  }
+  { // "Try a sample" on the home page does not write over a form somebody filled in
+    const { ctx, page } = await open({ width: 1024, path: '/generate', member: false });
+    await page.fill('#f_user', 'anasouza');
+    await page.evaluate(() => document.querySelector('a.brand').click()); await page.waitForSelector('#sampleLine a'); await page.click('#sampleLine a'); await page.waitForSelector('#f_user');
+    await page.waitForTimeout(200);
+    const own = await page.inputValue('#f_user');
+    await page.fill('#f_user', ''); await page.evaluate(() => document.querySelector('a.brand').click()); await page.waitForSelector('#sampleLine a'); await page.click('#sampleLine a');
+    const sample = await page.waitForSelector('#sampleBadge', { timeout: 3000 }).then(() => true, () => false);
+    check('home sample: leaves a filled form alone and fills an empty one', own === 'anasouza' && sample, JSON.stringify({ own, sample }));
+    await ctx.close();
+  }
+  // ---- a one-time QRIS: the warning stays with an amount, and Split a bill says it too ----
+  for (const width of [1440, 390]) {
+    const { ctx, page } = await open({ width, path: '/generate', member: false });
+    await page.click('[data-fmt=qris]'); await page.fill('#f_qris', ONE_TIME);
+    const before = await page.textContent('.warns');
+    await page.fill('#f_amount', '20000');
+    const typed = await page.textContent('.warns');
+    await page.goto(BASE + '/split'); await page.waitForSelector('#newPerson');
+    for (const n of ['Ana', 'Budi', 'Citra']) { await page.fill('#newPerson', n); await page.click('#addPerson'); }
+    await page.selectOption('#cur', 'IDR'); await page.fill('#newItem', 'Sate'); await page.fill('#newPrice', '60000'); await page.click('#addItem');
+    await page.fill('#m_qris', ONE_TIME); await page.waitForSelector('#qrList');
+    const notes = await page.locator('#codeNotes li').allTextContents();
+    check(`one-time QRIS ${width}: said without an amount, with one, and once in Split a bill`, [before, typed, notes[1] ?? ''].every((s) => s.includes('one-time QRIS')) && typed.includes('already had an amount') && notes.length === 2 && (await overflowX(page)) <= 0, JSON.stringify({ before, typed, notes }));
+    // more than can be counted: the page says that, not "add a person"
+    await page.fill('#tax', '9999999999999999');
+    const tax = await page.textContent('#result');
+    await page.evaluate(() => {
+      const people = [{ id: 'p1', name: 'Ana' }, { id: 'p2', name: 'Budi' }], items = Array.from({ length: 200 }, (_, i) => ({ id: 'i' + (i + 3), name: 'x', price: '9999999999999', shares: [] }));
+      localStorage.setItem('payhop-split-keep', '1'); localStorage.setItem('payhop-split-draft', JSON.stringify({ v: 1, people, items, tax: '999', tip: '', currency: 'IDR', payerId: 'p1', roundTo: '0', method: 'qris' }));
+    });
+    await page.reload(); await page.waitForSelector('#result');
+    const sum = await page.textContent('#result');
+    check(`split ${width}: a tax or a total that is too large says so`, /highlighted/.test(tax) && /too large/.test(sum), JSON.stringify({ tax, sum }));
     await ctx.close();
   }
 } catch (e) {
