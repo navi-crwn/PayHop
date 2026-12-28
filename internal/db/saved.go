@@ -30,28 +30,20 @@ type Row struct {
 	CreatedAt int64
 }
 
-// AddMethod stores a sealed method unless the account already has max of them.
+// AddMethod stores a sealed method unless the account already has max of them. One statement, so two
+// requests at the same moment cannot both take the last place.
 func (d *DB) AddMethod(userID int64, format string, data []byte, max int) (int64, error) {
-	tx, err := d.sql.Begin()
+	now := time.Now().Unix()
+	res, err := d.sql.Exec(`INSERT INTO methods (user_id, format, data, consent_at, created_at)
+		SELECT ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM methods WHERE user_id = ?) < ?`,
+		userID, format, data, now, now, userID, max)
 	if err != nil {
 		return 0, err
 	}
-	defer tx.Rollback()
-	var n int
-	if err := tx.QueryRow(`SELECT COUNT(*) FROM methods WHERE user_id = ?`, userID).Scan(&n); err != nil {
-		return 0, err
-	}
-	if n >= max {
+	if n, _ := res.RowsAffected(); n == 0 {
 		return 0, ErrLimit
 	}
-	now := time.Now().Unix()
-	res, err := tx.Exec(`INSERT INTO methods (user_id, format, data, consent_at, created_at) VALUES (?, ?, ?, ?, ?)`,
-		userID, format, data, now, now)
-	if err != nil {
-		return 0, err
-	}
-	id, _ := res.LastInsertId()
-	return id, tx.Commit()
+	return res.LastInsertId()
 }
 
 func (d *DB) ListMethods(userID int64) ([]Row, error) {

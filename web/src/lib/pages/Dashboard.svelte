@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { i18n } from '../i18n/index.svelte';
   import { account } from '../account.svelte';
-  import { saved, loadSaved, deleteMethod, deleteBill, deleteEverything } from '../saved.svelte';
-  import { methodTitle, FORMAT_NAMES, maskId, ID_KEY } from '../saved-model.js';
+  import { saved, loadSaved, deleteMethod, deleteBill, deleteEverything, type Result } from '../saved.svelte';
+  import { methodTitle, FORMAT_NAMES, maskId, ID_KEY, errorKey } from '../saved-model.js';
+  import { route, setHash } from '../router.svelte';
   import Icon from '../Icon.svelte';
   import Announcement from '../Announcement.svelte';
 
@@ -12,20 +13,16 @@
   type Target = { kind: 'method' | 'bill' | 'all'; id?: number; name?: string };
   let target = $state<Target | null>(null);
   let dlg = $state<HTMLDialogElement>();
-  // the message key of the last thing that went wrong ('' when nothing did)
-  let errKey = $state('');
-  const failKey = (code: string, other: string) => (code === 'signin' ? 'saved.err_signin' : other);
+  // the last thing that went wrong ('' when nothing did), in words
+  let err = $state('');
+  const failText = (r: Result, other: string) => (r.ok ? '' : r.code === 'signin' || r.code === 'rate_limited' ? t(errorKey(r.code), { n: r.wait ?? 60 }) : t(other));
   let busy = $state(false);
 
   // The saved methods and the bill history are two tabs, so a long history no longer makes the page
   // several screens tall. The tab is in the address (#methods, #history): a link or a reload opens the same one.
   type Tab = 'methods' | 'history';
-  const fromHash = (): Tab => (typeof location !== 'undefined' && location.hash === '#history' ? 'history' : 'methods');
-  let tab = $state<Tab>(fromHash());
-  function pick(next: Tab) {
-    tab = next;
-    history.replaceState(history.state, '', location.pathname + location.search + '#' + next);
-  }
+  const tab = $derived<Tab>(route.hash === '#history' ? 'history' : 'methods');
+  const pick = (next: Tab) => setHash('#' + next);
   // arrow keys move between the tabs, as in any tab list
   function tabKey(e: KeyboardEvent) {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
@@ -35,11 +32,19 @@
   }
 
   onMount(() => {
-    const onHash = () => (tab = fromHash());
-    window.addEventListener('hashchange', onHash);
-    void loadSaved().then((r) => (errKey = r.ok ? '' : failKey(r.code, 'dash.err_load')));
-    return () => window.removeEventListener('hashchange', onHash);
+    void loadSaved().then((r) => (err = failText(r, 'dash.err_load')));
   });
+
+  // a long history opens twenty bills at a time
+  const STEP = 20;
+  let shown = $state(STEP);
+  let billList = $state<HTMLElement>();
+  async function showMore() {
+    const from = shown;
+    shown += STEP;
+    await tick();
+    (billList?.children[from] as HTMLElement | undefined)?.focus(); // the button may be gone: go on where the new ones start
+  }
 
   const date = (s: number) => new Date(s * 1000).toLocaleDateString(i18n.locale, { year: 'numeric', month: 'short', day: 'numeric' });
   const hasAny = $derived(saved.methods.length + saved.bills.length + saved.unreadable > 0);
@@ -59,7 +64,7 @@
     const tg = target;
     const r = tg.kind === 'all' ? await deleteEverything() : tg.kind === 'method' ? await deleteMethod(tg.id!) : await deleteBill(tg.id!);
     busy = false;
-    errKey = r.ok ? '' : failKey(r.code, 'dash.err_delete');
+    err = failText(r, 'dash.err_delete');
     close();
   }
 </script>
@@ -74,8 +79,8 @@
 
   {#if saved.loaded && !saved.enabled}
     <p class="note" role="status" id="savedOff">{t('saved.off')}</p>
-  {:else if errKey}
-    <p class="note" role="alert" id="dashErr">{t(errKey)}</p>
+  {:else if err}
+    <p class="note" role="alert" id="dashErr">{err}</p>
   {/if}
   {#if saved.unreadable > 0}<p class="note" role="status">{t('saved.unreadable', { n: saved.unreadable })}</p>{/if}
 
@@ -88,6 +93,7 @@
     <div class="card" id="methods" role="tabpanel" aria-labelledby="tab-methods" hidden={tab !== 'methods'}>
       <div class="card-h"><h2 id="methodsT">{t('dash.methods_t')}</h2>{#if saved.enabled}<span class="chip">{t('dash.count', { n: saved.methods.length, max: saved.maxMethods })}</span>{/if}</div>
       <p class="hint" style="margin:0 0 12px">{t('dash.methods_p')}</p>
+      {#if saved.enabled && saved.methodsTotal >= saved.maxMethods}<p class="note" id="methodsFull" style="margin:0 0 12px">{t('saved.err_limit', { n: saved.maxMethods })}</p>{/if}
       {#if saved.enabled && saved.methods.length}
         <ul class="srows">
           {#each saved.methods as m (m.id)}
@@ -108,10 +114,11 @@
     <div class="card" id="history" role="tabpanel" aria-labelledby="tab-history" hidden={tab !== 'history'}>
       <div class="card-h"><h2 id="historyT">{t('dash.history_t')}</h2>{#if saved.enabled}<span class="chip">{t('dash.count', { n: saved.bills.length, max: saved.keepBills })}</span>{/if}</div>
       <p class="hint" style="margin:0 0 12px">{t('dash.history_p', { n: saved.keepBills })}</p>
+      {#if saved.enabled && saved.billsTotal >= saved.keepBills}<p class="note" id="billsFull" style="margin:0 0 12px">{t('saved.bills_full', { n: saved.keepBills })}</p>{/if}
       {#if saved.enabled && saved.bills.length}
-        <ul class="srows">
-          {#each saved.bills as b (b.id)}
-            <li>
+        <ul class="srows" bind:this={billList}>
+          {#each saved.bills.slice(0, shown) as b (b.id)}
+            <li tabindex="-1">
               <div class="s-main">
                 <b>{b.receiver || fmtName(b.format)}</b>
                 <span class="s-sub"><span class="chip chip--brand">{fmtName(b.format)}</span><span class="num">{b.amount ? `${b.amount} ${b.currency}` : t('gen.no_amount')}</span><span>{t('dash.saved_on', { date: date(b.created_at) })}</span></span>
@@ -120,6 +127,7 @@
             </li>
           {/each}
         </ul>
+        {#if saved.bills.length > shown}<div class="actions more"><button class="btn btn--outline" type="button" id="moreBills" onclick={showMore}>{t('dash.show_more')}</button><span class="hint num">{t('dash.count', { n: shown, max: saved.bills.length })}</span></div>{/if}
       {:else if saved.enabled && saved.loaded}
         <p class="empty">{t('dash.history_empty')}</p>
       {/if}

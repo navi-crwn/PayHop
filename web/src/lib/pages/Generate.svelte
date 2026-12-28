@@ -121,7 +121,7 @@
     const fd = def.fields.find((f) => f.key === result.field);
     return fd ? t(fd.label) : '';
   });
-  const methodWhy = $derived(saveBlockedKey({ ready: result.ok, consent: consentMethod }));
+  const methodWhy = $derived(saveBlockedKey({ ready: result.ok, consent: consentMethod, full: saved.methodsTotal >= saved.maxMethods }));
   const billWhy = $derived(saveBlockedKey({ ready: result.ok, consent: consentBill }));
   function amountText(d: Built['display']): string {
     return d.amount ? `${d.amount} ${d.currency}${d.token ? ' (' + d.token + ')' : ''}` : '';
@@ -172,7 +172,7 @@
       saveMsg = { ok: true, text: t('gen.saved_ok') };
       if (kind === 'method') { consentMethod = false; saveLabel = ''; } else consentBill = false;
     } else {
-      saveMsg = { ok: false, text: t(errorKey(r.code), { n: saved.maxMethods }) };
+      saveMsg = { ok: false, text: t(errorKey(r.code), { n: r.wait ?? saved.maxMethods }) };
     }
   }
 
@@ -271,9 +271,10 @@
           </div>
           <label class="check"><input type="checkbox" id="consentMethod" bind:checked={consentMethod}><span>{t('gen.save_consent')}</span></label>
           <div class="actions"><button class="btn btn--outline" id="saveMethod" disabled={!!methodWhy || saving} aria-describedby={methodWhy ? 'saveMethodWhy' : undefined} onclick={() => keep('method')}>{t('gen.save_btn')}</button></div>
-          {#if methodWhy}<p class="hint" id="saveMethodWhy">{t(methodWhy)}</p>{/if}
+          {#if methodWhy}<p class="hint" id="saveMethodWhy">{t(methodWhy, { n: saved.maxMethods })}</p>{/if}
           <hr class="sep">
           <label class="check"><input type="checkbox" id="consentBill" bind:checked={consentBill}><span>{t('gen.hist_consent')}</span></label>
+          {#if saved.billsTotal >= saved.keepBills}<p class="hint" id="historyFull">{t('saved.bills_full', { n: saved.keepBills })}</p>{/if}
           <div class="actions"><button class="btn btn--outline" id="saveBill" disabled={!!billWhy || saving} aria-describedby={billWhy ? 'saveBillWhy' : undefined} onclick={() => keep('bill')}>{t('gen.hist_btn')}</button></div>
           {#if billWhy}<p class="hint" id="saveBillWhy">{t(billWhy)}</p>{/if}
           {#if saveMsg}<p class={saveMsg.ok ? 'hint' : 'err'} role="status" id="saveMsg">{saveMsg.text}</p>{/if}

@@ -99,15 +99,18 @@ export function errorKey(code) {
     case 'storage_off': return 'saved.err_off';
     case 'limit_methods': return 'saved.err_limit';
     case 'consent_required': return 'saved.err_consent';
+    case 'rate_limited': return 'saved.err_rate';
     default: return 'saved.err_other';
   }
 }
 
 /**
- * Why a Save button is greyed out, as a message key ('' when it can be pressed): the code is not ready yet, or the
- * box that says yes to storing it is not ticked. Shown under the button, so a grey button always says why.
+ * Why a Save button is greyed out, as a message key ('' when it can be pressed): there is no room for another one,
+ * the code is not ready yet, or the box that says yes to storing it is not ticked. Shown under the button, so a grey
+ * button always says why.
  */
-export function saveBlockedKey({ ready, consent }) {
+export function saveBlockedKey({ ready, consent, full = false }) {
+  if (full) return 'saved.err_limit';
   if (!ready) return 'gen.why_fix';
   if (!consent) return 'gen.why_consent';
   return '';

@@ -84,7 +84,8 @@ func apiErr(w http.ResponseWriter, status int, code string) {
 }
 
 // guard returns the signed-in account for a request that reads or changes saved data,
-// or answers the error itself. Writes need a header a cross-site form cannot send.
+// or answers the error itself. Writes need a header a cross-site form cannot send, and
+// are counted per account (writelimit.go) once everything else is in order.
 func (a *App) guard(w http.ResponseWriter, r *http.Request, needVault bool) *db.User {
 	if r.Method != http.MethodGet && r.Header.Get("X-Requested-With") != "payhop" {
 		apiErr(w, http.StatusForbidden, "forbidden")
@@ -98,6 +99,13 @@ func (a *App) guard(w http.ResponseWriter, r *http.Request, needVault bool) *db.
 	if needVault && !a.cfg.Vault.On() {
 		apiErr(w, http.StatusServiceUnavailable, "storage_off")
 		return nil
+	}
+	if r.Method != http.MethodGet {
+		if wait := a.writes.take(u.Sub); wait > 0 {
+			w.Header().Set("Retry-After", strconv.Itoa(wait))
+			writeJSON(w, http.StatusTooManyRequests, map[string]any{"error": "rate_limited", "retry_after": wait})
+			return nil
+		}
 	}
 	return u
 }
@@ -121,7 +129,7 @@ func (a *App) savedList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := map[string]any{"enabled": a.cfg.Vault.On(), "max_methods": MaxMethods, "keep_bills": KeepBills,
-		"methods": []methodOut{}, "bills": []billOut{}, "unreadable": 0}
+		"methods": []methodOut{}, "bills": []billOut{}, "unreadable": 0, "methods_total": 0, "bills_total": 0}
 	if !a.cfg.Vault.On() {
 		writeJSON(w, http.StatusOK, out)
 		return
@@ -158,6 +166,8 @@ func (a *App) savedList(w http.ResponseWriter, r *http.Request) {
 		bills = append(bills, billOut{billPlain: p, ID: row.ID, CreatedAt: row.CreatedAt})
 	}
 	out["methods"], out["bills"], out["unreadable"] = methods, bills, bad
+	// what counts against the limits: the rows this key cannot open too
+	out["methods_total"], out["bills_total"] = len(ms), len(bs)
 	writeJSON(w, http.StatusOK, out)
 }
 

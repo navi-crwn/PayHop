@@ -48,6 +48,7 @@ type App struct {
 	hubUp   func() bool // is the hub reachable (cached); replaced in tests
 	ann     *annCache   // the family announcement from the hub (announce.go)
 	famReg  famRegCache // the apps of this installation's own hub (family.go)
+	writes  *writeLimit // changes to saved data per account (writelimit.go)
 }
 
 // New builds the handler. static is the built browser app (web/dist).
@@ -59,6 +60,7 @@ func New(cfg Config, d *db.DB, static fs.FS) (*App, error) {
 	a := &App{cfg: cfg, db: d, static: static, index: index, pages: buildPages(index, dictionaries(), hubForPages(cfg)), used: usedTickets{m: map[string]int64{}}, started: time.Now()}
 	a.hubUp = newHubProbe(cfg.SSOURL).Up
 	a.ann = newAnnCache(cfg.SSOURL)
+	a.writes = newWriteLimit()
 	return a, nil
 }
 

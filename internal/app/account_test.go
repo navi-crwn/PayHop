@@ -38,6 +38,7 @@ func newSavedApp(t *testing.T) (*App, *httptest.Server, string) {
 		t.Fatal(err)
 	}
 	a.cfg.Vault = v
+	a.writes.perMinute, a.writes.perHour = 1000, 1000 // the limit has its own tests (writelimit_test.go)
 	return a, srv, key
 }
 
@@ -337,6 +338,54 @@ func TestHubAccountDeletedRemovesEverything(t *testing.T) {
 	}
 	if s, _ := a.db.SavedCounts(); s.Methods != 1 || s.Bills != 0 {
 		t.Fatalf("after account.deleted: %+v (only Bo's method should remain)", s)
+	}
+}
+
+// session.revoked ends every browser's sign-in at once and keeps what was saved; an event PayHop has no use for
+// (api_tokens.revoked: PayHop has no API keys) is accepted, so the hub does not send it again, and changes nothing.
+func TestHubEventsOnAnAccountWithSavedData(t *testing.T) {
+	a, srv, _ := newSavedApp(t)
+	one, two, bo := noRedirect(), noRedirect(), noRedirect()
+	signIn(t, one, srv.URL, "1", "Ana", "ev-a", "")
+	signIn(t, two, srv.URL, "1", "Ana", "ev-b", "")
+	signIn(t, bo, srv.URL, "2", "Bo", "ev-c", "")
+	call(t, one, "POST", srv.URL+"/api/v1/methods", epcMethod(true))
+	push := func(id, typ string, data any) map[string]any {
+		t.Helper()
+		ev, _ := json.Marshal(map[string]any{"id": id, "type": typ, "at": "2026-12-28T00:00:00Z", "data": data})
+		res := signed(t, srv, "helink", "POST", "/hop/events", ev)
+		if res.StatusCode != 200 {
+			t.Fatalf("%s: %d", typ, res.StatusCode)
+		}
+		return decode(t, res)
+	}
+	for i, data := range []any{
+		map[string]any{"sub": "1", "hop_id": "1", "token_hashes": []string{"ab"}}, map[string]any{"sub": "1", "token_hashes": []string{}},
+		map[string]any{"sub": 1}, []any{}, nil,
+	} {
+		out := push(fmt.Sprintf("ev-t%d", i), "api_tokens.revoked", data)
+		if d, _ := out["data"].(map[string]any); d["ignored"] != true {
+			t.Fatalf("api_tokens.revoked: %v", out)
+		}
+	}
+	if n := len(list(t, one, srv.URL)["methods"].([]any)); n != 1 {
+		t.Fatalf("an unknown event changed the account: %d methods", n)
+	}
+	push("ev-s", "session.revoked", map[string]any{"sub": "1", "hop_id": "1"})
+	for _, c := range []*http.Client{one, two} {
+		if code, _ := call(t, c, "GET", srv.URL+"/api/v1/saved", nil); code != 401 || meName(t, c, srv.URL) != nil {
+			t.Fatalf("still signed in after session.revoked: %d", code)
+		}
+	}
+	if meName(t, bo, srv.URL) != "Bo" {
+		t.Fatal("another account was signed out")
+	}
+	if s, _ := a.db.SavedCounts(); s.Methods != 1 {
+		t.Fatalf("signing out must not delete anything: %+v", s)
+	}
+	push("ev-d", "account.deleted", map[string]any{"sub": "1", "hop_id": "1", "email": "ana@example.org"})
+	if s, _ := a.db.SavedCounts(); s.Methods != 0 {
+		t.Fatalf("after account.deleted: %+v", s)
 	}
 }
 

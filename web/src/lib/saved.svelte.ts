@@ -29,11 +29,15 @@ export const saved = $state({
   methods: [] as SavedMethod[],
   bills: [] as SavedBill[],
   unreadable: 0,
+  // what counts against the limits: rows this server's key cannot open are included
+  methodsTotal: 0,
+  billsTotal: 0,
   maxMethods: MAX_METHODS,
   keepBills: KEEP_BILLS
 });
 
-export type Result = { ok: true } | { ok: false; code: string };
+/** `wait`: how many seconds to wait, when the code is rate_limited. */
+export type Result = { ok: true } | { ok: false; code: string; wait?: number };
 
 async function call(method: string, path: string, body?: unknown): Promise<{ status: number; data: any }> {
   const init: RequestInit = { method, credentials: 'same-origin', headers: { accept: 'application/json' } };
@@ -51,7 +55,7 @@ async function call(method: string, path: string, body?: unknown): Promise<{ sta
 }
 
 function fail(r: { status: number; data: any }): Result {
-  return { ok: false, code: typeof r.data?.error === 'string' ? r.data.error : 'other' };
+  return { ok: false, code: typeof r.data?.error === 'string' ? r.data.error : 'other', wait: Number(r.data?.retry_after) || undefined };
 }
 
 export async function loadSaved(): Promise<Result> {
@@ -62,6 +66,8 @@ export async function loadSaved(): Promise<Result> {
     saved.methods = Array.isArray(r.data.methods) ? r.data.methods : [];
     saved.bills = Array.isArray(r.data.bills) ? r.data.bills : [];
     saved.unreadable = Number(r.data.unreadable) || 0;
+    saved.methodsTotal = Number(r.data.methods_total) || saved.methods.length;
+    saved.billsTotal = Number(r.data.bills_total) || saved.bills.length;
     saved.maxMethods = Number(r.data.max_methods) || MAX_METHODS;
     saved.keepBills = Number(r.data.keep_bills) || KEEP_BILLS;
     saved.loaded = true;
