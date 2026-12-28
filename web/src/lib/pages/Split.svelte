@@ -8,12 +8,12 @@
   import { fileSlug } from '../text.js';
   import { readQrFromFile } from '../scan';
   import { makeQr, qrPng, qrSheetPng } from '../qr';
-  import { account } from '../account.svelte';
+  import { account, browserStore, recheckWhenShown, signInHref } from '../account.svelte';
   import { saved, loadSaved } from '../saved.svelte';
   import { methodTitle, applyMethod } from '../saved-model.js';
   import { splitSummary } from '../split-share.js';
   import { isSample, sampleValues, dropSampleRest, livePayload, pngText } from '../sample.js';
-  import { readKeep, setKeep, saveDraft, loadDraft, clearDraft, maxSeq, isAccountDraft, ownerMark } from '../split-draft.js';
+  import { KEEP_KEY, ACCOUNT_KEY, readKeep, setKeep, saveDraft, loadDraft, clearDraft, maxSeq, accountKept } from '../split-draft.js';
   import Icon from '../Icon.svelte';
   import SigninAgain from '../SigninAgain.svelte';
 
@@ -76,16 +76,22 @@
 
   // "Keep this bill on this device": off unless the person turns it on; the bill (never the payment details)
   // is then kept in this browser's localStorage and comes back after a reload (lib/split-draft.js).
-  const noStore = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
-  const store: Storage | typeof noStore = (() => { try { return localStorage; } catch { return noStore; } })();
-  let keep = $state(readKeep(store));
-  let restored = $state(was?.restored ?? false);
-  // whose bill it is (ownerMark): null until the first thing is in it. A guest's bill stays a guest's after signing in.
+  const store = browserStore();
+  const here = () => (account.signedIn ? account.mark : ''); // who is at the page: '' for a guest
+  // whose bill is in the form: null until the first thing is in it. A guest's bill stays a guest's after signing in, and
+  // the account's stays the account's when the sign-in runs out while the page is open.
   let own: string | null = was?.own ?? null;
+  let keep = $state(readKeep(store, was?.own ?? here()));
+  let restored = $state(was?.restored ?? false);
   function restore() {
-    const d = loadDraft(store, { currencies: CURRENCIES, methods: METHODS });
+    // the account's own bill comes first, for the person it belongs to; without an answer from the server only when it
+    // was not hidden before. Otherwise the bill a guest kept here.
+    const kept = account.ready ? accountKept(store) : null;
+    const who = kept && (kept.own === here() || (account.offline && !kept.hidden)) ? kept.own : '';
+    const d = loadDraft(store, { currencies: CURRENCIES, methods: METHODS }, who);
+    keep = readKeep(store, who || (d ? '' : here()));
     if (d) {
-      own = d.own;
+      own = who;
       seq = maxSeq(d);
       people = d.people;
       items = d.items;
@@ -98,37 +104,73 @@
       restored = true;
     }
   }
-  // a bill made with an account is shown only when it is known who is here: after a sign-out it is gone by then
-  // (loadAccount), and the next person never sees it
-  let waiting = $state(!was && isAccountDraft(store) && !account.ready);
+  // with a bill of an account in this browser, wait until it is known who is here
+  let waiting = $state(!was && !account.ready && accountKept(store) !== null);
   if (!was && !untrack(() => waiting)) restore();
   $effect(() => {
     if (!waiting || !account.ready || account.stale) return; // stale: the page is on its way to the hub to ask
     waiting = false;
-    keep = readKeep(store); // switched off with the bill when nobody is signed in any more
-    if (!untrack(() => people.length || items.length)) restore();
+    untrack(() => {
+      if (!people.length && !items.length) return restore();
+      own = here(); // typed meanwhile: this is another bill, the kept one stays as it is
+      keep = false;
+    });
+  });
+  // the switch follows who is here and what other tabs do with it
+  let otherTab = $state(0);
+  $effect(() => {
+    void otherTab;
+    const who = here();
+    if (!account.ready || account.stale || waiting) return;
+    untrack(() => {
+      if (own === null) keep = readKeep(store, who);
+      else if (!readKeep(store, own)) {
+        keep = false;
+        if (own !== who) own = who; // signed out, or somebody else signed in: from now on it is a bill of who is here
+      }
+    });
+  });
+  function onStorage(e: StorageEvent) {
+    if (e.key !== null && e.key !== KEEP_KEY && e.key !== ACCOUNT_KEY) return;
+    otherTab++;
+    if (e.newValue === null) void recheckWhenShown(); // switched off there, or signed out
+  }
+  const hiddenBill = $derived.by(() => {
+    void otherTab;
+    if (!account.ready || account.stale || account.offline || account.signedIn) return false;
+    const a = accountKept(store);
+    const open = (people.length || items.length) && own === a?.own; // it is still in the form
+    return !!a?.hidden && a.bill && !open;
   });
   // the example bill is never kept; once the person changes anything in it, it is their bill (the sample payment
   // details are never part of what is kept)
   let example = was?.example ?? '';
   $effect(() => {
     const bill = { people, items, tax, tip, currency, payerId, roundTo, method };
-    if (!account.ready || waiting) return;
-    if (!people.length && !items.length) own = null;
-    else own ??= account.signedIn ? ownerMark(account.email) : '';
-    if (keep && JSON.stringify(bill) !== example) saveDraft(store, { ...bill, own });
-  });
-  // signed out in another tab: the kept copy is gone, and the switch with it
-  $effect(() => {
-    if (account.ready && !account.signedIn && !account.stale && untrack(() => own)) keep = readKeep(store);
+    if (!account.ready || account.stale || waiting) return;
+    if (people.length || items.length) {
+      own ??= here();
+      if (keep && JSON.stringify(bill) !== example) saveDraft(store, bill, own);
+    } else if (own !== null) {
+      if (keep) {
+        saveDraft(store, bill, own);
+        setKeep(store, true, here()); // the switch stays as it is for the next bill
+      }
+      own = null;
+    }
   });
   function toggleKeep(e: Event) {
     keep = (e.currentTarget as HTMLInputElement).checked;
-    setKeep(store, keep);
-    if (!keep) restored = false;
+    if (keep) {
+      if (own !== null) own = here(); // who turns it on keeps it
+      setKeep(store, true, here());
+    } else {
+      setKeep(store, false, own ?? here());
+      restored = false;
+    }
   }
   function clearBill() {
-    clearDraft(store);
+    clearDraft(store, own ?? here());
     people = [];
     items = [];
     tax = '';
@@ -408,6 +450,7 @@
   }
 </script>
 
+<svelte:window onstorage={onStorage} />
 <div class="wrap page">
   <div class="page-head"><h1>{t('split.title')}</h1><p>{t('split.sub')}</p>
     {#if !people.length && !items.length}<button type="button" class="btn btn--outline btn--sm" id="exampleBtn" style="margin-top:12px" onclick={loadExample}><Icon name="split" />{t('split.sample_btn')}</button>
@@ -482,8 +525,9 @@
       </div>
 
       <div class="card" id="draftCard">
-        <label class="check"><input type="checkbox" id="keepDraft" checked={keep} onchange={toggleKeep}><span>{t('split.keep')}</span></label>
+        <label class="check"><input type="checkbox" id="keepDraft" checked={keep} disabled={!account.ready} onchange={toggleKeep}><span>{t('split.keep')}</span></label>
         <p class="hint" style="margin:6px 0 0 28px">{t('split.keep_hint')}</p>
+        {#if hiddenBill}<p class="note" id="keptHidden" style="margin:10px 0 0">{t('split.keep_hidden')}{' '}<a href={signInHref('/split')}>{t('top.signin')}</a></p>{/if}
         {#if keep && restored && (people.length || items.length)}<p class="note" id="draftRestored" style="margin:10px 0 0">{t('split.keep_restored')}</p>{/if}
         {#if keep && (people.length || items.length)}<button type="button" class="btn btn--ghost btn--sm" id="clearDraft" style="margin-top:10px" onclick={clearBill}>{t('split.keep_clear')}</button>{/if}
       </div>

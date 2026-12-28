@@ -291,13 +291,18 @@ func TestSafeNext(t *testing.T) {
 	}
 }
 
-// The hub's sign-out link carries this app's home, so the person lands back here.
+// The sign-out link ends the session here first, then goes to the hub, which is told this app's home, so the person
+// lands back here.
 func TestSignOutLinkReturnsToApp(t *testing.T) {
 	_, srv := newTestApp(t, true)
 	me := decode(t, mustGet(t, noRedirect(), srv.URL+"/api/v1/me"))
-	want := "https://hub.example.org/logout?return=" + url.QueryEscape(srv.URL+"/")
+	hub := "https://hub.example.org/logout?return=" + url.QueryEscape(srv.URL+"/")
+	want := "/auth/sso/logout?next=" + url.QueryEscape(hub)
 	if me["logout_url"] != want {
 		t.Fatalf("logout_url = %v, want %q", me["logout_url"], want)
+	}
+	if res := mustGet(t, noRedirect(), srv.URL+want); res.Header.Get("Location") != hub {
+		t.Fatalf("the link goes on to %q, want %q", res.Header.Get("Location"), hub)
 	}
 }
 

@@ -33,7 +33,8 @@ const check = (name, ok, detail = '') => {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok || !detail ? '' : ' :: ' + detail}`);
 };
 
-const ME = { sso: true, signed_in: true, name: 'Helena', email: 'helena@example.test', hub_url: 'https://hub.example.test', logout_url: 'https://hub.example.test/logout', version: '0.0.7' };
+const ME = { sso: true, signed_in: true, name: 'Helena', email: 'helena@example.test', mark: '00aa11bb22cc33dd', hub_url: 'https://hub.example.test', logout_url: 'https://hub.example.test/logout', version: '0.0.7' };
+const EN = JSON.parse(readFileSync(new URL('../web/src/lib/i18n/en.json', import.meta.url), 'utf8'));
 const GUEST = { sso: true, signed_in: false, hub_url: 'https://hub.example.test', version: '0.0.7' };
 const FB = (from) => `https://hub.example.test/feedback?app=payhop&from=${from}&v=0.0.7`;
 // a QRIS as a cashier app makes it for one payment: dynamic, with an amount, of the made-up shop of the sample
@@ -838,46 +839,115 @@ try {
     check('back after signing out: hidden at once, then the page of a guest', during === 'hidden' && !text.includes(ME.name) && !(await page.locator('#methods .srows li').count()), during + ' ' + text.slice(0, 80));
     await ctx.close();
   }
-  // ---- signing out: a kept bill made with the account goes, a guest's stays, and an open dashboard closes ----
+  // ---- signing out: a kept bill of an account is hidden when the sign-in runs out and goes at a sign-out ----
   {
     const { ctx, page } = await open({ width: 1100, path: '/split' });
-    const fill = async (p, n) => { await p.waitForSelector('#newPerson'); await p.fill('#newPerson', n); await p.click('#addPerson'); await p.check('#keepDraft'); await p.waitForTimeout(150); };
-    const store = (p) => p.evaluate(() => localStorage.getItem('payhop-split-draft'));
-    await fill(page, 'Helena friend');
-    await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(400);
-    const back = await page.locator('.person').allTextContents();
-    check('kept bill, signed in: back after a reload', back.length === 1 && back[0].includes('Helena friend') && (await store(page)).includes('"own":"') && !(await store(page)).includes(ME.email), JSON.stringify(back));
-    const dash = await ctx.newPage(), gen = await ctx.newPage(); // the dashboard and Payment QR in other tabs
+    const OTHER = { ...ME, name: 'Budi', email: 'budi@example.test', mark: 'ffee11bb22cc33dd' };
+    const KEY = 'payhop-split-account';
     let me = ME, slow = 0;
-    for (const p of [page, dash, gen]) { await p.route('**/api/v1/me', async (r) => { await new Promise((f) => setTimeout(f, slow)); return r.fulfill({ json: me }); }); await p.route('**/api/v1/saved', (r) => r.fulfill({ json: SAVED })); await p.route('**/api/v1/announcement', (r) => r.fulfill({ json: { item: null } })); }
+    const answer = async (p) => { await p.route('**/api/v1/me', async (r) => { await new Promise((f) => setTimeout(f, slow)); return me ? r.fulfill({ json: me }) : r.abort(); }); await p.route('**/api/v1/saved', (r) => r.fulfill({ json: SAVED })); await p.route('**/api/v1/announcement', (r) => r.fulfill({ json: { item: null } })); };
+    await answer(page);
+    const load = async (p, who) => { me = who; await p.goto(BASE + '/split', { waitUntil: 'load' }); await p.waitForSelector('#newPerson'); await p.waitForTimeout(350); };
+    const fill = async (p, n) => { await p.fill('#newPerson', n); await p.click('#addPerson'); await p.check('#keepDraft'); await p.waitForTimeout(150); };
+    const people = async (p) => (await p.locator('.person').allTextContents()).join('|');
+    const kept = (p) => p.evaluate((k) => localStorage.getItem(k), KEY);
+    const signOut = () => ctx.addCookies([{ name: 'payhop_signed_out', value: '1', url: BASE }]);
+    const note = async () => (await ctx.cookies(BASE)).some((c) => c.name === 'payhop_signed_out');
+    const look = (p) => p.evaluate(() => { window.dispatchEvent(new Event('focus')); });
+    await fill(page, 'Helena friend');
+    await load(page, ME);
+    check('kept bill, signed in: back after a reload, without the address of the account', (await people(page)).includes('Helena friend') && (await kept(page)).includes(ME.mark) && !(await kept(page)).includes(ME.email) && (await page.isChecked('#keepDraft')), await people(page));
+
+    const dash = await ctx.newPage(), gen = await ctx.newPage(); // the dashboard and Payment QR in other tabs
+    for (const p of [dash, gen]) await answer(p);
     await dash.goto(BASE + '/dashboard'); await dash.waitForSelector('#methods .srows li');
     await gen.goto(BASE + '/generate'); await gen.waitForSelector('#useSaved');
     await gen.fill('#f_user', 'halftyped');
-    const shown = (p) => p.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    await dash.waitForTimeout(1100);
     me = { ...GUEST, stale: true }; // the hub has not vouched for a while: not a sign-out
-    await shown(dash); await shown(gen); await dash.waitForTimeout(400);
+    await look(dash); await look(gen); await dash.waitForTimeout(400);
     const still = [await dash.locator('#methods .srows li').count(), await gen.locator('#useSaved').count()];
     await page.route('**/auth/sso**', (r) => r.fulfill({ contentType: 'text/html', body: 'the hub' }));
     await page.goto(BASE + '/split'); await page.waitForURL('**/auth/sso**');
-    check('stale sign-in: nothing goes, the kept bill stays while the hub is asked', still[0] > 0 && still[1] === 1 && !!(await store(page))?.includes('Helena friend'), JSON.stringify(still));
-    me = GUEST; slow = 600;
+    const asked = await gen.evaluate((k) => localStorage.getItem(k), KEY);
+    check('stale sign-in: nothing goes, the kept bill stays while the hub is asked', still[0] > 0 && still[1] === 1 && !!asked?.includes('Helena friend') && asked.includes('"hidden":false'), JSON.stringify({ still, asked }));
+
+    slow = 600; me = GUEST; // the sign-in ran out
     await page.goto(BASE + '/split'); await page.waitForSelector('#newPerson');
-    const early = await page.locator('.person').count();
+    const early = await people(page);
     await page.waitForTimeout(900);
-    check('kept bill, signed out: never shown to the next person, and gone from the browser', early === 0 && (await page.locator('.person').count()) === 0 && (await store(page)) === null && !(await page.evaluate(() => localStorage.getItem('payhop-split-keep'))), JSON.stringify({ early, left: await store(page) }));
     slow = 0;
-    await dash.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    const word = await page.locator('#keptHidden').textContent({ timeout: 1000 }).catch(() => '');
+    check('sign-in ran out: the kept bill is never shown, stays in the browser, and the page says so with a way to sign in', early === '' && (await people(page)) === '' && !!(await kept(page))?.includes('Helena friend') && word.includes(EN['split.keep_hidden']) && (await page.getAttribute('#keptHidden a', 'href', { timeout: 1000 }).catch(() => ''))?.startsWith('/auth/sso') && !(await page.isChecked('#keepDraft')), JSON.stringify({ early, word, left: await kept(page) }));
+    await dash.waitForTimeout(800);
+    await look(dash);
     await dash.waitForFunction(() => !document.querySelector('#methods .srows li'), null, { timeout: 5000 }).catch(() => {});
     await dash.waitForTimeout(300);
     check('dashboard in another tab: back in it after signing out, the account is gone', !(await dash.locator('#methods .srows li').count()) && !(await dash.evaluate(() => document.body.innerText)).includes(ME.name));
-    await shown(gen); await gen.waitForFunction(() => !document.querySelector('#useSaved'), null, { timeout: 5000 }).catch(() => {});
+    await look(gen); await gen.waitForFunction(() => !document.querySelector('#useSaved'), null, { timeout: 5000 }).catch(() => {});
     check('Payment QR in another tab: the saved methods go, what was typed stays', !(await gen.locator('#useSaved').count()) && (await gen.inputValue('#f_user')) === 'halftyped' && !(await gen.evaluate(() => document.body.innerText)).includes(ME.name));
-    await gen.close();
-    await fill(page, 'Guest friend');
-    me = ME; await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(400); // signs in, then out again
-    me = GUEST; await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(400);
-    const guest = await page.locator('.person').allTextContents();
-    check('kept bill of a guest: stays after somebody signed in and out', guest.length === 1 && guest[0].includes('Guest friend'), JSON.stringify(guest));
+    await gen.close(); await dash.close();
+
+    await load(page, ME);
+    check('the same person signs in again: the bill and the switch are back', (await people(page)).includes('Helena friend') && (await page.isChecked('#keepDraft')) && !(await page.locator('#keptHidden').count()), await people(page));
+    await page.waitForTimeout(1100);
+    me = GUEST; await look(page); await page.waitForTimeout(400); // it runs out while the page is open
+    const open1 = [await people(page), await page.isChecked('#keepDraft'), await page.locator('#keptHidden').count()];
+    await page.fill('#newPerson', 'Late friend'); await page.click('#addPerson'); await page.waitForTimeout(200);
+    await load(page, GUEST);
+    const away = await people(page);
+    await load(page, ME);
+    check('it runs out while the page is open: the form stays, what is added is kept for the same person', open1[0].includes('Helena friend') && open1[1] && open1[2] === 0 && away === '' && (await people(page)).includes('Late friend'), JSON.stringify({ open1, away, back: await people(page) }));
+
+    await load(page, GUEST); await load(page, OTHER);
+    check('somebody else signs in: the kept bill is not shown and is removed', (await people(page)) === '' && (await kept(page)) === null && !(await page.isChecked('#keepDraft')), JSON.stringify({ left: await kept(page) }));
+    for (const [how, who, before] of [['here', GUEST, signOut], ['at the hub', { ...GUEST, signed_out: true }, async () => {}], ['here, and the same person signs in again', ME, signOut], ['here, and the network goes away', null, signOut]]) {
+      await load(page, ME); await fill(page, 'Goes away');
+      await before(); await load(page, who);
+      check(`signed out ${how}: the kept bill and the switch are gone, without a notice`, (await people(page)) === '' && (await kept(page)) === null && !(await page.locator('#keptHidden').count()) && !(await page.isChecked('#keepDraft')) && !(await note()), JSON.stringify({ people: await people(page), left: await kept(page), note: await note() }));
+    }
+
+    const tab = await ctx.newPage(); await answer(tab);
+    for (const [who, next] of [['signed out', GUEST], ['somebody else signed in', OTHER]]) {
+      await page.evaluate(() => localStorage.clear());
+      await load(page, ME); await fill(page, 'Two tabs');
+      await page.waitForTimeout(1100);
+      await signOut(); await load(tab, next);
+      await page.waitForTimeout(700); await look(page); await page.waitForTimeout(500);
+      const off = [await people(page), await page.isChecked('#keepDraft'), await kept(page)];
+      await page.check('#keepDraft'); await page.waitForTimeout(200);
+      await load(page, next);
+      check(`${who} in another tab: the form stays, the switch is off, and turned on again it keeps the bill`, off[0].includes('Two tabs') && off[1] === false && off[2] === null && (await people(page)).includes('Two tabs') && (await page.isChecked('#keepDraft')), JSON.stringify({ off, after: await people(page) }));
+    }
+    await tab.close();
+
+    await page.evaluate(() => localStorage.clear());
+    await load(page, GUEST); await fill(page, 'Guest friend');
+    await load(page, ME); await signOut(); await load(page, GUEST);
+    check('kept bill of a guest: stays after somebody signed in and out', (await people(page)).includes('Guest friend'), await people(page));
+    await ctx.close();
+  }
+  // ---- no answer from the server: the dashboard says so, and Back after a sign-out shows no name ----
+  {
+    const { ctx, page } = await open({ width: 390, path: '/dashboard', me: ME });
+    let me = null;
+    await page.route('**/api/v1/me', (r) => (me ? r.fulfill({ json: me }) : r.abort()));
+    const back = () => page.evaluate(() => { window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })); });
+    await page.waitForSelector('#methods .srows li');
+    await back();
+    await page.waitForSelector('#offlineDash', { timeout: 6000 }).catch(() => {});
+    const text = await page.evaluate(() => document.body.innerText);
+    check('dashboard, Back without a network: the name and the methods are gone, and it says why', text.includes(EN['dash.offline_title']) && !text.includes(ME.name) && !(await page.locator('#methods .srows li').count()) && !(await page.locator('#guestDash').count()) && !(await page.locator('#signin').count()), text.slice(0, 200));
+    check('dashboard without a network: visible, no sideways scroll', (await page.evaluate(() => getComputedStyle(document.documentElement).visibility)) === 'visible' && (await overflowX(page)) <= 0);
+    me = ME;
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await page.waitForSelector('#methods .srows li', { timeout: 5000 }).catch(() => {});
+    check('the network is back: the dashboard opens by itself', (await page.locator('#methods .srows li').count()) > 0);
+    await page.goto(BASE + '/generate'); await page.waitForSelector('#useSaved', { state: 'attached' });
+    await page.fill('#f_user', 'halftyped');
+    me = null; await back();
+    await page.waitForFunction(() => !document.querySelector('#useSaved'), null, { timeout: 5000 }).catch(() => {});
+    check('Payment QR, Back without a network: the form stays, the saved methods and the name go', (await page.inputValue('#f_user')) === 'halftyped' && !(await page.locator('#useSaved').count()) && !(await page.evaluate(() => document.body.innerText)).includes(ME.name));
     await ctx.close();
   }
   // ---- keyboard focus: every control shows a solid line of 3 : 1 or more against what is around it ----

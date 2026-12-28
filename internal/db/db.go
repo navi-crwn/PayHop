@@ -302,6 +302,14 @@ func (d *DB) DeleteSession(hash string) error {
 	return err
 }
 
+// SessionExists says whether there is a row for this session, also when its time is over. The browser's cookie lives as
+// long as the row, so a cookie without a row belongs to a session that somebody ended: a sign-out at the hub, a block.
+func (d *DB) SessionExists(hash string) (bool, error) {
+	var n int
+	err := d.sql.QueryRow(`SELECT COUNT(*) FROM sessions WHERE hash = ?`, hash).Scan(&n)
+	return n > 0, err
+}
+
 // DeleteSessions ends every session of an account (an admin's action; the hub's events use Tx).
 func (d *DB) DeleteSessions(sub string) (int64, error) { return deleteSessions(d.sql, sub) }
 

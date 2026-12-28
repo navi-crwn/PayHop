@@ -288,18 +288,29 @@ func (a *App) apiMe(w http.ResponseWriter, r *http.Request) {
 		out["signed_in"] = true
 		out["name"] = u.Name
 		out["email"] = u.Email
+		// Whose split bill the browser keeps. With the secret, so that the account cannot be read back from it, and from
+		// the account's number, so that it stays when the address changes.
+		out["mark"] = hashHex(a.cfg.SSOSecret + "|kept in this browser|" + u.Sub)[:16]
+	}
+	// A sign-in that ran out is not a sign-out: what this browser keeps for the account waits for the same person
+	// (web/src/lib/split-draft.js). After a sign-out it is removed. This is the one that came from the hub.
+	if c, err := r.Cookie(sessionCookie); err == nil && c.Value != "" && out["signed_in"] == false {
+		if known, err := a.db.SessionExists(hashHex(c.Value)); err == nil && !known {
+			out["signed_out"] = true
+		}
 	}
 	if a.cfg.SSOEnabled() {
 		out["hub_url"] = a.cfg.SSOURL
 		if fam := a.family(); fam != nil {
 			out["family"] = fam // the apps of this hub; absent on the public family, whose list the browser app ships
 		}
-		// Signing out goes through the hub, which walks every app's logout in
-		// turn; return= brings the person back to this app afterwards.
-		out["logout_url"] = a.cfg.SSOURL + "/logout"
+		// Signing out ends the session here at once, then goes to the hub, which signs the person out of every app
+		// (by an event that may take a moment); return= brings them back to this app afterwards.
+		hubOut := a.cfg.SSOURL + "/logout"
 		if a.cfg.BaseURL != "" {
-			out["logout_url"] = a.cfg.SSOURL + "/logout?return=" + url.QueryEscape(a.cfg.BaseURL+"/")
+			hubOut += "?return=" + url.QueryEscape(a.cfg.BaseURL+"/")
 		}
+		out["logout_url"] = "/auth/sso/logout?next=" + url.QueryEscape(hubOut)
 	}
 	writeJSON(w, http.StatusOK, out)
 }
@@ -307,8 +318,19 @@ func (a *App) apiMe(w http.ResponseWriter, r *http.Request) {
 // apiLogout ends only this app's session (the hub's chained logout is the
 // normal way out; this is for a stale cookie or a hub that is down).
 func (a *App) apiLogout(w http.ResponseWriter, r *http.Request) {
-	a.endSession(w, r)
+	a.signOut(w, r)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+// signedOutCookie is a note for the next page in this browser: somebody signed out, remove what is kept here for the
+// account. The page reads and deletes it (takeSignOut in web/src/lib/account.svelte.ts), also without a connection.
+const signedOutCookie = "payhop_signed_out"
+
+// signOut is a person's own sign-out, here or in the hub's chain. A session that ran out goes through endSession only.
+func (a *App) signOut(w http.ResponseWriter, r *http.Request) {
+	a.endSession(w, r)
+	http.SetCookie(w, &http.Cookie{Name: signedOutCookie, Value: "1", Path: "/", MaxAge: int(sessionTTL.Seconds()),
+		Secure: a.cfg.SecureCookies, SameSite: http.SameSiteLaxMode})
 }
 
 func (a *App) endSession(w http.ResponseWriter, r *http.Request) {
@@ -322,7 +344,7 @@ func (a *App) endSession(w http.ResponseWriter, r *http.Request) {
 // ssoLogout is this app's step in the hub's chained logout: end the session
 // here, then go on to ?next=, when that is an address of the family.
 func (a *App) ssoLogout(w http.ResponseWriter, r *http.Request) {
-	a.endSession(w, r)
+	a.signOut(w, r)
 	next := "/"
 	if n := r.URL.Query().Get("next"); a.familyURL(n) {
 		next = n

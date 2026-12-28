@@ -135,7 +135,10 @@
       // a session the hub has not vouched for lately: ask it once, quietly, on this page load only
       const act = recheckAction({ stale: account.stale, justBack });
       if (act === 'recheck') recheckQuietly(location.pathname + location.search + location.hash);
-      else if (act === 'cookies') showToast(t('auth.err_cookies'));
+      else if (act === 'cookies') {
+        account.stale = false; // it stays unread: the page goes on as for a guest
+        showToast(t('auth.err_cookies'));
+      }
     });
     const err = takeAuthError();
     if (err) showToast(t('auth.err_' + err));
@@ -241,7 +244,17 @@
   {:else if path === '/terms'}<Legal kind="terms" />
   {:else if path === '/privacy'}<Legal kind="priv" />
   {:else if path === '/dashboard'}
-    {#if signedIn}<Dashboard />{:else if account.ready}
+    {#if signedIn}<Dashboard />{:else if account.ready && account.offline}
+      <!-- nobody can say who is signed in: no sign-in button that leads nowhere -->
+      <div class="wrap page" id="offlineDash">
+        <div class="page-head"><h1>{t('dash.offline_title')}</h1><p>{t('dash.offline_p')}</p></div>
+        <div class="actions">
+          <button class="btn btn--primary" type="button" id="offlineRetry" onclick={() => location.reload()}>{t('dash.offline_retry')}</button>
+          <a class="btn btn--outline" href="/generate">{t('nav.generate')}</a>
+          <a class="btn btn--outline" href="/split">{t('nav.split')}</a>
+        </div>
+      </div>
+    {:else if account.ready}
       <!-- a guest on the dashboard address: what an account adds, and that nothing else needs one -->
       <div class="wrap page" id="guestDash">
         <div class="page-head"><h1>{t('dash.guest_title')}</h1><p>{t('dash.guest_p')}</p></div>

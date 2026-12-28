@@ -7,15 +7,19 @@
    hides the control, so the standalone build keeps working unchanged. */
 
 import { forgetSaved } from './saved.svelte';
-import { forgetOthersDraft, ownerMark } from './split-draft.js';
+import { dropAccount, settleAccount } from './split-draft.js';
 
 export interface Account {
   ready: boolean;
   sso: boolean;
   signedIn: boolean;
   stale: boolean;
+  /** the server gave no answer: no connection, or PayHop is down. Nobody knows then whether somebody is signed in. */
+  offline: boolean;
   name: string;
   email: string;
+  /** a short mark of the account from the server, for what this browser keeps for it (split-draft.js) */
+  mark: string;
   hubUrl: string;
   version: string;
   logoutUrl: string;
@@ -28,76 +32,107 @@ export const account: Account = $state({
   sso: false,
   signedIn: false,
   stale: false,
+  offline: false,
   name: '',
   email: '',
+  mark: '',
   hubUrl: '',
   version: '',
   logoutUrl: '',
   family: null
 });
 
-/** Read who is signed in. `onlyIfSignedIn`: for a page that is in use, where turning into a guest would throw away what
- *  was typed; it returns whether somebody is signed in. */
-export async function loadAccount(onlyIfSignedIn = false): Promise<boolean> {
-  try {
-    const res = await fetch('/api/v1/me', { headers: { accept: 'application/json' }, credentials: 'same-origin' });
-    if (!res.ok || !(res.headers.get('content-type') ?? '').includes('application/json')) return false;
-    const me = await res.json();
-    if (onlyIfSignedIn && me.signed_in !== true) return false;
-    if (me.sso === true && me.stale !== true) {
-      try { forgetOthersDraft(localStorage, me.signed_in === true ? ownerMark(me.email) : ''); } catch { /* blocked: nothing was kept */ }
-    }
-    account.sso = me.sso === true;
-    account.signedIn = me.signed_in === true;
-    account.stale = me.stale === true;
-    account.name = typeof me.name === 'string' ? me.name : '';
-    account.email = typeof me.email === 'string' ? me.email : '';
-    account.hubUrl = typeof me.hub_url === 'string' ? me.hub_url : '';
-    account.version = typeof me.version === 'string' ? me.version : '';
-    account.logoutUrl = typeof me.logout_url === 'string' ? me.logout_url : '';
-    account.family = Array.isArray(me.family) ? me.family.filter((f: any) => typeof f?.slug === 'string' && URL.canParse(f?.url)) : null;
-    return account.signedIn;
-  } catch {
-    /* offline or no server: stay a guest */
-    return false;
-  } finally {
-    account.ready = true;
-  }
+const nothing = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+/** localStorage, or a stand-in that keeps nothing when it is blocked. */
+export function browserStore(): Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> {
+  try { return localStorage ?? nothing; } catch { return nothing; }
 }
 
-/** The server's answer now, or null when there is none: a lost connection is not a sign-out. */
-async function askWho(): Promise<{ signedIn: boolean; stale: boolean; email: string } | null> {
+/** Somebody signed out in this browser (the note is a cookie, signedOutCookie in internal/app/sso.go): what is kept for the
+ *  account goes, also without a connection. */
+function takeSignOut(): boolean {
+  if (!/(?:^|; )payhop_signed_out=/.test(document.cookie)) return false;
+  document.cookie = 'payhop_signed_out=; path=/; max-age=0; samesite=lax' + (location.protocol === 'https:' ? '; secure' : '');
+  dropAccount(browserStore());
+  return true;
+}
+
+/** GET /api/v1/me: the answer, 'none' where there is no PayHop server behind the page, null when nothing answers. */
+async function askWho(ms: number): Promise<Record<string, any> | 'none' | null> {
   try {
-    const res = await fetch('/api/v1/me', { headers: { accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(5000) });
+    const res = await fetch('/api/v1/me', { headers: { accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(ms) });
+    if (res.status >= 500 || res.status === 429) return null;
+    if (!res.ok || !(res.headers.get('content-type') ?? '').includes('application/json')) return 'none';
     const me = await res.json();
-    return res.ok ? { signedIn: me.signed_in === true, stale: me.stale === true, email: me.email ?? '' } : null;
+    if (me.signed_out === true) dropAccount(browserStore()); // signed out at the hub, or the account was blocked
+    else if (me.sso === true && me.stale !== true) settleAccount(browserStore(), me.signed_in === true ? String(me.mark ?? '') : '');
+    return me;
   } catch {
     return null;
   }
 }
 
+/** Read who is signed in. `onlyIfSignedIn`: for a page that is in use, where turning into a guest would throw away what
+ *  was typed; it returns whether somebody is signed in. */
+export async function loadAccount(onlyIfSignedIn = false): Promise<boolean> {
+  takeSignOut();
+  const answer = await askWho(8000);
+  const me = answer === 'none' || !answer ? {} : answer;
+  if (onlyIfSignedIn && me.signed_in !== true) return false;
+  account.offline = answer === null;
+  account.sso = me.sso === true;
+  account.signedIn = me.signed_in === true;
+  account.stale = me.stale === true;
+  account.name = typeof me.name === 'string' ? me.name : '';
+  account.email = typeof me.email === 'string' ? me.email : '';
+  account.mark = typeof me.mark === 'string' ? me.mark : '';
+  account.hubUrl = typeof me.hub_url === 'string' ? me.hub_url : '';
+  account.version = typeof me.version === 'string' ? me.version : '';
+  account.logoutUrl = typeof me.logout_url === 'string' ? me.logout_url : '';
+  account.family = Array.isArray(me.family) ? me.family.filter((f: any) => typeof f?.slug === 'string' && URL.canParse(f?.url)) : null;
+  account.ready = true;
+  return account.signedIn;
+}
+
+const samePerson = (me: Record<string, any>) => me.signed_in === true && (me.mark ?? '') === account.mark;
+
 /** The browser's Back button can bring a page back as it was, with the name, the saved methods and the history of
  *  somebody who has signed out since. So the page stays out of sight until the server says that this person is still
- *  signed in, and is loaded again when not. */
+ *  signed in, and is loaded again when not. Without an answer nobody knows: the dashboard is loaded again and says that
+ *  there is no connection, another page keeps its form and loses the name and the saved methods. */
 export async function recheckAfterBack(): Promise<void> {
+  const out = takeSignOut();
   if (!account.signedIn) {
     await loadAccount();
     return;
   }
   const page = document.documentElement;
   page.style.visibility = 'hidden';
-  const now = await askWho();
-  if (now && (!now.signedIn || now.email !== account.email)) location.reload();
-  else page.style.visibility = '';
+  const now = out ? 'none' : await askWho(4000);
+  if (now && (now === 'none' || !samePerson(now))) {
+    location.reload();
+    return;
+  }
+  if (!now) {
+    if (location.pathname === '/dashboard') {
+      location.reload();
+      return;
+    }
+    Object.assign(account, { offline: true, sso: false, signedIn: false, name: '', email: '', mark: '' });
+    forgetSaved();
+  }
+  page.style.visibility = '';
 }
 
-/** Somebody comes back to this tab. If they signed out meanwhile, in another tab or at the hub, the dashboard is loaded
- *  again. The other pages may hold a half-typed form: there only the name and the saved methods go. A sign-in that the
- *  hub has not vouched for lately ("stale") is not a sign-out; the next page load asks the hub. */
+let shown = 0;
+/** Somebody comes back to this tab. If nobody, or somebody else, is signed in now, the dashboard is loaded again. The
+ *  other pages may hold a half-typed form: there only the name and the saved methods go. A sign-in that the hub has not
+ *  vouched for lately ("stale") is no reason, nor is a missing answer; the next page load asks again. */
 export async function recheckWhenShown(): Promise<void> {
-  if (!account.signedIn) return;
-  const now = await askWho();
-  if (!now || now.stale || (now.signedIn && now.email === account.email)) return;
+  if (!account.signedIn || Date.now() - shown < 1000) return; // focus and visibilitychange come together
+  shown = Date.now();
+  const now = takeSignOut() ? 'none' : await askWho(5000);
+  if (!now || (now !== 'none' && (now.stale === true || samePerson(now)))) return;
   if (location.pathname === '/dashboard') location.reload();
   else {
     await loadAccount();

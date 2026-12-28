@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { KEEP_KEY, DRAFT_KEY, readKeep, setKeep, saveDraft, loadDraft, clearDraft, maxSeq, isAccountDraft, forgetOthersDraft, ownerMark } from './split-draft.js';
+import { KEEP_KEY, DRAFT_KEY, ACCOUNT_KEY, readKeep, setKeep, saveDraft, loadDraft, clearDraft, maxSeq, accountKept, settleAccount, dropAccount } from './split-draft.js';
 
 const mem = () => {
   const m = new Map();
@@ -29,7 +29,7 @@ test('turned on, the bill survives a reload, and the payment details are never k
   assert.ok(saveDraft(s, { ...bill(), mvals: { epc: { iban: 'DE89370400440532013000' } } }));
   assert.ok(!s.m.get(DRAFT_KEY).includes('DE89'));
   const d = loadDraft(s, OPTS);
-  assert.deepEqual(d, { ...bill(), own: '' }); // a bill without a mark (an earlier version made it) counts as a guest's
+  assert.deepEqual(d, bill());
   assert.equal(maxSeq(d), 4);
 });
 
@@ -117,38 +117,65 @@ test('a big bill comes back whole: nobody and nothing is left out after a reload
   assert.equal(d.items.length, 300);
 });
 
-test('a bill made while signed in goes at sign-out or for another account, with the switch; the bill of a guest stays', () => {
-  const s = mem(), me = ownerMark('Me@example.test');
-  assert.match(me, /^[0-9a-f]{8}$/);
-  assert.equal(me, ownerMark('me@example.test'));
-  assert.equal(ownerMark(''), '');
-  for (const mark of ['', ownerMark('other@example.test')]) {
-    setKeep(s, true);
-    saveDraft(s, { ...bill(), own: me });
-    assert.ok(!s.m.get(DRAFT_KEY).includes('example.test'));
-    assert.equal(isAccountDraft(s), true);
-    forgetOthersDraft(s, me); // still the same person
-    assert.equal(loadDraft(s, OPTS).own, me);
-    forgetOthersDraft(s, mark);
-    assert.equal(s.m.size, 0, 'nothing is left in the browser');
-  }
-  setKeep(s, true);
-  saveDraft(s, { ...bill(), own: '' });
-  assert.equal(isAccountDraft(s), false);
-  forgetOthersDraft(s, '');
-  forgetOthersDraft(s, me);
-  assert.equal(loadDraft(s, OPTS).people.length, 2);
-  s.setItem(DRAFT_KEY, '{broken');
-  assert.doesNotThrow(() => forgetOthersDraft(s, ''));
+const ME = '00aa11bb22cc33dd', OTHER = 'ffee11bb22cc33dd';
+const kept = () => {
+  const s = mem();
+  setKeep(s, true, ME);
+  assert.ok(saveDraft(s, bill(), ME));
+  return s;
+};
+
+test('a bill of an account: hidden when nobody is signed in, back for the same person', () => {
+  const s = kept();
+  assert.deepEqual(accountKept(s), { own: ME, hidden: false, bill: true });
+  settleAccount(s, ''); // the sign-in ran out
+  settleAccount(s, '');
+  assert.deepEqual(accountKept(s), { own: ME, hidden: true, bill: true });
+  assert.equal(readKeep(s), false, 'the switch of a guest is another one');
+  assert.equal(loadDraft(s, OPTS), null);
+  assert.ok(saveDraft(s, { ...bill(), tax: '7' }, ME)); // a page that was open goes on: it stays hidden for the others
+  assert.equal(accountKept(s).hidden, true);
+  settleAccount(s, ME);
+  assert.deepEqual(accountKept(s), { own: ME, hidden: false, bill: true });
+  assert.deepEqual(loadDraft(s, OPTS, ME), { ...bill(), tax: '7' });
 });
 
-test('names from a kept bill come back without hidden characters', () => {
-  const s = mem(), b = bill();
+test('a bill of an account goes at a sign-out and when somebody else signs in, and an open page cannot bring it back', () => {
+  for (const end of [(s) => dropAccount(s), (s) => settleAccount(s, OTHER), (s) => { settleAccount(s, ''); settleAccount(s, OTHER); }]) {
+    const s = kept();
+    end(s);
+    assert.equal(s.m.size, 0, 'nothing is left in the browser');
+    assert.equal(saveDraft(s, bill(), ME), false);
+    assert.equal(readKeep(s, ME), false);
+    assert.equal(s.m.size, 0);
+  }
+});
+
+test('the bill of a guest and the bill of an account do not touch each other', () => {
+  const s = kept();
   setKeep(s, true);
-  b.people[0].name = '\u202Eana\u200B';
-  b.items[0].name = 'Te\u2066a';
-  saveDraft(s, b);
-  const d = loadDraft(s, OPTS);
-  assert.equal(d.people[0].name, 'ana');
-  assert.equal(d.items[0].name, 'Te a');
+  saveDraft(s, { ...bill(), tip: '3' });
+  settleAccount(s, '');
+  assert.equal(loadDraft(s, OPTS).tip, '3');
+  clearDraft(s, ME);
+  assert.deepEqual(accountKept(s), { own: ME, hidden: true, bill: false });
+  assert.equal(readKeep(s, ME), true, 'clearing the bill keeps the choice');
+  setKeep(s, false, ME);
+  assert.equal(accountKept(s), null);
+  settleAccount(s, OTHER);
+  dropAccount(s);
+  assert.equal(loadDraft(s, OPTS).tip, '3');
+});
+
+test('a broken entry of an account counts as none and is removed', () => {
+  for (const v of ['{not json', '5', 'null', '{"own":""}', '{"own":7,"bill":{}}']) {
+    const s = mem();
+    s.setItem(ACCOUNT_KEY, v);
+    assert.equal(accountKept(s), null, v);
+    settleAccount(s, ME);
+    assert.equal(s.m.size, 0, v);
+  }
+  const s = mem();
+  s.setItem(ACCOUNT_KEY, JSON.stringify({ own: ME, bill: { v: 1, people: 'x' } }));
+  assert.equal(loadDraft(s, OPTS, ME), null);
 });
