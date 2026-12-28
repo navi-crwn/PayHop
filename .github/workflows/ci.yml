@@ -47,6 +47,8 @@ jobs:
       - run: go build -trimpath -o payhop ./cmd/payhop && ./payhop -version
       - name: Test the commit message check
         run: bash tests/test_check_commit_messages.sh
+      - name: Test that an update stops without a database copy
+        run: bash tests/test_update_backup.sh
   commit-messages:
     # Only the commits of the pull request, never the older history.
     if: github.event_name == 'pull_request'
