@@ -31,7 +31,7 @@ ENV
 again() { rc=0; (cd "$tmp/app" && PATH="$tmp/bin:$PATH" PHP_BIN=php bash ./install.sh --yes --no-star "$@" </dev/null) >"$tmp/log" 2>&1 || rc=$?; }
 has() { grep -qxF "$1" "$tmp/app/.env"; }
 
-installed; cp "$tmp/app/.env" "$tmp/before"; again
+installed; again
 check "again with no flags: works" "$([ "$rc" = 0 ] && echo 1 || echo 0)"
 check "no second hub is installed" "$([ ! -e "$tmp/cloned" ] && [ ! -e "$tmp/hel-hub" ] && echo 1 || echo 0)"
 check "the hub hears the port that is really used" "$(is grep -q -- 'hop:app-add payhop --url http://localhost:18931 .*--port 18931' "$tmp/php")"
@@ -41,6 +41,9 @@ check "the summary names the folder of the database" "$(is grep -q "Data  *$tmp/
 
 installed; rm -r "$tmp/hub"; again
 check "a hub on another computer: kept, with its secret" "$([ "$rc" = 0 ] && [ ! -e "$tmp/cloned" ] && has PAYHOP_SSO_URL=http://localhost:18930 && has "PAYHOP_SSO_SECRET=$secret" && echo 1 || echo 0)"
+
+installed; printf 'PAYHOP_SSO_URL=https://hub.example.test\nPAYHOP_SSO_SECRET=%s\n' "$secret" >"$tmp/app/.env"; again -y
+check "only the hub's address and secret in .env: that hub stays, no new one" "$([ "$rc" = 0 ] && [ ! -e "$tmp/cloned" ] && [ ! -e "$tmp/php" ] && has PAYHOP_SSO_URL=https://hub.example.test && has "PAYHOP_SSO_SECRET=$secret" && is grep -q 'from the hub https://hub.example.test' "$tmp/log" || echo 0)"
 
 installed; again --port 18941
 check "--port moves the server, its address and what the hub knows" "$([ "$rc" = 0 ] && has PAYHOP_ADDR=0.0.0.0:18941 && has PAYHOP_BASE_URL=http://localhost:18941 && is grep -q -- '--port 18941' "$tmp/php" || echo 0)"

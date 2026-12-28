@@ -70,6 +70,23 @@ func (a *App) hubApps() []hubApp {
 	return c.apps
 }
 
+// hubAppsNow is hubApps for a caller that needs the answer: with nothing read yet it asks the hub and waits, at most
+// famRegTimeout, and not again within famRegRetry when the hub is down.
+func (a *App) hubAppsNow() []hubApp {
+	c := &a.famReg
+	c.mu.Lock()
+	now := time.Now()
+	ask := c.apps == nil && !c.busy && now.After(c.freshUntil) && now.After(c.retryAfter)
+	if ask {
+		c.busy = true
+	}
+	c.mu.Unlock()
+	if ask {
+		a.refreshHubApps(a.cfg.SSOURL, a.cfg.SSOClient, a.cfg.SSOSecret)
+	}
+	return a.hubApps()
+}
+
 func (a *App) refreshHubApps(base, client, secret string) {
 	apps, err := fetchHubApps(base, client, secret)
 	c := &a.famReg

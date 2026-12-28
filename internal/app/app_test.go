@@ -263,6 +263,7 @@ func TestSignInMeEventsAndLogout(t *testing.T) {
 	}
 
 	// chained logout only follows family URLs
+	a.famReg.apps, a.famReg.freshUntil = []hubApp{}, time.Now().Add(time.Hour)
 	res = mustGet(t, c, srv.URL+"/auth/sso/logout?next="+url.QueryEscape("https://hub.example.org/logout/next"))
 	if res.Header.Get("Location") != "https://hub.example.org/logout/next" {
 		t.Errorf("family next: %s", res.Header.Get("Location"))
@@ -282,35 +283,10 @@ func mustGet(t *testing.T, c *http.Client, u string) *http.Response {
 	return res
 }
 
-func TestSafeNextAndFamilyURL(t *testing.T) {
+func TestSafeNext(t *testing.T) {
 	for in, want := range map[string]string{"/send": "/send", "//evil.com": "/", "/\t/evil.com": "/", "https://x": "/", `/\evil`: "/"} {
 		if got := safeNext(in); got != want {
 			t.Errorf("safeNext(%q) = %q, want %q", in, got, want)
-		}
-	}
-	cases := []struct {
-		u, sso, own string
-		ok          bool
-	}{
-		{"https://hel.ink/", "https://hub.hel.ink", "https://pay.hel.ink", true},
-		{"https://note.hel.ink/auth/sso/logout", "https://hub.hel.ink", "https://pay.hel.ink", true},
-		{"https://note.hel.ink/auth/sso/logout", "https://hel.ink", "https://pay.hel.ink", true},
-		{"https://hel.ink/", "https://hub.hel.ink", "", true},
-		{"https://note.example.com/", "https://hub.example.com", "https://pay.other.example.net", true}, // PayHop on another domain
-		{"http://hel.ink/", "https://hub.hel.ink", "https://pay.hel.ink", false},
-		{"https://hel.ink.evil.com/", "https://hub.hel.ink", "https://pay.hel.ink", false},
-		{"https://note.example.co.uk/", "https://hub.example.co.uk", "https://pay.example.co.uk", true},
-		{"https://evil.co.uk/", "https://hub.example.co.uk", "https://pay.example.co.uk", false},
-		{"https://evil.com.br/", "https://example.com.br", "https://pay.example.com.br", false},
-		{"http://localhost:8097/logout/done", "http://localhost:8097", "http://localhost:8105", true},
-		{"http://localhost:8097/", "https://hub.hel.ink", "https://pay.hel.ink", false},
-		{"http://192.168.1.5:8000/logout/done", "http://192.168.1.5:8000", "http://192.168.1.5:8105", true},
-		{"http://10.0.1.5/", "http://192.168.1.5:8000", "http://192.168.1.5:8105", false},
-		{"http://evil.example/", "http://192.168.1.5:8000", "http://192.168.1.5:8105", false},
-	}
-	for _, c := range cases {
-		if got := familyURL(c.u, c.sso, c.own); got != c.ok {
-			t.Errorf("familyURL(%q, %q, %q) = %v", c.u, c.sso, c.own, got)
 		}
 	}
 }

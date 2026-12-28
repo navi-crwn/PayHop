@@ -3,7 +3,6 @@ package app
 import (
 	"crypto/hmac"
 	"log"
-	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -321,60 +320,61 @@ func (a *App) endSession(w http.ResponseWriter, r *http.Request) {
 }
 
 // ssoLogout is this app's step in the hub's chained logout: end the session
-// here, then go on to ?next=, but only to an https address on the hub's own
-// domain (hub.hel.ink -> hel.ink and its subdomains). Plain http only when the
-// hub itself has no https (localhost, or a computer in the home network).
+// here, then go on to ?next=, when that is an address of the family.
 func (a *App) ssoLogout(w http.ResponseWriter, r *http.Request) {
 	a.endSession(w, r)
 	next := "/"
-	if n := r.URL.Query().Get("next"); familyURL(n, a.cfg.SSOURL, a.cfg.BaseURL) {
+	if n := r.URL.Query().Get("next"); a.familyURL(n) {
 		next = n
 	}
 	http.Redirect(w, r, next, http.StatusSeeOther)
 }
 
-func familyURL(u, sso, own string) bool {
-	if u == "" || sso == "" {
+// familyURL says whether u belongs to this installation: the hub, this app, or an app the hub lists (also one that is
+// hidden or off, it may still hold a session). Not "everything below the hub's domain": for hub.example.co.uk
+// that would be a guess, and co.uk is everybody's. Only the public family, whose domain is known, goes by the domain.
+func (a *App) familyURL(u string) bool {
+	if !a.cfg.SSOEnabled() {
 		return false
 	}
 	t, err := url.Parse(u)
-	h, err2 := url.Parse(sso)
-	if err != nil || err2 != nil || t.Host == "" || t.User != nil {
+	if err != nil || t.User != nil || webOrigin(u) == "" {
 		return false
 	}
-	local := func(host string) bool { return host == "localhost" || host == "127.0.0.1" || host == "::1" }
-	if t.Scheme != "https" && !(t.Scheme == "http" && h.Scheme == "http") {
-		return false
+	host := strings.ToLower(t.Hostname())
+	if !a.cfg.ownHub() {
+		return t.Scheme == "https" && (host == "hel.ink" || strings.HasSuffix(host, ".hel.ink"))
 	}
-	base := h.Hostname()
-	if local(base) {
-		return local(t.Hostname())
+	if h, err := url.Parse(a.cfg.SSOURL); err == nil && isLocalHost(h.Hostname()) && isLocalHost(host) {
+		return true // everything on one computer: localhost, 127.0.0.1 and ::1 are the same place
 	}
-	if net.ParseIP(base) != nil { // a hub at a bare address in the home network: only that computer
-		return t.Hostname() == base
+	to := webOrigin(u)
+	if to == webOrigin(a.cfg.SSOURL) || to == webOrigin(a.cfg.BaseURL) {
+		return true
 	}
-	if o, err := url.Parse(own); err == nil && sharedDomain(base, o.Hostname()) != "" {
-		base = sharedDomain(base, o.Hostname())
-	} else if parts := strings.Split(base, "."); len(parts) > 2 {
-		base = strings.Join(parts[len(parts)-2:], ".")
+	for _, app := range a.hubAppsNow() {
+		if to == webOrigin(app.URL) {
+			return true
+		}
 	}
-	host := t.Hostname()
-	return host == base || strings.HasSuffix(host, "."+base)
+	return false
 }
 
-// sharedDomain is what two host names have in common at the end: example.co.uk for hub.example.co.uk and
-// pay.example.co.uk. Taking the last two parts of the hub alone would give co.uk, which is everybody's. Empty when it
-// is less than two parts.
-func sharedDomain(a, b string) string {
-	x, y := strings.Split(a, "."), strings.Split(b, ".")
-	n := 0
-	for n < len(x) && n < len(y) && x[len(x)-1-n] == y[len(y)-1-n] {
-		n++
-	}
-	if n < 2 {
+func isLocalHost(host string) bool {
+	return host == "localhost" || host == "127.0.0.1" || host == "::1"
+}
+
+// webOrigin is scheme, host and port of an http(s) address, written one way; empty when u is not one.
+func webOrigin(u string) string {
+	p, err := url.Parse(u)
+	if err != nil || (p.Scheme != "http" && p.Scheme != "https") || p.Hostname() == "" {
 		return ""
 	}
-	return strings.Join(x[len(x)-n:], ".")
+	port := p.Port()
+	if port == "" {
+		port = map[string]string{"http": "80", "https": "443"}[p.Scheme]
+	}
+	return p.Scheme + "://" + strings.ToLower(p.Hostname()) + ":" + port
 }
 
 func clip(s string, n int) string {
