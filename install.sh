@@ -463,6 +463,10 @@ exec ./bin/payhop
 START
   chmod +x start.sh
   if [ "$RUN" = docker ]; then
+    # The image runs as a user of its own, who may not write into the data folder made here, and then the server stops
+    # at once. So it runs as the owner of the database, or of the folder when there is none yet.
+    OWN="$DATA"; [ -f "$DATA/payhop.db" ] && OWN="$DATA/payhop.db"
+    RUN_AS="$(stat -c '%u:%g' "$OWN" 2>/dev/null || stat -f '%u:%g' "$OWN")"
     cat >compose.local.yml <<COMPOSE
 # Written by install.sh. Start: docker compose -f compose.local.yml up -d --build
 services:
@@ -472,6 +476,7 @@ services:
       args:
         VERSION: "$VERSION"
     restart: unless-stopped
+    user: "$RUN_AS"
     ports:
       - "127.0.0.1:$PORT:8080"
     env_file: .env
@@ -529,6 +534,10 @@ case "$RUN" in
   none)       say "  ${B}Start it:${Z}   cd $DIR && ./start.sh   ${D}(or run bin/payhop with the variables in .env)${Z}" ;;
 esac
 say "  ${B}Open it:${Z}    $URL"
+if [ -z "$(get_env .env PAYHOP_PROFILE_KEY 2>/dev/null)" ]; then
+  say "  ${B}Saving methods and bills${Z} stays off until PAYHOP_PROFILE_KEY is set in .env: make the key once with"
+  say "    openssl rand -base64 32     and keep a copy of it somewhere safe (docs/DEPLOY.md, section 4a, says why)."
+fi
 hub_closing
 say ""
 say "  ${B}On the internet:${Z} put nginx or Caddy in front for HTTPS (a ready example is in deploy/), then set the address with https:// in .env."

@@ -97,3 +97,8 @@ test('split offers QRIS for rupiah, PromptPay for baht and VietQR for dong', asy
   for (const c of curs) assert.ok(methods.some((m) => formats[m].currencies.includes(c)), c + ' has at least one QR method in Split');
   assert.ok(methods.includes('qris') && curs.includes('IDR'));
 });
+
+test('the Docker image has every language file, not only the English one', () => {
+  assert.match(rd('Dockerfile'), /^COPY web\/src\/lib\/i18n\/\*\.json web\/src\/lib\/i18n\/$/m);
+  assert.match(rd('install.sh'), /user: "\$RUN_AS"/, 'and it may write into the data folder');
+});
