@@ -53,6 +53,17 @@ test('one PNG with every code: a title, then one card per person', async () => {
   assert.equal(drawn.filter((d) => String(d).startsWith('card@')).length, 2, 'two cards stacked');
 });
 
+test('the title of the picture with every code keeps the total, however long the name is', async () => {
+  const drawn = [];
+  globalThis.document = { createElement: () => {
+    const g = { font: '', fillRect() {}, measureText: (s) => ({ width: s.length * 13 }), fillText: (s) => drawn.push(s), drawImage() {} };
+    return { width: 0, height: 0, getContext: () => g, toBlob: (cb) => cb(new Blob(['png'])) };
+  } };
+  await qrSheetPng('Pay Wolfeschlegelsteinhausenbergerdorff back · total $12,345,678.90', [{ text: 'x', t: { name: 'B', amount: '$1', scheme: 'PayPal.me', made: 'm', check: 'c' } }]);
+  delete globalThis.document;
+  assert.ok(drawn.some((s) => s.includes('$12,345,678.90')), JSON.stringify(drawn));
+});
+
 test('Split shows every person\'s code at once and offers copy, share and download', () => {
   assert.ok(split.includes('{#each ready as x (x.p.id)}'), 'one card per person in a list');
   assert.ok(!split.includes('pick = p.id'), 'no more one-at-a-time "QR" buttons');

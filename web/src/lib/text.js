@@ -6,10 +6,8 @@ export function graphemes(s) {
   return Array.from(s); // code points: still never half of a surrogate pair
 }
 
-/** The longest start of `s` that fits (fits(text) is true), cut on whole characters, with an ellipsis when something was dropped. */
-export function clipToFit(s, fits, min = 4) {
-  if (fits(s)) return s;
-  const g = graphemes(s);
-  while (g.length > min && !fits(g.join('') + '…')) g.pop();
-  return g.join('') + '…';
+/** A name as part of a file name: letters of any alphabet and digits, Latin ones without their accents ("Nguyễn Văn Đức" -> "nguyen-van-duc"). */
+export function fileSlug(s, other) {
+  const plain = s.normalize('NFKD').replace(/(\p{Script=Latin})[\u0300-\u036f]+/gu, '$1').replace(/đ/g, 'd').replace(/Đ/g, 'D').normalize('NFC');
+  return Array.from(plain.replace(/[^\p{L}\p{M}\p{N}_-]+/gu, '-').toLowerCase()).slice(0, 32).join('').replace(/^-+|-+$/g, '') || other;
 }

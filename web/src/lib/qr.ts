@@ -1,5 +1,5 @@
 import qrcode from 'qrcode-generator';
-import { clipToFit, graphemes } from './text.js';
+import { graphemes } from './text.js';
 import { HopPayError } from './pay/hop-pay.js';
 
 /** What the largest QR code holds at error correction M. A long name and message in emoji can be more than that. */
@@ -76,6 +76,27 @@ export function wrapLines(s: string, fits: (x: string) => boolean): string[] {
   return out;
 }
 
+/** `parts` with a dot between them, on as few lines as they fit on. A line ends between two parts; one that is wider than the picture by itself is broken like any text. */
+export function joinLines(parts: string[], fits: (x: string) => boolean): string[] {
+  const out: string[] = [];
+  let line = '';
+  for (const p of parts.filter(Boolean)) {
+    const next = line ? line + '  ·  ' + p : p;
+    if (fits(next)) {
+      line = next;
+      continue;
+    }
+    if (line) out.push(line);
+    const own = fits(p) ? [p] : wrapLines(p, fits);
+    line = own.pop() ?? '';
+    out.push(...own);
+  }
+  if (line) out.push(line);
+  return out;
+}
+
+const FACE = 'px Inter, system-ui, sans-serif';
+
 const toPng = (cv: HTMLCanvasElement): Promise<Blob> => new Promise((resolve, reject) => cv.toBlob((b) => (b ? resolve(b) : reject(new Error('png'))), 'image/png'));
 
 /** The PNG people share: the code, then the receiver name and amount PRINTED under it. */
@@ -89,17 +110,20 @@ export function qrPng(text: string, t: PngText): Promise<Blob> {
  */
 export function qrSheetPng(title: string, cards: { text: string; t: PngText }[]): Promise<Blob> {
   const parts = cards.map((c) => qrCanvas(c.text, c.t));
-  const W = Math.max(380, ...parts.map((p) => p.width)), head = 56, gap = 16;
+  const W = Math.max(380, ...parts.map((p) => p.width)), gap = 16;
   const cv = document.createElement('canvas');
+  const g = cv.getContext('2d')!;
+  g.font = '700 22' + FACE;
+  const lines = wrapLines(title, (s: string) => g.measureText(s).width <= W - 32);
+  const head = 28 + lines.length * 28;
   cv.width = W;
   cv.height = head + parts.reduce((h, p) => h + p.height + gap, 0);
-  const g = cv.getContext('2d')!;
   g.fillStyle = '#fff';
   g.fillRect(0, 0, cv.width, cv.height);
   g.textAlign = 'center';
   g.fillStyle = '#12141a';
-  g.font = '700 22px Inter, system-ui, sans-serif';
-  g.fillText(clipToFit(title, (s: string) => g.measureText(s).width <= W - 32), W / 2, 36);
+  g.font = '700 22' + FACE;
+  lines.forEach((l, i) => g.fillText(l, W / 2, 36 + i * 28));
   let y = head;
   for (const p of parts) {
     g.drawImage(p, Math.round((W - p.width) / 2), y);
@@ -113,16 +137,20 @@ function qrCanvas(text: string, t: PngText): HTMLCanvasElement {
   const cell = 8,
     pad = 4 * cell,
     side = q.n * cell + pad * 2,
-    capH = 110,
     W = Math.max(side, 380);
   const cv = document.createElement('canvas');
   const g = cv.getContext('2d')!;
+  const fits = (s: string) => g.measureText(s).width <= W - 32;
   // a sample carries its marker in a band above the code, wrapped to the width
-  let band: string[] = [];
-  if (t.sample) {
-    g.font = '700 18px Inter, system-ui, sans-serif';
-    band = wrapLines(t.sample, (s: string) => g.measureText(s).width <= W - 32);
-  }
+  g.font = '700 18' + FACE;
+  const band = t.sample ? wrapLines(t.sample, fits) : [];
+  // The lines under the code. Whoever gets the picture reads there who and how much, so nothing is cut: what does not
+  // fit on one line goes on the next, and the picture grows.
+  g.font = '700 24' + FACE;
+  const name = wrapLines(t.name, fits);
+  g.font = '500 17' + FACE;
+  const small = [joinLines([t.amount, t.scheme, t.made], fits), wrapLines(t.check, fits)];
+  const capH = 26 + (name.length - 1) * 30 + small.reduce((h, ls) => h + 6 + ls.length * 24, 0) + 24;
   const bandH = band.length ? band.length * 24 + 20 : 0,
     H = bandH + side + capH;
   cv.width = W;
@@ -134,21 +162,23 @@ function qrCanvas(text: string, t: PngText): HTMLCanvasElement {
     g.fillStyle = '#b91c1c';
     g.fillRect(0, 0, W, bandH);
     g.fillStyle = '#fff';
-    g.font = '700 18px Inter, system-ui, sans-serif';
+    g.font = '700 18' + FACE;
     band.forEach((line, i) => g.fillText(line, W / 2, 10 + 18 + i * 24));
   }
   g.fillStyle = '#000';
   const ox = Math.round((W - side) / 2) + pad;
   const oy = bandH + pad;
   for (let r = 0; r < q.n; r++) for (let c = 0; c < q.n; c++) if (q.isDark(r, c)) g.fillRect(ox + c * cell, oy + r * cell, cell, cell);
-  const top = bandH + side;
+  let y = bandH + side + 26;
   g.fillStyle = '#12141a';
-  g.font = '700 24px Inter, system-ui, sans-serif';
-  const name = clipToFit(t.name, (s: string) => g.measureText(s).width <= W - 32);
-  g.fillText(name, W / 2, top + 26);
+  g.font = '700 24' + FACE;
+  name.forEach((l, i) => g.fillText(l, W / 2, y + i * 30));
+  y += (name.length - 1) * 30;
   g.fillStyle = '#566074';
-  g.font = '500 17px Inter, system-ui, sans-serif';
-  g.fillText((t.amount ? t.amount + '  ·  ' : '') + t.scheme + '  ·  ' + t.made, W / 2, top + 56);
-  g.fillText(t.check, W / 2, top + 84);
+  g.font = '500 17' + FACE;
+  for (const ls of small) {
+    y += 6;
+    for (const l of ls) g.fillText(l, W / 2, (y += 24));
+  }
   return cv;
 }
