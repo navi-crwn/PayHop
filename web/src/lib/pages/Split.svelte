@@ -89,8 +89,9 @@
       restored = true;
     }
   }
+  // the example bill is never kept: it stays a sample until the person changes it
   $effect(() => {
-    if (keep) saveDraft(store, { people, items, tax, tip, currency, payerId, roundTo, method });
+    if (keep && !exampleOn) saveDraft(store, { people, items, tax, tip, currency, payerId, roundTo, method });
   });
   function toggleKeep(e: Event) {
     keep = (e.currentTarget as HTMLInputElement).checked;
@@ -356,7 +357,8 @@
         <h2>{t('split.people')}</h2>
         <div class="people" id="people">
           {#each people as p (p.id)}
-            <span class="person">{p.name}<button type="button" aria-label={t('split.remove', { name: p.name })} onclick={() => removePerson(p)}>&times;</button></span>
+            <!-- the last person cannot be removed (someone paid the bill), so there is no button that would do nothing -->
+            <span class="person">{p.name}{#if people.length > 1}<button type="button" aria-label={t('split.remove', { name: p.name })} onclick={() => removePerson(p)}>&times;</button>{/if}</span>
           {/each}
         </div>
         <form class="row" style="margin-top:14px;align-items:flex-end" onsubmit={(e) => { e.preventDefault(); addPerson(); }}>
@@ -429,7 +431,7 @@
       <div class="card" aria-live="polite">
         <h2>{t('split.owes')}</h2>
         {#if !calc}
-          <p class="hint" id="result">{parsed.some((p) => p.err) || pctBad ?t('split.fix_items') : t('split.empty')}</p>
+          <p class="hint" id="result">{parsed.some((p) => p.err) || pctBad ? t('split.fix_items') : people.length && items.some((i) => i.orphan) ? t('split.fix_shares') : t('split.empty')}</p>
         {:else}
           <div id="result">
             {#each calc.people as p (p.id)}
