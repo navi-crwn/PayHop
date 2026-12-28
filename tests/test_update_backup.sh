@@ -74,7 +74,7 @@ check "docker, no PAYHOP_DB and a relative folder: copies that file" "$([ "$(cat
 
 # joining a hub with install.sh: the copy comes first, and the hub is written to .env only after it
 join() {
-  fresh; cp "$root/install.sh" "$tmp/w/app/"; printf '%s\n' "$1" >"$tmp/w/app/.env"
+  fresh; cp "$root/install.sh" "$tmp/w/app/"; stub sqlite3 'case "$2" in .backup*) echo copy >"$(echo "$2" | cut -d"'"'"'" -f2)";; *) echo ok;; esac'; printf '%s\n' "$1" >"$tmp/w/app/.env"
   printf '#!/bin/sh\necho go version go1.99.0 linux/amd64\n' >"$tmp/w/bin/go"; printf '#!/bin/sh\necho v24.0.0\n' >"$tmp/w/bin/node"; chmod +x "$tmp/w/bin/go" "$tmp/w/bin/node"
   rc=0; (cd "$tmp/w/app" && PATH="$tmp/w/bin:$PATH" bash ./install.sh -y --dir "$tmp/w/app" --port 18874 --run none --hub existing --hub-url https://hub.example.test --hub-secret 0123456789012345678901234567890123456789 --no-star "${@:2}" </dev/null) >"$tmp/log" 2>&1 || rc=$?
 }
