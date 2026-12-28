@@ -76,6 +76,26 @@ installed; printf 'services:\n    ports:\n      - "127.0.0.1:18951:8080"\n    vo
 sed -i.bak -e 's#^PAYHOP_ADDR=.*#PAYHOP_ADDR=:8080#' -e 's#^PAYHOP_DB=.*#PAYHOP_DB=/data/payhop.db#' "$tmp/app/.env"; stub docker :; again
 check "docker: stays docker, on its port and with its folder" "$([ "$rc" = 0 ] && has PAYHOP_ADDR=:8080 && grep -q '127.0.0.1:18951:8080' "$tmp/app/compose.local.yml" && is grep -q "$tmp/store:/data" "$tmp/app/compose.local.yml" || echo 0)"
 
+# PayHop still runs while install.sh is run again: the old program must not answer for the new one
+installed; mkdir "$tmp/old"; echo ok >"$tmp/old/healthz"
+python3 -m http.server 18931 --bind 127.0.0.1 --directory "$tmp/old" >/dev/null 2>&1 & old=$!
+for i in 1 2 3 4 5 6 7 8 9 10; do if (exec 3<>/dev/tcp/127.0.0.1/18931) 2>/dev/null; then break; fi; sleep 0.3; done
+again
+check "PayHop runs: the new program is tried on another port, and it says that the old one still runs" "$([ "$rc" = 0 ] && grep -q '127.0.0.1:18932/healthz' "$tmp/asked" && ! grep -q ':18931/healthz' "$tmp/asked" && grep -q 'Port 18931 is taken.*old program' "$tmp/log" && is has PAYHOP_ADDR=0.0.0.0:18931 || echo 0)"
+printf '#!/bin/sh\necho broken; exit 1\n' >"$tmp/app/bin/payhop"; again
+check "PayHop runs, and the new program does not start: says so" "$([ "$rc" != 0 ] && is grep -q 'It did not answer' "$tmp/log" || echo 0)"
+kill "$old"; wait "$old" 2>/dev/null || true
+
+# lines to copy, in a folder with a space
+for way in foreground systemd docker; do
+  installed; stub docker :; mkdir -p "$tmp/my apps"; rm -rf "$tmp/my apps/pay hop"; mv "$tmp/app" "$tmp/my apps/pay hop"; ln -s "$tmp/my apps/pay hop" "$tmp/app"
+  again --run "$way" --dir "$tmp/my apps/pay hop"
+  line="$(sed -n -e 's/.*Start it:[^ ]* *cd /cd /p' -e 's/^ *sudo cp /cp /p' "$tmp/log")"; line="${line%% &&*}"
+  check "$way, a folder with a space: the line to copy names it whole" "$(eval "set -- $line"; case "$way" in systemd) [ "$#" = 3 ] && [ "$2" = "$tmp/my apps/pay hop/deploy/generated/payhop.service" ];; *) [ "$#" = 2 ] && [ "$2" = "$tmp/my apps/pay hop" ];; esac && echo 1 || echo 0)"
+  if [ "$way" = systemd ]; then check "systemd, a folder with a space: the unit starts the program in it" "$(is grep -qx "ExecStart=\"$tmp/my apps/pay hop/bin/payhop\"" "$tmp/app/deploy/generated/payhop.service")"; fi
+  rm "$tmp/app"
+done
+
 # another way to run: the same database and port
 installed; echo rows >"$tmp/store/payhop.db"; stub docker 'echo "$*" >>"'"$tmp"'/docker"'; again --run docker
 check "from start.sh to docker: the same port and data folder" "$([ "$rc" = 0 ] && has PAYHOP_ADDR=:8080 && has PAYHOP_DB=/data/payhop.db && has PAYHOP_PROFILE_KEY=a2V5 && grep -q '127.0.0.1:18931:8080' "$tmp/app/compose.local.yml" && is grep -q "$tmp/store:/data" "$tmp/app/compose.local.yml" || echo 0)"
@@ -114,7 +134,7 @@ check "docker, installed again after that: the same folder and port" "$([ "$rc" 
 mkdir -p "$tmp/other"; echo rows >"$tmp/other/payhop.db"; again --data "$tmp/other"; gone --purge
 check "docker, another data folder after that: --purge takes that one and leaves the noted one" "$([ ! -e "$tmp/other" ] && [ -f "$tmp/store/payhop.db" ] && echo 1 || echo 0)"
 first --run docker; stub_docker; gone; gone --purge
-check "docker, --purge after a plain uninstall: names the folder and removes the database" "$([ ! -e "$tmp/store" ] && ! grep -q 'not found' "$tmp/log" && echo 1 || echo 0)"
+check "docker, --purge after a plain uninstall: finds and removes the database" "$([ ! -e "$tmp/store/payhop.db" ] && ! grep -q 'not found' "$tmp/log" && echo 1 || echo 0)"
 mkdir -p "$tmp/store"
 
 for o in --port --hub-url; do

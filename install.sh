@@ -124,8 +124,10 @@ star_prompt() {
   say "   ${D}GitHub: $url${Z}"
 }
 
+# q PATH: as it must stand in a command that somebody copies (a folder with a space, a $ ...)
+q() { printf '%q' "$1"; }
 # Run a step, show it, stop with a clear message when it fails.
-step() { local msg="$1"; shift; printf ' %s…%s %s\n' "$D" "$Z" "$msg"; if [ "$DRY" = 1 ]; then say "   (dry run) $*"; return 0; fi; "$@" || die "Step failed: $msg"; }
+step() { local msg="$1"; shift; printf ' %s…%s %s\n' "$D" "$Z" "$msg"; if [ "$DRY" = 1 ]; then say "   (dry run)$(printf ' %q' "$@")"; return 0; fi; "$@" || die "Step failed: $msg"; }
 
 common_usage() {
 cat <<USAGE
@@ -251,10 +253,10 @@ hub_install_new() {
 hub_register() {
   [ -n "$HUB_DIR" ] || return 0
   local here; here="$(pwd)"
-  if [ "$DRY" = 1 ]; then say "   (dry run) cd $HUB_DIR && $PHP_BIN artisan hop:app-add $HOP_SLUG --url $URL --dir $here --port $PORT --print-secret"; return 0; fi
+  if [ "$DRY" = 1 ]; then say "   (dry run) cd $(q "$HUB_DIR") && $(q "$PHP_BIN") artisan hop:app-add $HOP_SLUG --url $(q "$URL") --dir $(q "$here") --port $PORT --print-secret"; return 0; fi
   have "$PHP_BIN" || die "PHP ($PHP_BIN) is needed to add $APP to the hub in $HUB_DIR."
   (cd "$HUB_DIR" && "$PHP_BIN" artisan list --raw 2>/dev/null | grep -q '^hop:app-add ') \
-    || die "The hub in $HUB_DIR is too old to add apps by itself. Update it first:  cd $HUB_DIR && ./update.sh   (then run this again)"
+    || die "The hub in $HUB_DIR is too old to add apps by itself. Update it first:  cd $(q "$HUB_DIR") && ./update.sh   (then run this again)"
   local s
   s="$(cd "$HUB_DIR" && "$PHP_BIN" artisan hop:app-add "$HOP_SLUG" --url "$URL" --dir "$here" --port "$PORT" --print-secret)" \
     || die "Could not add $APP to the hub in $HUB_DIR (see above)."
@@ -301,13 +303,13 @@ hub_db_to_env() {
 }
 hub_closing() {
   if [ -n "$HUB_DIR" ]; then
-    say "  ${B}Start the hub and every app:${Z}  $HUB_DIR/start-all.sh     (sign in at $HUB_URL${ADMIN:+ with $ADMIN}, then open $APP)"
+    say "  ${B}Start the hub and every app:${Z}  $(q "$HUB_DIR/start-all.sh")     (sign in at $HUB_URL${ADMIN:+ with $ADMIN}, then open $APP)"
   else
     say "  ${B}At the hub ($HUB_URL):${Z} $APP must be added there once, if that is not done yet: the hub's Admin → Apps page, or on the hub's computer:"
     say "    php artisan hop:app-add $HOP_SLUG --url $URL"
   fi
   say "  ${B}Admin tools:${Z} $APP is managed (users, reports, settings) in Imperium, the HOP admin panel."
-  if [ -n "$HUB_DIR" ]; then say "    Install it with:  $HUB_DIR/install-family.sh --add imperium"; else say "    See https://github.com/navi-crwn/Imperium"; fi
+  if [ -n "$HUB_DIR" ]; then say "    Install it with:  $(q "$HUB_DIR/install-family.sh") --add imperium"; else say "    See https://github.com/navi-crwn/Imperium"; fi
 }
 # HUB=new (or --apps): offer the family checklist to install more HOP apps next to this one.
 hub_offer_family() {
@@ -316,12 +318,12 @@ hub_offer_family() {
   [ "$YES" = 1 ] && f+=(--yes); [ "$DRY" = 1 ] && f+=(--dry-run)
   if [ "$APPS_SET" = 1 ]; then
     hdr "More HOP apps"
-    bash "$HUB_DIR/install-family.sh" "${f[@]}" --apps "$APPS" || warn "Not every app was installed (see above): $HUB_DIR/install-family.sh --add APP"
+    bash "$HUB_DIR/install-family.sh" "${f[@]}" --apps "$APPS" || warn "Not every app was installed (see above): $(q "$HUB_DIR/install-family.sh") --add APP"
   elif [ "$HUB" = new ] && [ "$YES" = 0 ] && [ "$INTERACTIVE" = 1 ]; then
     if confirm "Install other HOP apps next to $APP now? (you get a checklist)" n; then
-      bash "$HUB_DIR/install-family.sh" "${f[@]}" || warn "Not every app was installed (see above): $HUB_DIR/install-family.sh --add APP"
+      bash "$HUB_DIR/install-family.sh" "${f[@]}" || warn "Not every app was installed (see above): $(q "$HUB_DIR/install-family.sh") --add APP"
     else
-      say "  ${D}Later: $HUB_DIR/install-family.sh --add APP${Z}"
+      say "  ${D}Later: $(q "$HUB_DIR/install-family.sh") --add APP${Z}"
     fi
   fi
 }
@@ -437,7 +439,7 @@ fi
 PORT_SUGGEST="$(free_port 8105)"
 ask PORT "Port?" "$PORT_SUGGEST"
 case "$PORT" in ''|*[!0-9]*) die "Port must be a number" ;; esac
-port_free "$PORT" || warn "Port $PORT is in use right now; pick another with --port if the self-test fails."
+port_free "$PORT" || [ "$PORT" = "$OLD_PORT" ] || warn "Port $PORT is in use right now; pick another with --port."
 if [ -z "$URL" ] && [ -f "$DIR/.env" ]; then URL="$(get_env "$DIR/.env" PAYHOP_BASE_URL)"; [ "$URL" = "http://localhost:$OLD_PORT" ] && URL="http://localhost:$PORT"; [ -n "$URL" ] && say "  ${D}Keeping the address from the existing .env: $URL${Z}"; fi
 ask URL "Public address of PayHop (https://... if it will be on the internet)?" "http://localhost:$PORT"
 URL="${URL%/}"
@@ -555,7 +557,7 @@ START
   if [ "$RUN" = docker ]; then
     # The image runs as a user of its own, who may not write into the data folder made here, and then the server stops
     # at once. So it runs as the owner of the database, or of the folder when there is none yet.
-    OWN="$DATA"; [ -f "$DATA/payhop.db" ] && OWN="$DATA/payhop.db"
+    OWN="$DATA"; [ -f "$DATA/$DBNAME" ] && OWN="$DATA/$DBNAME"
     RUN_AS="$(stat -c '%u:%g' "$OWN" 2>/dev/null || stat -f '%u:%g' "$OWN")"
     cat >compose.local.yml <<COMPOSE
 # Written by install.sh. Start: docker compose -f compose.local.yml up -d --build
@@ -577,6 +579,7 @@ COMPOSE
   fi
   if [ "$RUN" = systemd ]; then
     mkdir -p deploy/generated
+    UD="${DIR//%/%%}"   # a % has a meaning of its own in a unit
     cat >deploy/generated/payhop.service <<UNIT
 [Unit]
 Description=PayHop
@@ -585,9 +588,9 @@ Wants=network-online.target
 
 [Service]
 User=$(id -un)
-WorkingDirectory=$DIR
-EnvironmentFile=$DIR/.env
-ExecStart=$DIR/bin/payhop
+WorkingDirectory=$UD
+EnvironmentFile=$UD/.env
+ExecStart="$UD/bin/payhop"
 Restart=on-failure
 NoNewPrivileges=true
 ProtectSystem=full
@@ -603,25 +606,32 @@ fi
 # --- 8. Self-test: start it, ask it, stop it ---------------------------------------------
 if [ "$DRY" = 0 ] && [ "$RUN" != docker ] && have curl; then
   hdr "Self-test"
-  ( set -a; . ./.env; set +a; exec ./bin/payhop ) >/tmp/payhop-selftest.log 2>&1 &
+  # What already listens on the port, most likely the PayHop from before, would answer for the new program. Then the
+  # new one is tried on a free port next to it.
+  TESTPORT="$PORT"; TAKEN=0
+  if ! port_free "$PORT" || (exec 3<>"/dev/tcp/127.0.0.1/$PORT") 2>/dev/null; then TAKEN=1; TESTPORT="$(free_port "$((PORT + 1))")"; fi
+  ( set -a; . ./.env; [ "$TAKEN" = 0 ] || PAYHOP_ADDR="127.0.0.1:$TESTPORT"; set +a; exec ./bin/payhop ) >/tmp/payhop-selftest.log 2>&1 &
   TESTPID=$!
   UP=0; for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
-    if curl -fsS "http://127.0.0.1:$PORT/healthz" >/dev/null 2>&1; then UP=1; break; fi
     kill -0 "$TESTPID" 2>/dev/null || break
+    if curl -fsS "http://127.0.0.1:$TESTPORT/healthz" >/dev/null 2>&1 && kill -0 "$TESTPID" 2>/dev/null; then UP=1; break; fi
     sleep 1
   done
   kill "$TESTPID" 2>/dev/null || true; wait "$TESTPID" 2>/dev/null || true
-  if [ "$UP" = 1 ]; then ok "PayHop started and answered on port $PORT"; else bad "It did not answer. Log: /tmp/payhop-selftest.log"; tail -5 /tmp/payhop-selftest.log >&2; exit 1; fi
+  if [ "$UP" = 1 ]; then ok "The new PayHop started and answered on port $TESTPORT"; else bad "It did not answer. Log: /tmp/payhop-selftest.log"; tail -5 /tmp/payhop-selftest.log >&2; exit 1; fi
+  if [ "$TAKEN" = 1 ]; then
+    warn "Port $PORT is taken. If that is the PayHop from before: it goes on with the old program until you stop it and start it again (see below). If it is another program, run this again with --port."
+  fi
 fi
 
 hdr "Done"
 if [ "$DRY" = 1 ]; then ok "Dry run finished: nothing was installed"; else ok "PayHop is installed in $DIR"; fi
 say ""
 case "$RUN" in
-  foreground) say "  ${B}Start it:${Z}   cd $DIR && ./start.sh" ;;
-  systemd)    say "  ${B}Run it as a service:${Z}"; say "    sudo cp $DIR/deploy/generated/payhop.service /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now payhop" ;;
-  docker)     say "  ${B}Start it:${Z}   cd $DIR && docker compose -f compose.local.yml up -d --build" ;;
-  none)       say "  ${B}Start it:${Z}   cd $DIR && ./start.sh   ${D}(or run bin/payhop with the variables in .env)${Z}" ;;
+  foreground) say "  ${B}Start it:${Z}   cd $(q "$DIR") && ./start.sh" ;;
+  systemd)    say "  ${B}Run it as a service:${Z}"; say "    sudo cp $(q "$DIR/deploy/generated/payhop.service") /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable payhop && sudo systemctl restart payhop" ;;
+  docker)     say "  ${B}Start it:${Z}   cd $(q "$DIR") && docker compose -f compose.local.yml up -d --build" ;;
+  none)       say "  ${B}Start it:${Z}   cd $(q "$DIR") && ./start.sh   ${D}(or run bin/payhop with the variables in .env)${Z}" ;;
 esac
 say "  ${B}Open it:${Z}    $URL"
 if [ -z "$(get_env .env PAYHOP_PROFILE_KEY 2>/dev/null)" ]; then
