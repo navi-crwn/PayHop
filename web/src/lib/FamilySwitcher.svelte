@@ -4,7 +4,7 @@
      Signed in, the family list lives in the dashboard sidebar instead, so App.svelte does not draw this. */
   import { i18n } from './i18n/index.svelte';
   import { account } from './account.svelte';
-  import { FAMILY, familyHref } from './family';
+  import { familyList, familyHref } from './family';
   import Icon from './Icon.svelte';
 
   let box = $state<HTMLDetailsElement>();
@@ -41,7 +41,7 @@
 <details class="family-switcher" bind:this={box}>
   <summary class="btn btn--sm btn--outline btn--icon" aria-label={i18n.t('side.family')} title={i18n.t('side.family')}><Icon name="grid" /></summary>
   <nav aria-label={i18n.t('side.family')}>
-    {#each FAMILY as f}
+    {#each familyList(account.family) as f}
       <a href={familyHref(f, signedIn, account.hubUrl)} rel="noopener" data-app={f.slug}><img src={f.mark} alt="" width="28" height="28">{f.name}</a>
     {/each}
   </nav>

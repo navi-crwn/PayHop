@@ -109,13 +109,21 @@ test('VietQR: the name in the code is plain ASCII, the displayed name stays as t
   assert.ok(r.warnings.includes('name_ascii'));
   assert.ok(!vn().warnings.includes('name_ascii'));
   throwsCode(() => vn({ name: '张伟' }), 'bad_name', 'name');
-  throwsCode(() => vn({ name: 'A'.repeat(26) }), 'too_long', 'name');
+  // a longer name: the code holds its first 25 letters and says so, the card shows all of it
+  const long = vn({ name: 'Công ty TNHH Thương mại Dịch vụ An Bình' });
+  assert.equal(H.parseEmv(long.payload)['59'], 'Cong ty TNHH Thuong mai D');
+  assert.equal(long.display.receiverName, 'Công ty TNHH Thương mại Dịch vụ An Bình');
+  assert.ok(long.warnings.includes('name_cut') && long.warnings.includes('name_ascii'));
+  assert.ok(!vn({ name: 'A'.repeat(25) }).warnings.includes('name_cut'));
+  // a virtual account has letters; letters alone are a name in the wrong field
+  assert.equal(H.parseEmv(vn({ account: 'VQRQ0001abcd2' }).payload)['38']['01'], '0006970436' + '0113VQRQ0001abcd2');
+  for (const account of ['NGUYENVANA', 'A1/2', '1'.repeat(20)]) throwsCode(() => vn({ account }), 'bad_account', 'account');
   throwsCode(() => vn({ name: '' }), 'receiver_name_required');
 });
 
 test('VietQR: BIN and account number validation', () => {
   for (const bin of ['', '97043', '9704366', 'abcdef', '97 0436']) throwsCode(() => vn({ bin }), 'bad_bin', 'bin');
-  for (const account of ['', 'abc', '1'.repeat(20), '12 34x']) throwsCode(() => vn({ account }), 'bad_account', 'account');
+  for (const account of ['', 'abc', '1'.repeat(20), '12/34x']) throwsCode(() => vn({ account }), 'bad_account', 'account');
   assert.equal(H.parseTlv(H.parseEmv(vn({ account: '0123-4567 89' }).payload)['38']['01'] || '')[1].value, '0123456789');
 });
 

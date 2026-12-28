@@ -3,10 +3,10 @@
   import { i18n } from '../i18n/index.svelte';
   import { account } from '../account.svelte';
   import { BRAND } from '../brand';
-  import { FAMILY, familyHref, tileSrc } from '../family';
+  import { familyList, familyHref, tileSrc } from '../family';
   import Icon from '../Icon.svelte';
 
-  const t = (k: string) => i18n.t(k);
+  const t = (k: string, v?: Record<string, string>) => i18n.t(k, v);
   const FORMATS = [
     ['PayPal.me', 'world', 'paypal'],
     ['Cash App', 'us', 'cashapp'],
@@ -19,7 +19,7 @@
     ['QRIS', 'id', 'qris']
   ];
   const LATER = ['Pix', 'PayNow'];
-  const TILES = FAMILY.filter((f) => f.slug !== 'hub');
+  const TILES = $derived(familyList(account.family).filter((f) => f.slug !== 'hub'));
   const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   let canvas: HTMLCanvasElement | undefined = $state();
@@ -97,9 +97,9 @@
     <article class="box" data-rv data-scene use:reveal style="--i:1"><div class="scene"><div class="sc-name"><div class="nm">Café Ana<s> &lrm;moc.xyz</s></div><span class="chip chip--brand">{t('home.b2_chip')}</span></div></div>
       <h3>{t('home.b2_t')}</h3><p>{t('home.b2_p')}</p></article>
     <article class="box" data-rv data-scene use:reveal style="--i:2"><div class="scene"><div class="sc-split">
-      <div class="br"><span>A</span><div class="track"><i style="--w:100%;--k:0"></i></div><span class="num mono">34.00</span></div>
-      <div class="br"><span>B</span><div class="track"><i style="--w:97%;--k:1"></i></div><span class="num mono">33.00</span></div>
-      <div class="br"><span>C</span><div class="track"><i style="--w:97%;--k:2"></i></div><span class="num mono">33.00</span></div>
+      <div class="br"><span>A</span><div class="track"><i style="--w:100%;--k:0"></i></div><span class="num mono">33.34</span></div>
+      <div class="br"><span>B</span><div class="track"><i style="--w:99%;--k:1"></i></div><span class="num mono">33.33</span></div>
+      <div class="br"><span>C</span><div class="track"><i style="--w:99%;--k:2"></i></div><span class="num mono">33.33</span></div>
       <div class="sum num">= 100.00</div></div></div>
       <h3>{t('home.b3_t')}</h3><p>{t('home.b3_p')}</p></article>
     <article class="box" data-rv data-scene use:reveal style="--i:3"><div class="scene"><div class="sc-net"><span class="node">{t('home.b4_tab')}</span><span class="wire"><i class="dot"></i></span><span class="wall"></span><span class="node">{t('home.b4_server')}</span></div></div>
@@ -109,7 +109,7 @@
       <div class="f x" style="--k:0"><span>{t('home.b5_card')}</span><span>{t('home.b5_never')}</span></div>
       <div class="f x" style="--k:1"><span>CVV</span><span>{t('home.b5_never')}</span></div></div></div>
       <h3>{t('home.b5_t')}</h3><p>{t('home.b5_p')}</p></article>
-    <article class="box" data-rv data-scene use:reveal style="--i:5"><div class="scene"><div class="sc-honest"><div class="dots"><i style="--k:0"></i><i style="--k:1"></i><i style="--k:2"></i><i style="--k:3"></i><i style="--k:4"></i><i style="--k:5"></i></div><span class="cap">{t('home.b6_cap')}</span></div></div>
+    <article class="box" data-rv data-scene use:reveal style="--i:5"><div class="scene"><div class="sc-honest"><div class="dots"><i style="--k:0"></i><i style="--k:1"></i><i style="--k:2"></i><i style="--k:3"></i><i style="--k:4"></i><i style="--k:5"></i></div><span class="cap">{t('home.b6_cap', { n: String(FORMATS.length) })}</span></div></div>
       <h3>{t('home.b6_t')}</h3><p>{t('home.b6_p')}</p></article>
   </div>
 </div></section>
@@ -130,6 +130,7 @@
   <p class="later"><span>{t('home.later')}</span>{#each LATER as l}<span class="chip">{l}</span>{/each}</p>
 </div></section>
 
+{#if TILES.length}
 <section class="blk" style="padding-top:8px"><div class="wrap">
   <div class="sec-head"><h2 class="sec">{t('home.s3_pre')} <em>{t('home.s3_accent')}</em></h2><p class="sec-sub">{t('home.s3_sub')}</p></div>
   <div class="fam">
@@ -142,3 +143,4 @@
     {/each}
   </div>
 </div></section>
+{/if}

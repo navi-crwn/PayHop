@@ -98,3 +98,33 @@ func TestFeedbackHubOnlyTakesHTTPAddresses(t *testing.T) {
 		}
 	}
 }
+
+// Whom to ask about your data is the hub this PayHop is connected to; without one, whoever runs the site.
+func TestPrivacyNamesTheConnectedHub(t *testing.T) {
+	part := func(srv, lang string) string {
+		body := privacyFirstView(t, srv, lang)
+		i := strings.Index(body, `<p id="dataContact">`)
+		if i < 0 {
+			t.Fatalf("%s: no line about whom to ask", lang)
+		}
+		return body[i : i+strings.Index(body[i:], "</p>")]
+	}
+	for hub, link := range map[string]string{
+		"https://hub.example.org": `<a href="https://hub.example.org/contact" rel="noopener">hub.example.org</a>`,
+		"http://127.0.0.1:8617":   `<a href="http://127.0.0.1:8617/contact" rel="noopener">127.0.0.1:8617</a>`,
+		"https://hub.hel.ink":     `<a href="https://hel.ink/contact" rel="noopener">hel.ink</a>`,
+	} {
+		srv := builtAppWith(t, Config{Version: "test", SSOClient: "payhop", SSOURL: hub, SSOSecret: testSecret})
+		for _, lang := range pageLangs {
+			if got := part(srv.URL, lang); !strings.Contains(got, link) || strings.Contains(got, "{hub}") || strings.Count(got, "hel.ink") != strings.Count(link, "hel.ink") {
+				t.Errorf("%s at %s: %s", lang, hub, got)
+			}
+		}
+	}
+	none := builtAppWith(t, Config{Version: "test"})
+	for _, lang := range pageLangs {
+		if got := part(none.URL, lang); strings.Contains(got, "hel.ink") || strings.Contains(got, "{") || strings.Contains(got, "<a ") || len(got) < 40 {
+			t.Errorf("%s without a hub: %s", lang, got)
+		}
+	}
+}

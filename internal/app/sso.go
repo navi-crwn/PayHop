@@ -37,12 +37,41 @@ var recheckAfter = 5 * time.Minute
 // treated as the dashboard (isDashboard) and lands on /dashboard.
 const dashboardPath = "/dashboard"
 
-// isDashboard says whether a local path (with or without a query) is the
+// isDashboard says whether a local path (with or without a query or a #tab) is the
 // signed-in dashboard, under its address or the old /account one.
 func isDashboard(p string) bool {
-	p, _, _ = strings.Cut(p, "?")
+	p, _ = splitPath(p)
 	p = strings.TrimRight(p, "/")
 	return p == dashboardPath || p == "/account"
+}
+
+// dashboardAddress is a dashboard path (isDashboard) under today's address. What follows the path stays: the
+// open tab is in the fragment (/dashboard#history).
+func dashboardAddress(p string) string {
+	_, rest := splitPath(p)
+	return dashboardPath + rest
+}
+
+// splitPath cuts a local address where its query or fragment begins.
+func splitPath(p string) (path, rest string) {
+	if i := strings.IndexAny(p, "?#"); i >= 0 {
+		return p[:i], p[i:]
+	}
+	return p, ""
+}
+
+// withMark adds _rc=1 to the query of a local address, in front of its fragment.
+func withMark(dest string) string {
+	base, frag, hasFrag := strings.Cut(dest, "#")
+	if strings.Contains(base, "?") {
+		base += "&_rc=1"
+	} else {
+		base += "?_rc=1"
+	}
+	if hasFrag {
+		base += "#" + frag
+	}
+	return base
 }
 
 // usedTickets remembers ticket ids until they expire, so each works once.
@@ -99,7 +128,7 @@ func (a *App) ssoStart(w http.ResponseWriter, r *http.Request) {
 		next = dashboardPath
 	}
 	if isDashboard(next) {
-		next = dashboardPath
+		next = dashboardAddress(next)
 	}
 	mark := state + "|" + url.QueryEscape(next)
 	if silent {
@@ -138,7 +167,7 @@ func (a *App) ssoCallback(w http.ResponseWriter, r *http.Request) {
 		a.endSession(w, r)
 		http.SetCookie(w, &http.Cookie{Name: ssoCookie, Path: "/auth/", MaxAge: -1})
 		if isDashboard(next) {
-			http.Redirect(w, r, "/auth/sso?next="+url.QueryEscape(dashboardPath), http.StatusSeeOther)
+			http.Redirect(w, r, "/auth/sso?next="+url.QueryEscape(dashboardAddress(next)), http.StatusSeeOther)
 		} else {
 			http.Redirect(w, r, safeNext(next), http.StatusSeeOther)
 		}
@@ -150,12 +179,16 @@ func (a *App) ssoCallback(w http.ResponseWriter, r *http.Request) {
 		a.authFail(w, r, "invalid")
 		return
 	}
-	// The hub never issues a ticket for an inactive account; refuse one that says otherwise.
+	// The hub never issues a ticket for an inactive account; refuse one that says otherwise, and remember it.
 	if t.Status != "" && t.Status != db.StatusActive {
+		if err := a.db.Suspend(t.Sub, t.Iat); err != nil {
+			log.Printf("sso: %v", err)
+		}
 		a.authFail(w, r, "suspended")
 		return
 	}
-	u, err := a.db.UpsertUser(t.Sub, clip(t.Email, 254), clip(t.Name, 80))
+	// The ticket is the hub's latest word, so an "active" event that never arrived no longer locks anyone out.
+	u, err := a.db.UpsertUser(t.Sub, clip(t.Email, 254), clip(t.Name, 80), t.Status, t.Iat)
 	if err != nil {
 		log.Printf("sso: %v", err)
 		a.authFail(w, r, "failed")
@@ -189,11 +222,7 @@ func (a *App) ssoCallback(w http.ResponseWriter, r *http.Request) {
 	// ?_rc=1 says "you have just been through the hub". If the session is still not readable
 	// when the page asks for it (cookies blocked), the page shows an error instead of going round again.
 	if silent || isDashboard(dest) {
-		if strings.Contains(dest, "?") {
-			dest += "&_rc=1"
-		} else {
-			dest += "?_rc=1"
-		}
+		dest = withMark(dest)
 	}
 	http.Redirect(w, r, dest, http.StatusSeeOther)
 }
@@ -259,15 +288,29 @@ func (a *App) apiMe(w http.ResponseWriter, r *http.Request) {
 		out["signed_in"] = true
 		out["name"] = u.Name
 		out["email"] = u.Email
+		// Whose split bill the browser keeps. With the secret, so that the account cannot be read back from it, and from
+		// the account's number, so that it stays when the address changes.
+		out["mark"] = hashHex(a.cfg.SSOSecret + "|kept in this browser|" + u.Sub)[:16]
+	}
+	// A sign-in that ran out is not a sign-out: what this browser keeps for the account waits for the same person
+	// (web/src/lib/split-draft.js). After a sign-out it is removed. This is the one that came from the hub.
+	if c, err := r.Cookie(sessionCookie); err == nil && c.Value != "" && out["signed_in"] == false {
+		if known, err := a.db.SessionExists(hashHex(c.Value)); err == nil && !known {
+			out["signed_out"] = true
+		}
 	}
 	if a.cfg.SSOEnabled() {
 		out["hub_url"] = a.cfg.SSOURL
-		// Signing out goes through the hub, which walks every app's logout in
-		// turn; return= brings the person back to this app afterwards.
-		out["logout_url"] = a.cfg.SSOURL + "/logout"
-		if a.cfg.BaseURL != "" {
-			out["logout_url"] = a.cfg.SSOURL + "/logout?return=" + url.QueryEscape(a.cfg.BaseURL+"/")
+		if fam := a.family(); fam != nil {
+			out["family"] = fam // the apps of this hub; absent on the public family, whose list the browser app ships
 		}
+		// Signing out ends the session here at once, then goes to the hub, which signs the person out of every app
+		// (by an event that may take a moment); return= brings them back to this app afterwards.
+		hubOut := a.cfg.SSOURL + "/logout"
+		if a.cfg.BaseURL != "" {
+			hubOut += "?return=" + url.QueryEscape(a.cfg.BaseURL+"/")
+		}
+		out["logout_url"] = "/auth/sso/logout?next=" + url.QueryEscape(hubOut)
 	}
 	writeJSON(w, http.StatusOK, out)
 }
@@ -275,8 +318,19 @@ func (a *App) apiMe(w http.ResponseWriter, r *http.Request) {
 // apiLogout ends only this app's session (the hub's chained logout is the
 // normal way out; this is for a stale cookie or a hub that is down).
 func (a *App) apiLogout(w http.ResponseWriter, r *http.Request) {
-	a.endSession(w, r)
+	a.signOut(w, r)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+// signedOutCookie is a note for the next page in this browser: somebody signed out, remove what is kept here for the
+// account. The page reads and deletes it (takeSignOut in web/src/lib/account.svelte.ts), also without a connection.
+const signedOutCookie = "payhop_signed_out"
+
+// signOut is a person's own sign-out, here or in the hub's chain. A session that ran out goes through endSession only.
+func (a *App) signOut(w http.ResponseWriter, r *http.Request) {
+	a.endSession(w, r)
+	http.SetCookie(w, &http.Cookie{Name: signedOutCookie, Value: "1", Path: "/", MaxAge: int(sessionTTL.Seconds()),
+		Secure: a.cfg.SecureCookies, SameSite: http.SameSiteLaxMode})
 }
 
 func (a *App) endSession(w http.ResponseWriter, r *http.Request) {
@@ -288,40 +342,61 @@ func (a *App) endSession(w http.ResponseWriter, r *http.Request) {
 }
 
 // ssoLogout is this app's step in the hub's chained logout: end the session
-// here, then go on to ?next=, but only to an https address on the hub's own
-// domain (hub.hel.ink -> hel.ink and its subdomains), or to http on localhost
-// when the hub itself runs there (local testing).
+// here, then go on to ?next=, when that is an address of the family.
 func (a *App) ssoLogout(w http.ResponseWriter, r *http.Request) {
-	a.endSession(w, r)
+	a.signOut(w, r)
 	next := "/"
-	if n := r.URL.Query().Get("next"); familyURL(n, a.cfg.SSOURL) {
+	if n := r.URL.Query().Get("next"); a.familyURL(n) {
 		next = n
 	}
 	http.Redirect(w, r, next, http.StatusSeeOther)
 }
 
-func familyURL(u, sso string) bool {
-	if u == "" || sso == "" {
+// familyURL says whether u belongs to this installation: the hub, this app, or an app the hub lists (also one that is
+// hidden or off, it may still hold a session). Not "everything below the hub's domain": for hub.example.co.uk
+// that would be a guess, and co.uk is everybody's. Only the public family, whose domain is known, goes by the domain.
+func (a *App) familyURL(u string) bool {
+	if !a.cfg.SSOEnabled() {
 		return false
 	}
 	t, err := url.Parse(u)
-	h, err2 := url.Parse(sso)
-	if err != nil || err2 != nil || t.Host == "" || t.User != nil {
+	if err != nil || t.User != nil || webOrigin(u) == "" {
 		return false
 	}
-	local := func(host string) bool { return host == "localhost" || host == "127.0.0.1" || host == "::1" }
-	if t.Scheme != "https" && !(t.Scheme == "http" && local(t.Hostname()) && local(h.Hostname())) {
-		return false
+	host := strings.ToLower(t.Hostname())
+	if !a.cfg.ownHub() {
+		return t.Scheme == "https" && (host == "hel.ink" || strings.HasSuffix(host, ".hel.ink"))
 	}
-	base := h.Hostname()
-	if local(base) {
-		return local(t.Hostname())
+	if h, err := url.Parse(a.cfg.SSOURL); err == nil && isLocalHost(h.Hostname()) && isLocalHost(host) {
+		return true // everything on one computer: localhost, 127.0.0.1 and ::1 are the same place
 	}
-	if parts := strings.Split(base, "."); len(parts) > 2 {
-		base = strings.Join(parts[len(parts)-2:], ".")
+	to := webOrigin(u)
+	if to == webOrigin(a.cfg.SSOURL) || to == webOrigin(a.cfg.BaseURL) {
+		return true
 	}
-	host := t.Hostname()
-	return host == base || strings.HasSuffix(host, "."+base)
+	for _, app := range a.hubAppsNow() {
+		if to == webOrigin(app.URL) {
+			return true
+		}
+	}
+	return false
+}
+
+func isLocalHost(host string) bool {
+	return host == "localhost" || host == "127.0.0.1" || host == "::1"
+}
+
+// webOrigin is scheme, host and port of an http(s) address, written one way; empty when u is not one.
+func webOrigin(u string) string {
+	p, err := url.Parse(u)
+	if err != nil || (p.Scheme != "http" && p.Scheme != "https") || p.Hostname() == "" {
+		return ""
+	}
+	port := p.Port()
+	if port == "" {
+		port = map[string]string{"http": "80", "https": "443"}[p.Scheme]
+	}
+	return p.Scheme + "://" + strings.ToLower(p.Hostname()) + ":" + port
 }
 
 func clip(s string, n int) string {

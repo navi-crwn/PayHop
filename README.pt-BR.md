@@ -4,7 +4,7 @@
 
 <h1 align="center">PayHop</h1>
 
-<p align="center"><b>QR codes de pagamento e divisão de contas, feitos no seu dispositivo.</b><br>O PayHop cria QR codes de pagamento para PayPal.me, Cash App, Venmo, Solana Pay, UPI, EPC SEPA, PromptPay e VietQR e divide uma conta entre pessoas, tudo no seu navegador. Nada é enviado.</p>
+<p align="center"><b>QR codes de pagamento e divisão de contas, feitos no seu dispositivo.</b><br>O PayHop cria QR codes de pagamento para PayPal.me, Cash App, Venmo, Solana Pay, UPI, EPC SEPA, PromptPay, VietQR e QRIS e divide uma conta entre pessoas, tudo no seu navegador. Nada é enviado, a não ser o que você salva na sua conta.</p>
 
 <p align="center">
   <a href="https://pay.hel.ink"><b>Experimente online</b></a> ·
@@ -24,18 +24,26 @@
 </p>
 
 > [!IMPORTANT]
-> O PayHop não processa dinheiro. Ele gera um QR code a partir do que você digita, mostra o nome que o código vai pagar e imprime esse nome no PNG. Todo formato ainda aparece como **ainda não testado em carteira** (veja [docs/WALLET-MATRIX.md](docs/WALLET-MATRIX.md)): escaneie primeiro com um valor pequeno.
+> O PayHop não processa dinheiro. Ele gera um QR code a partir do que você digita, mostra quem o código paga e imprime isso no PNG. Todo formato ainda aparece como **ainda não testado em carteira** (veja [docs/WALLET-MATRIX.md](docs/WALLET-MATRIX.md)): escaneie primeiro com um valor pequeno.
 
 ## O que faz
 
-- Cria QR de pagamento em nove formatos, incluindo QRIS para a Indonésia. O nome do destinatário é obrigatório, aparece ao lado do código e é impresso sob ele no PNG; você marca uma confirmação antes de baixar.
+- Cria QR de pagamento em nove formatos, incluindo QRIS para a Indonésia. Quem recebe aparece ao lado do código e é impresso sob ele no PNG: o nome ou, se nenhum for informado, o nome de usuário ou o endereço. Você marca uma confirmação antes de baixar. Para QRIS, escolha uma foto do código que seu banco ou carteira forneceu, e o PayHop adiciona o valor.
 - Divide uma conta: pessoas, itens, quem dividiu cada um, imposto e gorjeta pelo que cada um pediu, arredondamento absorvido por quem pagou. Valores são inteiros exatos, então as partes sempre somam o total. O resultado mostra um QR code para cada pessoa que deve dinheiro, pronto para salvar como imagem, e um texto com a parte de cada um para copiar num chat.
 - Funciona offline depois de carregar, em nove idiomas, claro e escuro, com página estática para movimento reduzido.
 - Com um HOP ID você pode salvar métodos de pagamento (até 20) e suas últimas 200 cobranças, um item por vez e só depois de marcar uma caixa de consentimento. Eles são criptografados no servidor (AES-256-GCM), privados para a sua conta e podem ser excluídos a qualquer momento; visitantes nunca gravam nada no servidor. O salvamento fica desligado até o servidor ter uma chave (`PAYHOP_PROFILE_KEY`, veja [docs/DEPLOY.md](docs/DEPLOY.md)).
 
 ## Hospede você mesmo
 
-Um binário Go com o app de navegador embutido. Os passos de build e instalação estão em [docs/DEPLOY.md](docs/DEPLOY.md). Desenvolvimento: `npm ci && npm test && npm run build`, depois `go test ./...`.
+Instale com um comando:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/navi-crwn/PayHop/main/install.sh | bash
+```
+
+A partir de um clone: `./install.sh`. Atualize com `./update.sh` e remova com `./uninstall.sh`. Adicione `--yes` para aceitar todos os padrões; `--help` lista as opções. O instalador precisa de Docker, ou de Go e Node.js. Ele conecta o PayHop a um hub HOP que você já mantém ou instala um junto.
+
+O PayHop é um binário Go com o app de navegador embutido. Os passos para um servidor com systemd e nginx, e as configurações, estão em [docs/DEPLOY.md](docs/DEPLOY.md). Desenvolvimento: `npm ci && npm test && npm run build`, depois `go test ./...`.
 
 <!-- hop-family:start -->
 <!-- Generated from HEL.ink resources/hop-assets/apps.source.json; edit there, then run scripts/hop_assets.py build. -->

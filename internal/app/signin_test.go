@@ -80,6 +80,10 @@ func TestSignInLanding(t *testing.T) {
 		{"launcher, deep page", "/auth/sso?next=%2Fgenerate", "/generate"},
 		{"Sign in on the home page", "/auth/sso?back=1&next=%2F", "/"},
 		{"Sign in on /split", "/auth/sso?back=1&next=%2Fsplit", "/split"},
+		{"dashboard tab", "/auth/sso?back=1&next=" + url.QueryEscape("/dashboard#history"), "/dashboard?_rc=1#history"},
+		{"dashboard tab under the old address", "/auth/sso?back=1&next=" + url.QueryEscape("/account#history"), "/dashboard?_rc=1#history"},
+		{"dashboard tab with a query", "/auth/sso?next=" + url.QueryEscape("/dashboard/?lang=de#methods"), "/dashboard?lang=de&_rc=1#methods"},
+		{"a fragment that only looks like the dashboard", "/auth/sso?back=1&next=" + url.QueryEscape("/split#/dashboard"), "/split#/dashboard"},
 		{"foreign next from the launcher", "/auth/sso?next=" + url.QueryEscape("https://evil.example.com/"), "/dashboard?_rc=1"},
 		{"foreign next from a page", "/auth/sso?back=1&next=%2F%2Fevil.example.com", "/"},
 	} {

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { build, checkCrc } from './pay/index.js';
 import { FORMAT_DEFS } from './formats.ts';
-import { SAMPLES, SAMPLE_NAME, SAMPLE_ID_KEYS, hasSample, sampleValues, isSample, livePayload, samplePayload, pngText } from './sample.js';
+import { SAMPLES, SAMPLE_NAME, SAMPLE_ID_KEYS, hasSample, sampleValues, isSample, dropSampleRest, livePayload, samplePayload, pngText } from './sample.js';
 import { methodBody, billBody } from './saved-model.js';
 import { qrPng, wrapLines } from './qr.ts';
 
@@ -155,6 +155,33 @@ test('in every language the whole marker is drawn, on as many lines as it takes,
   }
 });
 
+test('every line under the code fits on the picture, and nothing of the name or the amount is dropped, in every language', async () => {
+  // as wide as the letters of the real font: 24 px bold for the name, 17 px for the lines under it
+  const width = (s, font) => { const size = Number(/(\d+)px/.exec(font)[1]); return [...s].reduce((w, c) => w + size * (/[\u3000-\u9fff\uff00-\uffef]/.test(c) ? 1 : 0.6), 0); };
+  const names = ['Ana', 'Wolfeschlegelsteinhausenbergerdorff und Partner Rechtsanwaltsgesellschaft', 'Александра Константинопольская', '株式会社日本橋人形町印刷製本加工所', 'محمد عبد الرحمن بن عبد العزيز', '@' + 'x'.repeat(30)];
+  const amounts = ['', '12500.00 USD', '99999999999.99 USD', '9999999999999 VND', '12345678901234567890.123456789 SPL (EPjF…Dt1v)'];
+  for (const loc of ['en', 'zh-CN', 'de', 'id', 'ja', 'pt-BR', 'es', 'fr', 'ru']) {
+    const d = JSON.parse(rd('./i18n/' + loc + '.json'));
+    for (const name of names) for (const amount of amounts) {
+      const drawn = [];
+      let canvas;
+      globalThis.document = { createElement: () => {
+        const g = { font: '', fillRect() {}, measureText: (s) => ({ width: width(s, g.font) }), fillText: (s, x, y) => drawn.push({ s, x, y, w: width(s, g.font) }) };
+        return (canvas = { width: 0, height: 0, getContext: () => g, toBlob: (cb) => cb(new Blob(['png'])) });
+      } };
+      await qrPng('hello', { name, amount, scheme: 'Solana Pay', made: d['gen.png_made'], check: d['gen.png_check'] });
+      delete globalThis.document;
+      const flat = (s) => s.replace(/\s+/g, '');
+      for (const l of drawn) assert.ok(l.x - l.w / 2 >= 0 && l.x + l.w / 2 <= canvas.width && l.y + 6 <= canvas.height, `${loc}: "${l.s}" is wider than the picture or below it`);
+      const all = flat(drawn.map((l) => l.s).join(''));
+      for (const part of [name, amount, 'Solana Pay', d['gen.png_made'], d['gen.png_check']]) assert.ok(all.includes(flat(part)), `${loc}: "${part}" is not on the picture whole: ${all}`);
+      if (amount.length < 20) assert.ok(drawn.some((l) => l.s.includes(amount)), `${loc}: "${amount}" is broken over two lines`);
+      const ys = drawn.map((l) => l.y);
+      assert.equal(new Set(ys).size, ys.length, loc + ': two lines on the same height');
+    }
+  }
+});
+
 test('a marker with no spaces (Japanese) is broken per character and drawn in full in the PNG', async () => {
   const ja = JSON.parse(rd('./i18n/ja.json'))['sample.badge'];
   const r = await png({ sample: ja });
@@ -170,4 +197,12 @@ test('typing a real number that happens to equal the placeholder is not sample m
   assert.equal(isSample('promptpay', { name: 'Somchai', phone: '0812345678', amount: '' }), false);
   assert.equal(isSample('vietqr', { name: 'Nguyen Van A', bin: '970436', account: '0000000000', amount: '' }), false);
   assert.equal(isSample('promptpay', { name: SAMPLE_NAME, phone: '0899999999' }), true, 'the DEMO name still marks it');
+});
+
+test('typing over the sample receiver leaves no sample number, amount or reference in the real form', () => {
+  const pp = dropSampleRest('promptpay', { ...sampleValues('promptpay'), name: 'Somchai' });
+  assert.deepEqual(pp, { name: 'Somchai', phone: '', amount: '' });
+  assert.equal(dropSampleRest('vietqr', { ...sampleValues('vietqr'), name: 'Van A' }).account, '');
+  assert.deepEqual(dropSampleRest('epc', { ...sampleValues('epc'), name: 'Ana', iban: 'GB82WEST12345698765432', amount: '7' }), { name: 'Ana', iban: 'GB82WEST12345698765432', bic: '', amount: '7', reference: '' });
+  assert.equal(dropSampleRest('paypal', { ...sampleValues('paypal'), user: 'ana' }).currency, 'USD');
 });

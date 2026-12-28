@@ -4,7 +4,7 @@
 
 <h1 align="center">PayHop</h1>
 
-<p align="center"><b>Zahlungs-QR-Codes und geteilte Rechnungen, direkt auf deinem Gerät.</b><br>PayHop erstellt im Browser Zahlungs-QR-Codes für PayPal.me, Cash App, Venmo, Solana Pay, UPI, EPC SEPA, PromptPay und VietQR und teilt eine Rechnung unter mehreren Personen auf. Es wird nichts hochgeladen.</p>
+<p align="center"><b>Zahlungs-QR-Codes und geteilte Rechnungen, direkt auf deinem Gerät.</b><br>PayHop erstellt im Browser Zahlungs-QR-Codes für PayPal.me, Cash App, Venmo, Solana Pay, UPI, EPC SEPA, PromptPay, VietQR und QRIS und teilt eine Rechnung unter mehreren Personen auf. Hochgeladen wird nur, was du in deinem Konto speicherst.</p>
 
 <p align="center">
   <a href="https://pay.hel.ink"><b>Online ausprobieren</b></a> ·
@@ -24,18 +24,26 @@
 </p>
 
 > [!IMPORTANT]
-> PayHop verarbeitet kein Geld. Es erzeugt aus deinen Eingaben einen QR-Code, zeigt den Namen, den der Code bezahlt, und druckt ihn in das PNG. Jedes Format ist noch als **noch nicht in einer Wallet getestet** gekennzeichnet (siehe [docs/WALLET-MATRIX.md](docs/WALLET-MATRIX.md)): Scanne zuerst mit einem kleinen Betrag.
+> PayHop verarbeitet kein Geld. Es erzeugt aus deinen Eingaben einen QR-Code, zeigt, wen der Code bezahlt, und druckt es in das PNG. Jedes Format ist noch als **noch nicht in einer Wallet getestet** gekennzeichnet (siehe [docs/WALLET-MATRIX.md](docs/WALLET-MATRIX.md)): Scanne zuerst mit einem kleinen Betrag.
 
 ## Was es kann
 
-- Zahlungs-QR für neun Formate, darunter QRIS für Indonesien. Der Name des Empfängers ist Pflicht, steht neben dem Code und wird unter ihn ins PNG gedruckt; vor dem Download setzt du einen Bestätigungshaken.
+- Zahlungs-QR für neun Formate, darunter QRIS für Indonesien. Wer bezahlt wird, steht neben dem Code und wird unter ihn ins PNG gedruckt: der Name oder, wenn keiner angegeben ist, der Benutzername oder die Adresse. Vor dem Download setzt du einen Bestätigungshaken. Für QRIS wählst du ein Foto des Codes, den du von deiner Bank oder Wallet bekommen hast, und PayHop trägt den Betrag ein.
 - Rechnung teilen: Personen, Positionen, wer sie teilt, Steuer und Trinkgeld nach Bestellwert, Rundung trägt, wer bezahlt hat. Beträge sind exakte ganze Zahlen, die Anteile ergeben immer die Summe. Das Ergebnis zeigt für jede Person, die etwas schuldet, einen QR-Code zum Speichern als Bild und einen Text mit allen Anteilen, den du in einen Chat kopieren kannst.
 - Funktioniert nach dem Laden offline, in neun Sprachen, hell und dunkel, mit statischer Seite bei reduzierter Bewegung.
 - Mit einer HOP-ID kannst du Zahlungsmethoden (bis zu 20) und deine letzten 200 Rechnungen speichern, einzeln und erst nach dem Ankreuzen eines Einwilligungskästchens. Sie sind auf dem Server verschlüsselt (AES-256-GCM), nur für dein Konto sichtbar und jederzeit löschbar; Gäste schreiben nie etwas auf den Server. Das Speichern bleibt aus, bis der Server einen Schlüssel hat (`PAYHOP_PROFILE_KEY`, siehe [docs/DEPLOY.md](docs/DEPLOY.md)).
 
 ## Selbst betreiben
 
-Eine Go-Binärdatei mit eingebetteter Browser-App. Bau- und Installationsschritte stehen in [docs/DEPLOY.md](docs/DEPLOY.md). Entwicklung: `npm ci && npm test && npm run build`, dann `go test ./...`.
+Mit einem Befehl installieren:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/navi-crwn/PayHop/main/install.sh | bash
+```
+
+Aus einem Klon: `./install.sh`. Aktualisieren mit `./update.sh`, entfernen mit `./uninstall.sh`. Mit `--yes` werden alle Standardwerte übernommen; `--help` listet die Optionen auf. Das Installationsskript braucht Docker oder Go und Node.js. Es verbindet PayHop mit einem HOP-Hub, den du schon betreibst, oder installiert einen dazu.
+
+PayHop ist ein einziges Go-Programm mit eingebetteter Browser-App. Die Schritte für einen Server mit systemd und nginx und die Einstellungen stehen in [docs/DEPLOY.md](docs/DEPLOY.md). Entwicklung: `npm ci && npm test && npm run build`, dann `go test ./...`.
 
 <!-- hop-family:start -->
 <!-- Generated from HEL.ink resources/hop-assets/apps.source.json; edit there, then run scripts/hop_assets.py build. -->

@@ -25,9 +25,9 @@ const (
 
 	maxBody       = 16 << 10
 	maxFields     = 12
-	maxFieldBytes = 512 // the longest value is a QRIS text, which EMVCo caps at 512 characters
-	maxLabel      = 60
-	maxPayload    = 2048
+	maxFieldBytes = 512  // the longest value is a QRIS text, which EMVCo caps at 512 characters
+	maxLabel      = 60   // characters, as the field in the form counts them
+	maxPayload    = 4096 // a link with a long name and note in Chinese or Russian: 9 bytes for each character
 	maxNote       = 200
 )
 
@@ -84,7 +84,8 @@ func apiErr(w http.ResponseWriter, status int, code string) {
 }
 
 // guard returns the signed-in account for a request that reads or changes saved data,
-// or answers the error itself. Writes need a header a cross-site form cannot send.
+// or answers the error itself. Writes need a header a cross-site form cannot send, and
+// are counted per account (writelimit.go) once everything else is in order.
 func (a *App) guard(w http.ResponseWriter, r *http.Request, needVault bool) *db.User {
 	if r.Method != http.MethodGet && r.Header.Get("X-Requested-With") != "payhop" {
 		apiErr(w, http.StatusForbidden, "forbidden")
@@ -99,6 +100,13 @@ func (a *App) guard(w http.ResponseWriter, r *http.Request, needVault bool) *db.
 		apiErr(w, http.StatusServiceUnavailable, "storage_off")
 		return nil
 	}
+	if r.Method != http.MethodGet {
+		if wait := a.writes.take(u.Sub); wait > 0 {
+			w.Header().Set("Retry-After", strconv.Itoa(wait))
+			writeJSON(w, http.StatusTooManyRequests, map[string]any{"error": "rate_limited", "retry_after": wait})
+			return nil
+		}
+	}
 	return u
 }
 
@@ -111,6 +119,22 @@ func readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
 	return true
 }
 
+// requestName names one save, so that sending it again after a lost answer (a timeout, a dropped connection) does not
+// store it twice. The browser gives every save a random Idempotency-Key and keeps it until it has an answer. What is
+// stored is a hash of that key together with the content: other content under the same key is another save, and the
+// hash says nothing about the content, because the key itself is not kept. No key: "", every request is its own.
+func requestName(w http.ResponseWriter, r *http.Request, format string, plain []byte) (string, bool) {
+	key := r.Header.Get("Idempotency-Key")
+	if key == "" {
+		return "", true
+	}
+	if len(key) > 200 {
+		apiErr(w, http.StatusBadRequest, "bad_request")
+		return "", false
+	}
+	return hashHex(key + "\n" + format + "\n" + string(plain)), true
+}
+
 func tooLong(s string, n int) bool { return len(s) > n || !utf8.ValidString(s) }
 
 // savedList is everything the account keeps, decrypted for its owner. With no key the
@@ -121,7 +145,7 @@ func (a *App) savedList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := map[string]any{"enabled": a.cfg.Vault.On(), "max_methods": MaxMethods, "keep_bills": KeepBills,
-		"methods": []methodOut{}, "bills": []billOut{}, "unreadable": 0}
+		"methods": []methodOut{}, "bills": []billOut{}, "unreadable": 0, "methods_total": 0, "bills_total": 0}
 	if !a.cfg.Vault.On() {
 		writeJSON(w, http.StatusOK, out)
 		return
@@ -158,6 +182,8 @@ func (a *App) savedList(w http.ResponseWriter, r *http.Request) {
 		bills = append(bills, billOut{billPlain: p, ID: row.ID, CreatedAt: row.CreatedAt})
 	}
 	out["methods"], out["bills"], out["unreadable"] = methods, bills, bad
+	// what counts against the limits: the rows this key cannot open too
+	out["methods_total"], out["bills_total"] = len(ms), len(bs)
 	writeJSON(w, http.StatusOK, out)
 }
 
@@ -175,7 +201,7 @@ func (a *App) methodAdd(w http.ResponseWriter, r *http.Request) {
 		apiErr(w, http.StatusBadRequest, "consent_required")
 		return
 	}
-	if !payFormats[in.Format] || len(in.Values) == 0 || len(in.Values) > maxFields || tooLong(in.Label, maxLabel) {
+	if !payFormats[in.Format] || len(in.Values) == 0 || len(in.Values) > maxFields || !utf8.ValidString(in.Label) || utf8.RuneCountInString(in.Label) > maxLabel {
 		apiErr(w, http.StatusBadRequest, "bad_request")
 		return
 	}
@@ -186,12 +212,16 @@ func (a *App) methodAdd(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	plain, _ := json.Marshal(methodPlain{Label: in.Label, Values: in.Values})
+	request, ok := requestName(w, r, in.Format, plain)
+	if !ok {
+		return
+	}
 	sealed, err := a.cfg.Vault.Seal(plain, vault.AAD("method", u.ID))
 	if err != nil {
 		serverErr(w, "seal method", err)
 		return
 	}
-	id, err := a.db.AddMethod(u.ID, in.Format, sealed, MaxMethods)
+	id, err := a.db.AddMethod(u.ID, in.Format, sealed, request, MaxMethods)
 	if errors.Is(err, db.ErrLimit) {
 		apiErr(w, http.StatusConflict, "limit_methods")
 		return
@@ -257,12 +287,16 @@ func (a *App) billAdd(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	plain, _ := json.Marshal(p)
+	request, ok := requestName(w, r, p.Format, plain)
+	if !ok {
+		return
+	}
 	sealed, err := a.cfg.Vault.Seal(plain, vault.AAD("bill", u.ID))
 	if err != nil {
 		serverErr(w, "seal bill", err)
 		return
 	}
-	id, err := a.db.AddBill(u.ID, sealed, KeepBills)
+	id, err := a.db.AddBill(u.ID, sealed, request, KeepBills)
 	if err != nil {
 		serverErr(w, "add bill", err)
 		return

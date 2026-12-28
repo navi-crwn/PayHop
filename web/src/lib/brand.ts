@@ -5,7 +5,6 @@
 export const BRAND = {
   slug: 'payhop',
   name: 'PayHop',
-  host: 'pay.hel.ink',
   /** brand teal for the mark and graphics; buttons use the darker accent from app.css */
   color: '#14b8a6',
   mark: '/hop-assets/v9/apps/payhop/mark.svg',

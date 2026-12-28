@@ -12,9 +12,19 @@ export function normalize(p: string): string {
 }
 
 // an old bookmark to /account shows /dashboard in the address bar
-if (ALIASES[location.pathname.replace(/\/+$/, '')]) history.replaceState(history.state, '', normalize(location.pathname) + location.search + location.hash);
+if (typeof location !== 'undefined' && ALIASES[location.pathname.replace(/\/+$/, '')]) history.replaceState(history.state, '', normalize(location.pathname) + location.search + location.hash);
 
-export const route = $state({ path: normalize(location.pathname) });
+// the tests render pages without a browser: there is no address then
+const at = typeof location === 'undefined' ? { pathname: '/', hash: '' } : location;
+
+/** Where the person is: the page, and the #tab on it (the dashboard keeps its open tab there). */
+export const route = $state({ path: normalize(at.pathname), hash: at.hash });
+
+/** Change the #tab of this page without a new step in the browser's history. */
+export function setHash(hash: string): void {
+  history.replaceState(history.state, '', location.pathname + location.search + hash);
+  route.hash = hash;
+}
 
 export function known(p: string): boolean {
   return (ROUTES as readonly string[]).includes(p);
@@ -24,11 +34,16 @@ export function go(path: string): void {
   const url = new URL(path, location.origin);
   history.pushState(null, '', normalize(url.pathname) + url.search + url.hash);
   route.path = normalize(url.pathname);
+  route.hash = url.hash;
   window.scrollTo(0, 0);
 }
 
 export function startRouter(): () => void {
-  const onPop = () => (route.path = normalize(location.pathname));
+  // also "hashchange": an address typed or a link followed on the same page changes only the #tab
+  const onPop = () => {
+    route.path = normalize(location.pathname);
+    route.hash = location.hash;
+  };
   const onClick = (e: MouseEvent) => {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     const a = (e.target as Element | null)?.closest?.('a');
@@ -39,9 +54,11 @@ export function startRouter(): () => void {
     go(a.pathname + a.search + a.hash);
   };
   window.addEventListener('popstate', onPop);
+  window.addEventListener('hashchange', onPop);
   document.addEventListener('click', onClick);
   return () => {
     window.removeEventListener('popstate', onPop);
+    window.removeEventListener('hashchange', onPop);
     document.removeEventListener('click', onClick);
   };
 }

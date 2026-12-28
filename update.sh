@@ -73,30 +73,34 @@ confirm() {
 }
 # proceed "Question": like confirm (default no), but --yes means yes. For steps the person asked for by name.
 proceed() { [ "$YES" = 1 ] && return 0; confirm "$1" n; }
-rand_hex() { if have openssl; then openssl rand -hex "$1"; else LC_ALL=C tr -dc 'a-f0-9' </dev/urandom | head -c $(( $1 * 2 )); fi; }
+rand_hex() { if have openssl; then openssl rand -hex "$1"; else head -c "$1" /dev/urandom | od -An -v -tx1 | tr -d ' \n'; fi; }
 
 # set_env FILE KEY VALUE: replace "KEY=" or "#KEY=" in place, or append.
 set_env() {
-  local f="$1" k="$2" v="$3" tmp
+  local f="$1" k="$2" v="$3" tmp pat
   case "$v" in *[[:space:]\#\"\$\\]*|'') v="\"$(printf '%s' "$v" | sed 's/[\\"$]/\\&/g')\"" ;; esac
   tmp="$(mktemp)"
-  if grep -qE "^#?[[:space:]]*${k}=" "$f" 2>/dev/null; then
-    awk -v k="$k" -v v="$v" 'BEGIN{d=0} { if (!d && $0 ~ "^#?[ \t]*" k "=") { print k "=" v; d=1 } else print }' "$f" >"$tmp"
+  # a line in use comes before one behind a "#": that one can be a sentence about the setting
+  pat="^#?[ $(printf '\t')]*${k}="; if grep -q "^${k}=" "$f" 2>/dev/null; then pat="^${k}="; fi
+  if grep -qE "$pat" "$f" 2>/dev/null; then
+    # the value goes in through the environment: "awk -v" would take its backslashes away
+    V="$v" P="$pat" awk -v k="$k" 'BEGIN{d=0} { if (!d && $0 ~ ENVIRON["P"]) { print k "=" ENVIRON["V"]; d=1 } else print }' "$f" >"$tmp"
   else
     cat "$f" >"$tmp" 2>/dev/null || true; printf '%s=%s\n' "$k" "$v" >>"$tmp"
   fi
   cat "$tmp" >"$f"; rm -f "$tmp"
 }
-get_env() { sed -n "s/^$2=//p" "$1" 2>/dev/null | head -1 | sed 's/^"//; s/"$//'; }
+# get_env FILE KEY: the value as it was given to set_env; nothing, and no error, when there is no such file or key.
+get_env() { [ -f "$1" ] || return 0; sed -n "/^$2=/{s/^$2=//p;q;}" "$1" | sed -e '/^"/!b' -e 's/^"//; s/"$//; s/\\\(["$\\]\)/\1/g'; }
 
 port_free() {
   if have lsof; then ! lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1
-  elif have ss; then ! ss -ltn "sport = :$1" 2>/dev/null | grep -q LISTEN
+  elif have ss; then ! ss -ltn "sport = :$1" 2>/dev/null | grep LISTEN >/dev/null
   else ! (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; fi
 }
 free_port() { local p="$1"; while ! port_free "$p"; do p=$((p + 1)); done; echo "$p"; }
 disk_free_mb() { df -Pm "${1:-.}" 2>/dev/null | awk 'NR==2{print $4}'; }
-version_ge() { [ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | head -1)" = "$2" ]; }  # version_ge HAVE NEED
+version_ge() { [ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | sed -n 1p)" = "$2" ]; }  # version_ge HAVE NEED
 open_url() { if have open; then open "$1" >/dev/null 2>&1 || true; elif have xdg-open; then xdg-open "$1" >/dev/null 2>&1 || true; else say "   $1"; fi; }
 
 # After a good install: one question, never silent, never repeated, nothing sent anywhere.
@@ -113,8 +117,10 @@ star_prompt() {
   say "   ${D}GitHub: $url${Z}"
 }
 
+# q PATH: as it must stand in a command that somebody copies (a folder with a space, a $ ...)
+q() { printf '%q' "$1"; }
 # Run a step, show it, stop with a clear message when it fails.
-step() { local msg="$1"; shift; printf ' %s…%s %s\n' "$D" "$Z" "$msg"; if [ "$DRY" = 1 ]; then say "   (dry run) $*"; return 0; fi; "$@" || die "Step failed: $msg"; }
+step() { local msg="$1"; shift; printf ' %s…%s %s\n' "$D" "$Z" "$msg"; if [ "$DRY" = 1 ]; then say "   (dry run)$(printf ' %q' "$@")"; return 0; fi; "$@" || die "Step failed: $msg"; }
 
 common_usage() {
 cat <<USAGE
@@ -125,7 +131,7 @@ Options:
       --url URL         Public address (default http://localhost:PORT)
       --port N          Port for the built-in server (default $PORT_DEFAULT)
       --run MODE        $RUN_MODES
-      --hub MODE        existing | new | standalone$HUB_NOTE
+      --hub MODE        existing | new$HUB_NOTE
       --hub-url URL     Address of the HOP ID hub (with --hub existing)
       --hub-secret S    Shared app secret (or set HOP_SSO_SECRET in the environment)
       --star / --no-star
@@ -149,11 +155,12 @@ main() {
 # ---------------------------------------------------------------------------
 # Update PayHop (Go): backup, new code, rebuild.
 # ---------------------------------------------------------------------------
-FORCE=0
+FORCE=0; NOBACKUP=0
 while [ $# -gt 0 ]; do
   case "$1" in
-    -y|--yes) YES=1 ;; --dry-run) DRY=1 ;; --force) FORCE=1 ;;
-    -h|--help) say "Usage: ./update.sh [--yes] [--force] [--dry-run]"; exit 0 ;;
+    -y|--yes) YES=1 ;; --dry-run) DRY=1 ;; --force) FORCE=1 ;; --no-backup) NOBACKUP=1 ;;
+    -h|--help) say "Usage: ./update.sh [--yes] [--force] [--no-backup] [--dry-run]"
+      say "  --no-backup   go on when no copy of the database can be made (then keep your own copy)"; exit 0 ;;
     *) bad "Unknown option: $1"; exit 2 ;;
   esac; shift
 done
@@ -167,19 +174,61 @@ DOCKER=0; [ -f compose.local.yml ] && DOCKER=1
 hdr "Updating PayHop"
 BEFORE="$(git describe --tags --always 2>/dev/null || git rev-parse --short HEAD)"
 if [ -n "$(git status --porcelain --untracked-files=no)" ] && [ "$FORCE" = 0 ]; then
-  git status --short --untracked-files=no | head -10
+  git status --short --untracked-files=no | sed -n 1,10p
   die "You changed files here (listed above). Commit or stash them, or run ./update.sh --force."
 fi
 confirm "Update now? (a copy of the database is saved first)" y || { say "Nothing was changed."; exit 0; }
 
-DBF="$(get_env .env PAYHOP_DB)"; [ -n "$DBF" ] || DBF="$(get_env .env PAYHOP_DATA)/payhop.db"
-case "$DBF" in /data/*) DBF="$(sed -n 's#.*"\(.*\):/data".*#\1#p' compose.local.yml 2>/dev/null | head -1)/${DBF#/data/}" ;; esac
-if [ -f "$DBF" ] && [ "$DRY" = 0 ]; then
-  # The copy holds password hashes and keys: private to this user.
-  OLD_UMASK="$(umask)"; umask 077
-  mkdir -p backups; chmod 700 backups; OUT="backups/payhop-$(date +%Y%m%d-%H%M%S).db"
-  if have sqlite3; then sqlite3 "$DBF" ".backup '$OUT'" && ok "Database copied to $OUT"; else cp "$DBF" "$OUT" && ok "Database copied to $OUT"; warn "sqlite3 is not installed, so this was a plain file copy: best done while PayHop is stopped."; fi
-  umask "$OLD_UMASK"
+# A copy of the database before anything changes: the new version may add to the only one there is. Without a
+# copy the update stops, unless a person at the keyboard says "go on" or --no-backup was given.
+no_backup() {
+  warn "$1"
+  if [ "$NOBACKUP" = 1 ]; then warn "Going on without a database copy (--no-backup)."; return 0; fi
+  if [ "$YES" = 1 ] || [ "$INTERACTIVE" = 0 ]; then die "No database copy could be made, so nothing was changed. Free some space or make a copy yourself, then run this again; ./update.sh --no-backup goes on without one."; fi
+  confirm "Continue without a database copy?" n || { say "Nothing was changed."; exit 0; }
+}
+backup_db() {
+  local dbf="$1" out why; out="backups/payhop-$(date +%Y%m%d-%H%M%S).db"
+  if ! { mkdir -p backups && chmod 700 backups; }; then no_backup "The folder backups/ cannot be made or changed."; return 0; fi
+  # The copy holds accounts and sessions: private to this user.
+  if have sqlite3; then
+    if ! why="$(umask 077; sqlite3 "$dbf" ".backup '$out'" 2>&1)"; then
+      rm -f "$out" "$out-journal"; no_backup "Copying the database failed: ${why:-sqlite3 gave no reason}"; return 0
+    fi
+    if [ "$(sqlite3 "$out" 'PRAGMA integrity_check;' 2>/dev/null)" != ok ]; then
+      rm -f "$out"; no_backup "The database copy did not pass its integrity check."; return 0
+    fi
+  else
+    # what was saved last can still be in the -wal file next to the database; without it the copy is out of date
+    if ! why="$( (umask 077; cp "$dbf" "$out" && { [ ! -f "$dbf-wal" ] || cp "$dbf-wal" "$out-wal"; }) 2>&1)"; then
+      rm -f "$out" "$out-wal"; no_backup "Copying the database failed: ${why:-cp gave no reason}"; return 0
+    fi
+    warn "sqlite3 is not installed, so this was a plain file copy: best done while PayHop is stopped."
+    [ ! -f "$out-wal" ] || say "   The copy has two files that belong together: $out and $out-wal"
+  fi
+  ok "Database copied to $out"
+}
+# Where the database of the install in folder $1 is on this computer. In docker the .env has the path inside the
+# container, and the file is in the folder that compose.local.yml mounts there. Without that file /data/... is kept as
+# it stands: it may be a real folder here, but when no database is in it, nobody can say that there is none.
+find_db() {
+  local mnt; DB_UNSURE=0
+  FOUND_DB="$(get_env "$1/.env" PAYHOP_DB)"
+  if [ -z "$FOUND_DB" ]; then if [ -f "$1/compose.local.yml" ]; then FOUND_DB=/data/payhop.db; else FOUND_DB=payhop.db; fi; fi   # the server's own defaults
+  case "$FOUND_DB" in /data/*)
+    mnt="$(sed -n '/".*:\/data"/{s#.*"\(.*\):/data".*#\1#p;q;}' "$1/compose.local.yml" 2>/dev/null)" || mnt=""
+    if [ -n "$mnt" ]; then FOUND_DB="$mnt/${FOUND_DB#/data/}"; else DB_UNSURE=1; fi ;;
+  esac
+  case "$FOUND_DB" in /*) ;; *) FOUND_DB="$1/${FOUND_DB#./}" ;; esac
+}
+# Only a folder that can be looked into, and that is surely the right one, can show that there is no database yet.
+no_db_yet() { [ "$DB_UNSURE" = 0 ] && [ -d "$(dirname "$1")" ] && [ -x "$(dirname "$1")" ]; }
+find_db "$SELF_DIR"; DBF="$FOUND_DB"
+if [ "$DRY" = 1 ]; then say "   (dry run) copy $DBF to backups/"
+elif [ -f "$DBF" ]; then backup_db "$DBF"
+elif no_db_yet "$DBF"; then say "   No database at $DBF yet, so there is nothing to copy."
+elif [ "$DB_UNSURE" = 1 ]; then no_backup "The .env says the database is $DBF, but it is not there. If that is a path inside a container, compose.local.yml does not say which folder it is on this computer."
+else no_backup "The database $DBF cannot be reached from this account."
 fi
 
 git symbolic-ref -q HEAD >/dev/null || die "This checkout is not on a branch. Run:  git checkout main  and try again."

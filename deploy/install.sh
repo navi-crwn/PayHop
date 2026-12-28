@@ -47,5 +47,5 @@ nginx -t
 systemctl reload nginx
 
 sleep 1
-systemctl --no-pager --lines=3 status payhop | head -5
+systemctl --no-pager --lines=3 status payhop | sed -n 1,5p
 curl -fsS http://127.0.0.1:8105/healthz && echo "PayHop $(/usr/local/bin/payhop -version) is up"

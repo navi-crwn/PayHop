@@ -72,6 +72,16 @@ export function isSample(format, values) {
 }
 
 /**
+ * The form once somebody has typed over the sample's receiver: whatever is left of the sample is emptied. Otherwise its
+ * phone or account number, amount or reference would end up in a real code under the new name.
+ */
+export function dropSampleRest(format, values) {
+  const next = { ...values };
+  for (const [k, v] of Object.entries(SAMPLES[format] ?? {})) if (k !== 'currency' && v !== '' && norm(next[k]) === norm(v)) next[k] = '';
+  return next;
+}
+
+/**
  * A sample code must be refused by banking and wallet apps. The sample values pass build(), so the screen shows a
  * realistic example; the code itself, the raw text and the PNG carry this payload instead: the first line (the EPC
  * service tag "BCD") is replaced, and a one-line payload (a link or an EMVCo string) gets this line in front of it,

@@ -63,6 +63,8 @@ const EXP0 = new Set(['JPY', 'KRW', 'VND', 'CLP', 'ISK', 'UGX', 'XAF', 'XOF', 'X
 const EXP3 = new Set(['BHD', 'KWD', 'OMR', 'JOD', 'TND', 'IQD', 'LYD']);
 const exponent = (cur) => EXP0.has(cur) ? 0 : EXP3.has(cur) ? 3 : 2;
 const MAX_DIGITS = 13;
+/** "1.000", "50,000": one separator that may just as well split thousands. Never when the integer part starts with 0. */
+const looksGrouped = (int, frac) => frac.length === 3 && int.length <= 3 && !int.startsWith('0');
 
 function parseCurrency(cur, field) {
   const c = String(cur || '').trim().toUpperCase();
@@ -77,6 +79,8 @@ function parseCurrency(cur, field) {
  * `amount_separator`; a currency without minor units (IDR, JPY, ...) refuses any decimal part
  * (`amount_no_decimals`). More decimals than the currency has are rounded half up and reported in `warnings`
  * (`amount_rounded`); a three-digit tail after a short integer ("1.005") is the thousands look-alike and is refused.
+ * "0.125" is no look-alike (no thousands group starts with 0), so it is rounded like "12.3456"; an amount that rounds
+ * to nothing ("0.004") is `amount_too_small`, not "must be more than zero".
  * Returns BigInt minor units, or null for an empty field.
  */
 function parseAmount(raw, cur, warnings) {
@@ -89,8 +93,8 @@ function parseAmount(raw, cur, warnings) {
   if (seps === 1) {
     const [a, b] = s.split(/[.,]/);
     if (a === '' || b === '') fail('amount_format', 'amount'); // ".5", "5."
-    if (exp === 0) fail(b.length === 3 && a.length <= 3 ? 'amount_separator' : 'amount_no_decimals', 'amount'); // "50.000", "50,5"
-    if (b.length === 3 && a.length <= 3 && exp < 3) fail('amount_separator', 'amount'); // "1.000", "1,005"
+    if (exp === 0) fail(looksGrouped(a, b) ? 'amount_separator' : 'amount_no_decimals', 'amount'); // "50.000", "50,5"
+    if (exp < 3 && looksGrouped(a, b)) fail('amount_separator', 'amount'); // "1.000", "1,005"
   }
   const [int, frac = ''] = s.split(/[.,]/);
   let minor;
@@ -103,7 +107,7 @@ function parseAmount(raw, cur, warnings) {
   } else {
     minor = BigInt(int + frac.padEnd(exp, '0'));
   }
-  if (minor <= 0n) fail('amount_not_positive', 'amount');
+  if (minor <= 0n) fail(/[1-9]/.test(s) ? 'amount_too_small' : 'amount_not_positive', 'amount');
   if (minor.toString().length > MAX_DIGITS) fail('amount_too_large', 'amount');
   return minor;
 }
@@ -119,6 +123,8 @@ function display(scheme, o) {
 }
 
 // ---------------------------------------------------------------- format builders
+/** A name typed as such or pasted as the link of its page: without what comes before the name, a question mark or a slash after it. */
+const fromLink = (v, before) => String(v || '').trim().replace(before, '').replace(/[?#].*$/, '').replace(/\/+$/, '');
 // Currencies PayPal.me accepts in a link (recalled from PayPal's list, see docs/WALLET-MATRIX.md: unverified).
 const PAYPAL_CUR = ['AUD', 'BRL', 'CAD', 'CHF', 'CNY', 'CZK', 'DKK', 'EUR', 'GBP', 'HKD', 'HUF', 'ILS', 'JPY', 'MXN', 'MYR', 'NOK', 'NZD', 'PHP', 'PLN', 'SEK', 'SGD', 'THB', 'TWD', 'USD'];
 const FORMATS = {};
@@ -126,7 +132,7 @@ const FORMATS = {};
 FORMATS.paypal = {
   group: 1, confidence: 'high', country: '', currencies: PAYPAL_CUR,
   build(p, w) {
-    const user = String(p.user || '').trim().replace(/^.*paypal\.me\//i, '').replace(/^@/, '');
+    const user = fromLink(p.user, /^.*paypal\.(me|com\/paypalme)\//i).replace(/^@/, '');
     if (!/^[A-Za-z0-9]{1,20}$/.test(user)) fail('bad_handle', 'user', 'PayPal.me names are 1-20 letters or digits');
     const cur = p.currency ? parseCurrency(p.currency) : '';
     if (cur && !PAYPAL_CUR.includes(cur)) fail('currency_unsupported', 'currency');
@@ -143,7 +149,7 @@ FORMATS.paypal = {
 FORMATS.cashapp = {
   group: 1, confidence: 'medium', country: 'US', currencies: ['USD'],
   build(p, w) {
-    const tag = String(p.cashtag || '').trim().replace(/^.*cash\.app\//i, '').replace(/^\$/, '');
+    const tag = fromLink(p.cashtag, /^.*cash\.app\//i).replace(/^\$/, '');
     if (!/^[A-Za-z0-9_]{1,20}$/.test(tag) || !/[A-Za-z]/.test(tag)) fail('bad_handle', 'cashtag');
     const minor = parseAmount(p.amount, 'USD', w);
     const amount = minor ? formatMinor(minor, 'USD') : null;
@@ -157,7 +163,7 @@ FORMATS.cashapp = {
 FORMATS.venmo = {
   group: 1, confidence: 'medium-low', country: 'US', currencies: ['USD'],
   build(p, w) {
-    const user = String(p.user || '').trim().replace(/^@/, '');
+    const user = fromLink(p.user, /^.*venmo\.com\/(u\/)?/i).replace(/^@/, '');
     if (!/^[A-Za-z0-9_-]{5,30}$/.test(user)) fail('bad_handle', 'user');
     const note = cleanText(p.note, 'note', w, 200);
     const minor = parseAmount(p.amount, 'USD', w);
@@ -184,6 +190,28 @@ function base58Length(s) {
   return len + zeros;
 }
 
+/**
+ * Solana Pay: a plain decimal in whole units, sent as typed (no minor units, no rounding), with at most 9 decimals.
+ * A decimal comma is read like everywhere else in the app. Every refusal has its own code, so the form can say why.
+ */
+const SOL_DECIMALS = 9, U64 = 2n ** 64n - 1n; // the chain counts in a 64-bit number of smallest units
+function solAmount(raw, token) {
+  if (raw === '' || raw == null) return null;
+  const s = String(raw).trim();
+  if (!/^[\d.,]+$/.test(s)) fail('amount_format', 'amount'); // also "1e3"
+  if ((s.match(/[.,]/g) || []).length > 1) fail('amount_separator', 'amount'); // "1,000.50"
+  const m = /^(\d+)(?:([.,])(\d+))?$/.exec(s);
+  if (!m) fail('amount_format', 'amount'); // ".5", "5."
+  const [, a, sep, frac = ''] = m;
+  if (sep === ',' && looksGrouped(a, frac)) fail('amount_separator', 'amount'); // "1,500": 1500 or 1.5?
+  if (!/[1-9]/.test(s)) fail('amount_not_positive', 'amount');
+  if (frac.length > SOL_DECIMALS) fail('sol_decimals', 'amount', 'at most 9 decimals');
+  const int = a.replace(/^0+(?=\d)/, '');
+  // SOL has 9 decimals. A token may have none, so only its whole units are known to be too many.
+  if (int.length > 20 || (token ? BigInt(int) : BigInt(int + frac.padEnd(SOL_DECIMALS, '0'))) > U64) fail('amount_too_large', 'amount');
+  return int + (frac ? '.' + frac : '');
+}
+
 FORMATS.solana = {
   group: 1, confidence: 'medium', country: '', currencies: ['SOL'],
   build(p, w) {
@@ -191,12 +219,7 @@ FORMATS.solana = {
     if (base58Length(recipient) !== 32) fail('bad_address', 'recipient', 'a Solana address is 32 bytes in base58');
     const mint = String(p.splToken || '').trim();
     if (mint && base58Length(mint) !== 32) fail('bad_address', 'splToken');
-    let amount = null;
-    if (p.amount !== '' && p.amount != null) {
-      amount = String(p.amount).trim();
-      // Solana Pay: a plain non-negative decimal in whole units, never scientific notation.
-      if (!/^\d+(\.\d{1,9})?$/.test(amount) || /^0+(\.0+)?$/.test(amount)) fail('amount_format', 'amount');
-    }
+    const amount = solAmount(p.amount, !!mint);
     const label = cleanText(p.label, 'label', w, 80), message = cleanText(p.message, 'message', w, 140), memo = cleanText(p.memo, 'memo', w, 80);
     const q = [];
     if (amount) q.push('amount=' + amount);
@@ -217,7 +240,9 @@ FORMATS.upi = {
   group: 1, confidence: 'medium', country: 'IN', currencies: ['INR'],
   build(p, w) {
     const vpa = String(p.vpa || '').trim();
-    if (!/^[A-Za-z0-9._-]{2,256}@[A-Za-z]{2,64}$/.test(vpa)) fail('bad_handle', 'vpa', 'a UPI ID looks like name@bank');
+    // name@bank, also with digits in the bank's part, and the long form for an account number (…@HDFC0000001.ifsc.npci).
+    // Another part with a dot is an e-mail address, not a UPI ID.
+    if (!/^[A-Za-z0-9._-]{2,256}@([A-Za-z][A-Za-z0-9]{1,63}|[A-Za-z0-9]+(\.[A-Za-z0-9]+)?\.npci)$/i.test(vpa)) fail('bad_handle', 'vpa', 'a UPI ID looks like name@bank');
     const name = needName(cleanText(p.name, 'name', w, 99), 'name');
     const note = cleanText(p.note, 'note', w, 80);
     const minor = parseAmount(p.amount, 'INR', w);
@@ -234,13 +259,17 @@ FORMATS.upi = {
   },
 };
 
-// IBAN length by country (SEPA area plus a few neighbours).
-const IBAN_LEN = { AD: 24, AT: 20, BE: 16, BG: 22, CH: 21, CY: 28, CZ: 24, DE: 22, DK: 18, EE: 20, ES: 24, FI: 18, FR: 27, GB: 22, GI: 23, GR: 27, HR: 21, HU: 28, IE: 22, IS: 26, IT: 27, LI: 21, LT: 20, LU: 20, LV: 21, MC: 27, MT: 31, NL: 18, NO: 15, PL: 28, PT: 25, RO: 24, SE: 24, SI: 19, SK: 24, SM: 27, VA: 22 };
+// IBAN length by country: the countries and territories of the SEPA schemes (EPC409-09).
+const IBAN_LEN = { AD: 24, AL: 28, AT: 20, BE: 16, BG: 22, CH: 21, CY: 28, CZ: 24, DE: 22, DK: 18, EE: 20, ES: 24, FI: 18, FR: 27, GB: 22, GI: 23, GR: 27, HR: 21, HU: 28, IE: 22, IS: 26, IT: 27, LI: 21, LT: 20, LU: 20, LV: 21, MC: 27, MD: 24, ME: 22, MK: 19, MT: 31, NL: 18, NO: 15, PL: 28, PT: 25, RO: 24, RS: 22, SE: 24, SI: 19, SK: 24, SM: 27, VA: 22 };
+// Those outside the European Economic Area: for a transfer to them a bank may ask for the BIC as well (EPC069-12).
+const NON_EEA = new Set(['AD', 'AL', 'CH', 'GB', 'GI', 'MC', 'MD', 'ME', 'MK', 'RS', 'SM', 'VA']);
 
 function ibanValid(raw) {
   const iban = String(raw || '').replace(/\s+/g, '').toUpperCase();
+  return IBAN_LEN[iban.slice(0, 2)] === iban.length && ibanChecksum(iban);
+}
+function ibanChecksum(iban) {
   if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(iban)) return false;
-  if (IBAN_LEN[iban.slice(0, 2)] !== iban.length) return false;
   const moved = iban.slice(4) + iban.slice(0, 4);
   let rem = 0;
   for (const ch of moved) {
@@ -256,7 +285,10 @@ FORMATS.epc = {
   build(p, w) {
     const name = needName(cleanText(p.name, 'name', w, 70), 'name');
     const iban = String(p.iban || '').replace(/\s+/g, '').toUpperCase();
-    if (!ibanValid(iban)) fail('bad_iban', 'iban', 'IBAN checksum or length is wrong');
+    if (!ibanValid(iban)) {
+      if (!IBAN_LEN[iban.slice(0, 2)] && ibanChecksum(iban)) fail('iban_not_sepa', 'iban', 'a complete IBAN of a country outside SEPA');
+      fail('bad_iban', 'iban', 'IBAN checksum or length is wrong');
+    }
     const bic = String(p.bic || '').replace(/\s+/g, '').toUpperCase();
     if (bic && !/^[A-Z]{4}[A-Z]{2}[A-Z0-9]{2}([A-Z0-9]{3})?$/.test(bic)) fail('bad_bic', 'bic');
     const minor = parseAmount(p.amount, 'EUR', w);
@@ -272,6 +304,7 @@ FORMATS.epc = {
     const payload = lines.join('\n');
     if (byteLength(payload) > 331) fail('too_long', 'payload', 'an EPC QR holds at most 331 bytes');
     if (!/^[\x20-\x7e]*$/.test(name + ref + info)) w.push('non_sepa_characters');
+    if (!bic && NON_EEA.has(iban.slice(0, 2))) w.push('bic_needed');
     return {
       payload,
       display: display('EPC SEPA', { receiverName: name, receiverNameKind: 'legal', receiverId: mask(iban), amount, currency: 'EUR', country: iban.slice(0, 2) }),
@@ -310,8 +343,8 @@ function parseTlv(text) {
 }
 /** True when the payload ends in a tag 63 whose CRC matches everything before it. */
 function checkCrc(payload) {
-  const m = /^([\s\S]*6304)([0-9A-F]{4})$/.exec(String(payload));
-  return !!m && crc16(m[1]).toString(16).toUpperCase().padStart(4, '0') === m[2];
+  const m = /^([\s\S]*6304)([0-9A-Fa-f]{4})$/.exec(String(payload));
+  return !!m && crc16(m[1]).toString(16).toUpperCase().padStart(4, '0') === m[2].toUpperCase();
 }
 /** A payload as { tag: value }, with the two account templates (26-51) opened one level. Throws if the CRC is wrong. */
 function parseEmv(payload) {
@@ -364,11 +397,12 @@ FORMATS.vietqr = {
     const bin = String(p.bin || '').trim();
     if (!/^\d{6}$/.test(bin)) fail('bad_bin', 'bin', 'a bank BIN has 6 digits');
     const account = String(p.account || '').replace(/[\s-]/g, '');
-    if (!/^\d{1,19}$/.test(account)) fail('bad_account', 'account', 'an account number is 1 to 19 digits');
-    const ascii = asciiName(name);
+    // virtual accounts, which shops get from their bank, have letters too; letters alone are a name in the wrong field
+    if (!/^(?=.*\d)[A-Za-z0-9]{1,19}$/.test(account)) fail('bad_account', 'account', 'an account number is 1 to 19 digits, or letters and digits');
+    const plain = asciiName(name), ascii = plain.slice(0, 25).trim(); // field 59 holds 25 characters
     if (!ascii) fail('bad_name', 'name');
-    if (ascii.length > 25) fail('too_long', 'name', 'the name in the code is at most 25 characters');
-    if (ascii !== name) w.push('name_ascii');
+    if (plain !== name) w.push('name_ascii');
+    if (ascii !== plain) w.push('name_cut');
     const minor = parseAmount(p.amount, 'VND', w);
     const amount = minor ? emvAmount(minor, 'VND') : null;
     const fields = [tlv('00', '01'), tlv('01', amount ? '12' : '11'),
@@ -415,9 +449,9 @@ FORMATS.qris = {
       fields = fields.filter((f) => f.tag !== '54').map((f) => (f.tag === '01' ? { tag: '01', value: '12' } : f));
       const at = fields.findIndex((f) => Number(f.tag) > 54);
       fields.splice(at < 0 ? fields.length : at, 0, { tag: '54', value: amount });
-    } else if (get('01') === '12') {
-      w.push('qris_dynamic'); // a one-time code from a cashier app: ask the merchant for the printed static one
     }
+    // a one-time code from a cashier app, with or without another amount: ask the merchant for the printed static one
+    if (get('01') === '12') w.push('qris_dynamic');
     const nmid = String(t51['02'] || '');
     return {
       payload: emvFinish(fields.map((f) => tlv(f.tag, f.value))),

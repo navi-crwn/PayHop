@@ -245,8 +245,9 @@ func TestSignInMeEventsAndLogout(t *testing.T) {
 		t.Fatalf("duplicate event: %v", r)
 	}
 
-	// suspension blocks the next sign-in
-	decode(t, signed(t, srv, "helink", "POST", "/hop/events", []byte(`{"id":"ev-2","type":"account.status","data":{"sub":"42","status":"suspended"}}`)))
+	// a suspension made after the ticket blocks that sign-in (a newer ticket lifts it: event_order_test.go)
+	at := time.Now().Add(time.Minute).Format(time.RFC3339)
+	decode(t, signed(t, srv, "helink", "POST", "/hop/events", []byte(`{"id":"ev-2","type":"account.status","at":"`+at+`","data":{"sub":"42","status":"suspended"}}`)))
 	res = mustGet(t, c, srv.URL+"/auth/sso")
 	loc, _ = url.Parse(res.Header.Get("Location"))
 	claims["state"], claims["jti"] = loc.Query().Get("state"), "t-2"
@@ -262,6 +263,7 @@ func TestSignInMeEventsAndLogout(t *testing.T) {
 	}
 
 	// chained logout only follows family URLs
+	a.famReg.apps, a.famReg.freshUntil = []hubApp{}, time.Now().Add(time.Hour)
 	res = mustGet(t, c, srv.URL+"/auth/sso/logout?next="+url.QueryEscape("https://hub.example.org/logout/next"))
 	if res.Header.Get("Location") != "https://hub.example.org/logout/next" {
 		t.Errorf("family next: %s", res.Header.Get("Location"))
@@ -281,45 +283,34 @@ func mustGet(t *testing.T, c *http.Client, u string) *http.Response {
 	return res
 }
 
-func TestSafeNextAndFamilyURL(t *testing.T) {
+func TestSafeNext(t *testing.T) {
 	for in, want := range map[string]string{"/send": "/send", "//evil.com": "/", "/\t/evil.com": "/", "https://x": "/", `/\evil`: "/"} {
 		if got := safeNext(in); got != want {
 			t.Errorf("safeNext(%q) = %q, want %q", in, got, want)
 		}
 	}
-	cases := []struct {
-		u, sso string
-		ok     bool
-	}{
-		{"https://hel.ink/", "https://hub.hel.ink", true},
-		{"https://note.hel.ink/auth/sso/logout", "https://hub.hel.ink", true},
-		{"http://hel.ink/", "https://hub.hel.ink", false},
-		{"https://hel.ink.evil.com/", "https://hub.hel.ink", false},
-		{"http://localhost:8097/logout/done", "http://localhost:8097", true},
-		{"http://localhost:8097/", "https://hub.hel.ink", false},
-	}
-	for _, c := range cases {
-		if got := familyURL(c.u, c.sso); got != c.ok {
-			t.Errorf("familyURL(%q, %q) = %v", c.u, c.sso, got)
-		}
-	}
 }
 
-// The hub's sign-out link carries this app's home, so the person lands back here.
+// The sign-out link ends the session here first, then goes to the hub, which is told this app's home, so the person
+// lands back here.
 func TestSignOutLinkReturnsToApp(t *testing.T) {
 	_, srv := newTestApp(t, true)
 	me := decode(t, mustGet(t, noRedirect(), srv.URL+"/api/v1/me"))
-	want := "https://hub.example.org/logout?return=" + url.QueryEscape(srv.URL+"/")
+	hub := "https://hub.example.org/logout?return=" + url.QueryEscape(srv.URL+"/")
+	want := "/auth/sso/logout?next=" + url.QueryEscape(hub)
 	if me["logout_url"] != want {
 		t.Fatalf("logout_url = %v, want %q", me["logout_url"], want)
+	}
+	if res := mustGet(t, noRedirect(), srv.URL+want); res.Header.Get("Location") != hub {
+		t.Fatalf("the link goes on to %q, want %q", res.Header.Get("Location"), hub)
 	}
 }
 
 func TestPublicRoutesCarryTheirOwnCanonicalInTheServedHTML(t *testing.T) {
 	d, _ := db.Open(":memory:")
 	t.Cleanup(func() { d.Close() })
-	files := fstest.MapFS{"index.html": {Data: []byte(`<head><link rel="canonical" href="https://pay.example.org/"></head>`)}}
-	a, err := New(Config{Version: "test"}, d, files)
+	files := fstest.MapFS{"index.html": {Data: []byte(`<head><link rel="canonical" href="https://built.example.net/"></head>`)}}
+	a, err := New(Config{Version: "test", BaseURL: "https://pay.example.org"}, d, files)
 	if err != nil {
 		t.Fatal(err)
 	}

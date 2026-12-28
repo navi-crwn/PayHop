@@ -1,32 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { graphemes, clipToFit } from './text.js';
-
-const width = (n) => (s) => Array.from(s).length <= n;
-
-test('a name that fits is left alone', () => {
-  assert.equal(clipToFit('Café Ana', width(20)), 'Café Ana');
-});
-
-test('a long name is cut with an ellipsis', () => {
-  assert.equal(clipToFit('abcdefghijkl', width(6)), 'abcde…');
-});
-
-test('an emoji is never cut in half', () => {
-  const s = '😀'.repeat(10);
-  const out = clipToFit(s, (t) => t.length <= 9); // length counts UTF-16 units, like measuring a string
-  assert.ok(out.endsWith('…'));
-  for (const ch of out.slice(0, -1)) assert.ok(ch.codePointAt(0) >= 0x1f600, 'a lone surrogate was left behind');
-  assert.equal(out.slice(0, -1).length % 2, 0);
-});
-
-test('a family emoji (ZWJ sequence) stays whole or goes whole', () => {
-  const fam = '👩‍👩‍👧‍👦';
-  const out = clipToFit('ab' + fam + fam + 'cd', (t) => t.length <= 14);
-  const rest = out.slice(0, -1).replace('ab', '');
-  assert.ok(rest === '' || rest === fam || rest === fam + fam, JSON.stringify(rest));
-});
+import { graphemes, fileSlug } from './text.js';
+import { wrapLines } from './qr.ts';
 
 test('graphemes keeps an accent with its letter', () => {
   assert.deepEqual(graphemes('e\u0301a'), ['e\u0301', 'a']);
+});
+
+test('a line break never lands inside an emoji, a family of emoji included', () => {
+  const fam = '👩‍👩‍👧‍👦';
+  const lines = wrapLines('ab' + fam + fam + '😀😀cd', (t) => t.length <= 14); // length counts UTF-16 units, like measuring a string
+  assert.equal(lines.join(''), 'ab' + fam + fam + '😀😀cd');
+  for (const l of lines) assert.ok(!/[\ud800-\udbff]$|^[\udc00-\udfff]|\u200d$|^\u200d/.test(l), JSON.stringify(l));
+});
+
+test('a name in a file name: accents go, other alphabets stay, nothing a file system dislikes', () => {
+  assert.equal(fileSlug('Nguyễn Văn Đức', 'code'), 'nguyen-van-duc');
+  assert.equal(fileSlug('Café Ana', 'code'), 'cafe-ana');
+  assert.equal(fileSlug('Сергей Жуков', 'code'), 'сергей-жуков');
+  assert.equal(fileSlug('株式会社ガス', 'code'), '株式会社ガス');
+  assert.equal(fileSlug('../../etc/passwd: "x" <y>|*?', 'code'), 'etc-passwd-x-y');
+  assert.equal(fileSlug('🍕🍕', 'code'), 'code');
+  assert.ok(fileSlug('a '.repeat(40), 'code').length <= 32 && !fileSlug('a '.repeat(40), 'code').endsWith('-'));
 });

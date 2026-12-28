@@ -4,6 +4,9 @@ PayHop is one Go binary with the browser app embedded. It listens on `127.0.0.1:
 `pay.hel.ink`, with the same layout as FileHop. It stores HOP ID accounts and sessions in SQLite and, only for accounts that choose it, saved
 payment methods and bills (encrypted, see section 4a); guests leave nothing on the server. It never moves or processes money.
 
+These are the steps for a server with systemd and nginx, as on pay.hel.ink. For your own copy, `./install.sh` in the main folder is
+shorter: it builds PayHop (or runs it in Docker), connects it to a HOP hub and tells you how to start it.
+
 ## 1. Build (as a normal user)
 
 ```bash
@@ -31,10 +34,10 @@ binary (the old one is kept as `payhop.prev`) and restart. Check before running:
 
 1. Copy the secret to the hub as `HOP_SSO_SECRET_PAYHOP` without printing it
    (`sudo grep ^PAYHOP_SSO_SECRET= /etc/payhop/payhop.env | cut -d= -f2-` into the hub env).
-2. In HEL.ink: add the app to `config/hop.php`, run
+2. In HEL.ink, whose `config/hop.php` already lists PayHop: run
    `php artisan db:seed --class='Database\Seeders\HopAppsSeeder'`, then `php artisan config:cache`.
-   The checklist is `MASTER-APP-BARU.md` in the planning documents.
-3. Add `pay.hel.ink` to `trusted_hosts` in hop-auth so chained sign-out comes back here.
+3. On your own domain, add PayHop's host to `HOP_TRUSTED_HOSTS` in the apps that use hop-auth, so that signing out everywhere comes
+   back here. `pay.hel.ink` is in the default list.
 
 ## 4. Settings (`/etc/payhop/payhop.env`)
 
@@ -54,7 +57,7 @@ openssl rand -base64 32          # put the output in PAYHOP_PROFILE_KEY=, nowher
   the API answers 503 `storage_off`. Setting it later turns saving on at the next restart.
 - **Malformed** (not base64 of 32 bytes): the server refuses to start and says which variable is wrong, never what it holds.
 - **Back it up separately from the database.** The database holds only ciphertext. Lose the key and the saved items
-  cannot be read (the account page hides them and still lets the person delete them). Back up the env file, not
+  cannot be read (the dashboard hides them and still lets the person delete them). Back up the env file, not
   the database, as the place the key lives.
 - **Rotation** (two steps, no downtime beyond two restarts):
   1. Put the new key in `PAYHOP_PROFILE_KEY` and the old one in `PAYHOP_PROFILE_KEY_PREV`; restart. Old rows still open.
@@ -78,6 +81,7 @@ in its code or vhost), PayHop leaves it to the edge. Turn it on in Cloudflare (S
 
 ## Rollback and removal
 
-`sudo cp /usr/local/bin/payhop.prev /usr/local/bin/payhop && sudo systemctl restart payhop`. To remove,
+`sudo cp /usr/local/bin/payhop.prev /usr/local/bin/payhop && sudo systemctl restart payhop`. The database needs no
+change for that: a newer version only adds columns with a default, which the previous one ignores. To remove,
 stop and disable the unit, delete `/etc/systemd/system/payhop.service`, the nginx vhost and `/etc/payhop`;
 the database in `/var/lib/payhop` holds the accounts that signed in and, encrypted, what they chose to save.

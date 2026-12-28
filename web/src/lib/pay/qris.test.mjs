@@ -66,6 +66,8 @@ test('an amount already in the code is replaced and the change is reported', () 
   const kept = H.build('qris', { qris: dyn });
   assert.equal(kept.display.amount, '10000');
   assert.ok(kept.warnings.includes('qris_dynamic'), 'a one-time code is flagged');
+  assert.ok(r.warnings.includes('qris_dynamic'), 'and still is once an amount is typed');
+  assert.deepEqual(q({ amount: '20000' }).warnings, [], 'the printed code of a shop is not');
 });
 
 test('line breaks and outer spaces from copying are ignored; spaces inside names are kept', () => {
@@ -107,4 +109,11 @@ test('QRIS is in the format list, takes IDR only, and is the start format for In
   assert.equal(defaultCurrency('id'), 'IDR');
   assert.equal(defaultFormat('en'), 'paypal');
   assert.equal(defaultCurrency('de'), 'USD');
+});
+
+test('a checksum in small letters is the same checksum', () => {
+  const small = SAMPLE_QRIS.slice(0, -4) + SAMPLE_QRIS.slice(-4).toLowerCase();
+  assert.notEqual(small, SAMPLE_QRIS);
+  assert.equal(H.build('qris', { qris: small, amount: '25000' }).payload, q({ amount: '25000' }).payload);
+  assert.equal(H.build('qris', { qris: small }).payload, SAMPLE_QRIS);
 });

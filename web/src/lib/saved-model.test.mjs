@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { maskId, methodBody, methodTitle, applyMethod, billBody, errorKey, METHOD_KEYS, ID_KEY, MAX_METHODS, KEEP_BILLS } from './saved-model.js';
+import { maskId, methodBody, methodTitle, applyMethod, doubtfulMethods, billAddress, billBody, errorKey, METHOD_KEYS, ID_KEY, MAX_METHODS, KEEP_BILLS } from './saved-model.js';
 
 // the form fields per format live in formats.ts (TypeScript, not importable here): read the keys out of its source
 const src = readFileSync(new URL('./formats.ts', import.meta.url), 'utf8');
@@ -47,6 +47,42 @@ test('picking a saved method fills its fields and leaves the amount alone', () =
   assert.equal(cur.name, '', 'the old values object is not mutated');
 });
 
+test('picking another saved method leaves nothing of the one before it, in every format', () => {
+  for (const [format, keys] of Object.entries(METHOD_KEYS)) {
+    const fields = FIELDS[format];
+    const alice = Object.fromEntries(fields.map((k) => [k, 'alice-' + k]));
+    // Bob's method has only the field that identifies him: everything optional was left empty when he was saved
+    const next = applyMethod(alice, { format, values: { [ID_KEY[format]]: 'bob' } });
+    assert.ok(!JSON.stringify(next).includes('alice'), format + ': ' + JSON.stringify(next));
+    assert.deepEqual(Object.keys(next).sort(), [...fields].sort(), format + ' keeps all its fields');
+    assert.ok(keys.includes(ID_KEY[format]));
+  }
+  const empty = { user: '', currency: 'USD', amount: '' };
+  assert.equal(applyMethod({ user: 'alice', currency: 'EUR', amount: '5' }, { format: 'paypal', values: { user: 'bob' } }, empty).currency, 'USD', 'a list is never left without a choice');
+});
+
+test('the amount and note stay for a receiver picked after them, and for the same receiver again', () => {
+  const m = { format: 'solana', values: { recipient: 'BBB', label: 'Bob' } };
+  const form = { recipient: '', amount: '1.5', splToken: '', label: '', message: 'pizza' };
+  const picked = applyMethod(form, m);
+  assert.deepEqual(picked, { recipient: 'BBB', amount: '1.5', splToken: '', label: 'Bob', message: 'pizza' });
+  assert.deepEqual(applyMethod(picked, m), picked);
+  const other = applyMethod(picked, { format: 'solana', values: { recipient: 'CCC' } });
+  assert.deepEqual(other, { recipient: 'CCC', amount: '', splToken: '', label: '', message: '' });
+});
+
+test('names an earlier version may have mixed up are pointed out, ordinary lists are not', () => {
+  const sol = (id, recipient, label, splToken) => ({ id, format: 'solana', values: { recipient, ...(label ? { label } : {}), ...(splToken ? { splToken } : {}) } });
+  const epc = (id, iban, bic) => ({ id, format: 'epc', values: { name: 'Ana', iban, ...(bic ? { bic } : {}) } });
+  assert.deepEqual([...doubtfulMethods([sol(1, 'AAA', 'Alice'), sol(2, 'BBB'), sol(3, 'BBB', 'Alice')])], [[1, 'Alice'], [3, 'Alice']]);
+  assert.deepEqual([...doubtfulMethods([epc(1, 'DE1', 'BICA'), epc(2, 'DE2'), epc(3, 'DE 2', 'BICA')])], [[3, 'BICA']]);
+  assert.equal(doubtfulMethods([sol(1, 'AAA', 'Alice', 'USDCUSDC'), sol(2, 'BBB', 'Bob', 'USDCUSDC')]).size, 0, 'two people with the same token');
+  assert.equal(doubtfulMethods([epc(1, 'DE1', 'BICA'), epc(2, 'DE2', 'BICA')]).size, 0, 'two accounts at one bank');
+  assert.equal(doubtfulMethods([sol(1, 'AAA', 'Alice'), { id: 2, format: 'epc', values: { name: 'Alice', iban: 'X' } }]).size, 0);
+  assert.equal(billAddress({ format: 'solana', payload: 'solana:So11111111111111111111111111111111111111112?label=Alice' }), 'So••••112');
+  assert.equal(billAddress({ format: 'epc', payload: 'BCD' }), '');
+});
+
 test('a bill body carries what the generator shows and the consent', () => {
   const b = billBody('epc', { receiverName: 'Ana', amount: '12.34', currency: 'EUR' }, 'BCD\n002', true);
   assert.deepEqual(b, { format: 'epc', receiver: 'Ana', amount: '12.34', currency: 'EUR', payload: 'BCD\n002', note: '', consent: true });
@@ -57,7 +93,7 @@ test('server errors map to messages that exist in every language file', () => {
   const dir = new URL('./i18n/', import.meta.url);
   for (const loc of ['en', 'zh-CN', 'de', 'id', 'ja', 'pt-BR', 'es', 'fr', 'ru']) {
     const d = JSON.parse(readFileSync(new URL(loc + '.json', dir), 'utf8'));
-    for (const c of ['signin', 'storage_off', 'limit_methods', 'consent_required', 'server_error', undefined]) assert.ok(d[errorKey(c)], `${loc} ${c}`);
+    for (const c of ['signin', 'storage_off', 'limit_methods', 'consent_required', 'rate_limited', 'server_error', undefined]) assert.ok(d[errorKey(c)], `${loc} ${c}`);
   }
 });
 
@@ -73,6 +109,8 @@ test('a greyed Save button always says why', async () => {
   assert.equal(saveBlockedKey({ ready: false, consent: false }), 'gen.why_fix');
   assert.equal(saveBlockedKey({ ready: true, consent: false }), 'gen.why_consent');
   assert.equal(saveBlockedKey({ ready: true, consent: true }), '');
+  assert.equal(saveBlockedKey({ ready: true, consent: true, full: true }), 'saved.err_limit', 'no room for another one');
+  assert.equal(saveBlockedKey({ ready: false, consent: false, full: true }), 'saved.err_limit', 'before asking to finish a form that cannot be saved');
   const page = (await import('node:fs')).readFileSync(new URL('./pages/Generate.svelte', import.meta.url), 'utf8');
   assert.ok(page.includes('id="saveMethodWhy"') && page.includes('id="saveBillWhy"'), 'both buttons show the reason');
 });

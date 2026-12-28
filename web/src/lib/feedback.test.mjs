@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { feedbackUrl, screenName, hubBase } from './feedback.js';
+import { feedbackUrl, screenName, hubBase, hubPages } from './feedback.js';
 
 test('the link carries the app, the screen name and the version', () => {
   assert.equal(feedbackUrl('https://hel.ink', '/account', '0.0.7'), 'https://hel.ink/feedback?app=payhop&from=dashboard&v=0.0.7');
@@ -44,4 +44,18 @@ test('the footer says "Part of HEL.ink" and links it to the connected hub only',
   assert.match(app, /const partHub = \$derived\(hubBase\(account\.hubUrl\)\)/);
   assert.match(app, /\{#if partHub\}<a href=\{partHub\} rel="noopener">HEL\.ink<\/a>\{:else\}HEL\.ink\{\/if\}/);
   assert.equal(hubBase(''), '');
+});
+
+test("Help, Announcements, Contact, Status and Security open at the connected hub, on hel.ink for the public family", async () => {
+  assert.equal(hubPages('https://hub.example.test/'), 'https://hub.example.test');
+  assert.equal(hubPages('http://127.0.0.1:8611'), 'http://127.0.0.1:8611');
+  assert.equal(hubPages('https://hub.hel.ink'), 'https://hel.ink');
+  assert.equal(hubPages('https://hub.hel.ink/'), 'https://hel.ink');
+  assert.equal(hubPages('https://hel.ink'), 'https://hel.ink');
+  assert.equal(hubPages(''), '', 'no hub, no links');
+  assert.equal(hubPages('', 'pay.example.test'), '');
+  assert.equal(hubPages('', 'pay.hel.ink'), 'https://hel.ink', 'the public site while the server has not answered');
+  const { readFileSync } = await import('node:fs');
+  const app = readFileSync(new URL('../App.svelte', import.meta.url), 'utf8');
+  assert.ok(!/https:\/\/(hub\.)?hel\.ink/.test(app), 'no public address written out in App.svelte');
 });

@@ -17,12 +17,16 @@ RUN go mod download
 COPY cmd cmd
 COPY internal internal
 COPY web/embed.go web/changelog.json web/
-COPY web/src/lib/i18n/en.json web/src/lib/i18n/
+# every language: the server writes the first view of a page in the one its address names
+COPY web/src/lib/i18n/*.json web/src/lib/i18n/
 COPY --from=web /src/web/dist web/dist
 RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /payhop ./cmd/payhop
+RUN mkdir /data
 
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=go /payhop /payhop
+# the program runs without root: the folder for its database must be its own
+COPY --from=go --chown=65532:65532 /data /data
 ENV PAYHOP_ADDR=:8080 PAYHOP_DB=/data/payhop.db
 VOLUME /data
 EXPOSE 8080

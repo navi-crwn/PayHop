@@ -99,6 +99,14 @@ export function errKey(code: string, known: (k: string) => boolean): string {
   return known('err.' + code) ? 'err.' + code : 'err.other';
 }
 
+/** A warning of lib/pay in the reader's language. One about a field ("hidden_characters_removed:name") names it as the form does. */
+export function warnText(w: string, format: string, t: (k: string, v?: Record<string, string>) => string): string {
+  const [k, key] = w.split(':');
+  if (k !== 'hidden_characters_removed') return t('warn.' + k);
+  const label = FORMAT_BY_ID[format]?.fields.find((f) => f.key === key)?.label ?? 'f.name'; // the merchant name inside a QRIS has no field
+  return t('warn.hidden', { field: t(label).replace(/\s*[(（].*[)）]$/, '') }); // without "(optional)"
+}
+
 /** True while no field the person types into has a value yet: the form has not been started. */
 export function isPristine(def: FormatDef, values: Record<string, string>): boolean {
   return def.fields.every((f) => f.select || !String(values?.[f.key] ?? '').trim());

@@ -30,7 +30,7 @@ func actionsFor(t *testing.T, srv *httptest.Server) []string {
 
 func seedSession(t *testing.T, a *App, sub, hash string) {
 	t.Helper()
-	u, err := a.db.UpsertUser(sub, sub+"@example.org", "Helena")
+	u, err := a.db.UpsertUser(sub, sub+"@example.org", "Helena", "active", 1)
 	if err != nil {
 		t.Fatal(err)
 	}

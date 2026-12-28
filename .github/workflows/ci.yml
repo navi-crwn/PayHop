@@ -19,6 +19,8 @@ jobs:
       - run: npm run lint:i18n
       - run: npm run check
       - run: npm run build
+      - name: The offline worker is a script a browser can read
+        run: node --check web/dist/sw.js
       - name: Browser smoke test of the built app
         run: |
           npx playwright install --with-deps chromium
@@ -47,6 +49,14 @@ jobs:
       - run: go build -trimpath -o payhop ./cmd/payhop && ./payhop -version
       - name: Test the commit message check
         run: bash tests/test_check_commit_messages.sh
+      - name: Test that an update stops without a database copy
+        run: bash tests/test_update_backup.sh
+      - name: Test that running the installer again keeps the settings
+        run: bash tests/test_install_again.sh
+      - name: Test that uninstalling leaves other files alone
+        run: bash tests/test_uninstall.sh
+      - name: Test that no pipe in the scripts is cut off
+        run: bash tests/test_pipes.sh
   commit-messages:
     # Only the commits of the pull request, never the older history.
     if: github.event_name == 'pull_request'

@@ -38,7 +38,7 @@ const (
 	brandMark       = "/hop-assets/v9/apps/payhop/mark.svg"
 	brandStillLight = "/hop-assets/v9/home/payhop-light.webp"
 	brandStillDark  = "/hop-assets/v9/home/payhop-dark.webp"
-	legalUpdated    = "2026-12-27"
+	legalUpdated    = "2026-12-28"
 )
 
 type pageItem struct{ Head, Text string }
@@ -172,7 +172,7 @@ func dictionaries() map[string]map[string]string {
 	return out
 }
 
-// originOf is the address index.html states for the site ("" when it states none).
+// originOf is the address index.html was built with ("" when it states none).
 func originOf(index []byte) string {
 	if m := pageOriginRe.FindSubmatch(index); m != nil {
 		return string(m[1])
@@ -190,13 +190,19 @@ func feedbackHub(raw string) string {
 	return u.Scheme + "://" + u.Host + strings.TrimRight(u.Path, "/")
 }
 
-// buildPages is the shell as each public route is served in each language. The site's address is
-// the one index.html already states; without it the shell is served as it is.
-func buildPages(index []byte, dicts map[string]map[string]string, hub string) map[string]map[string][]byte {
-	origin := originOf(index)
-	if origin == "" {
-		return nil
+// hubPages is where that hub's Contact page is, as hubPages in web/src/lib/feedback.js: every hub has it at its own
+// address, and the public one at hel.ink, next to its hub.hel.ink.
+func hubPages(raw string) string {
+	base := feedbackHub(raw)
+	if base == "https://hub.hel.ink" {
+		return "https://hel.ink"
 	}
+	return base
+}
+
+// buildPages is the shell as each public route is served in each language. origin is the public address of this
+// installation (origin.go); without one the pages say nothing about an address.
+func buildPages(index []byte, origin string, dicts map[string]map[string]string, hub string) map[string]map[string][]byte {
 	out := map[string]map[string][]byte{}
 	for _, l := range pageLangs {
 		out[l] = map[string][]byte{}
@@ -234,14 +240,13 @@ func sitemapXML(origin string) []byte {
 }
 
 func (a *App) sitemap(w http.ResponseWriter, r *http.Request) {
-	origin := originOf(a.index)
-	if origin == "" {
+	if a.origin == "" {
 		http.NotFound(w, r)
 		return
 	}
 	w.Header().Set("Content-Type", "application/xml; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-cache")
-	w.Write(sitemapXML(origin))
+	w.Write(sitemapXML(a.origin))
 }
 
 var pageHTMLLangRe = regexp.MustCompile(`<html lang="[^"]*">`)
@@ -272,17 +277,19 @@ func renderPage(index []byte, origin string, p publicPage, dict map[string]strin
 	}
 	b = pageOGURLRe.ReplaceAllLiteral(b, []byte(`<meta property="og:url" content="`+url+`">`))
 
-	canonical := `<link rel="canonical" href="` + url + `">`
-	head := alternates(origin, p.Path)
-	if pageCanonRe.Match(b) {
-		b = pageCanonRe.ReplaceAllLiteral(b, []byte(canonical))
-	} else {
-		head = canonical + "\n" + head
+	if origin != "" {
+		canonical := `<link rel="canonical" href="` + url + `">`
+		head := alternates(origin, p.Path)
+		if pageCanonRe.Match(b) {
+			b = pageCanonRe.ReplaceAllLiteral(b, []byte(canonical))
+		} else {
+			head = canonical + "\n" + head
+		}
+		if p.App {
+			head += "\n" + appData(b, origin)
+		}
+		b = bytes.Replace(b, []byte("</head>"), []byte(head+"\n</head>"), 1)
 	}
-	if p.App {
-		head += "\n" + appData(b, origin)
-	}
-	b = bytes.Replace(b, []byte("</head>"), []byte(head+"\n</head>"), 1)
 
 	return bytes.Replace(b, []byte(pageMount), []byte(`<div id="root">`+firstView(p, text, lang, hub)+`</div>`), 1)
 }
@@ -333,6 +340,17 @@ func firstView(p publicPage, text func(...string) string, lang, hub string) stri
 	case "legal":
 		s.WriteString(`<div class="wrap page legal"><div class="page-head"><h1>` + text(p.H1...) + `</h1><p>` + strings.ReplaceAll(text("legal.updated"), "{date}", legalUpdated) + `</p></div><div class="card">`)
 		for _, it := range append([]pageItem{{"", p.Lead}}, p.Items...) {
+			if it.Text == "priv.p4" { // whom to ask is the hub this PayHop is connected to
+				s.WriteString(`<p id="dataContact">`)
+				if site := hubPages(hub); site == "" {
+					s.WriteString(text("priv.p4_none"))
+				} else {
+					_, host, _ := strings.Cut(site, "://")
+					s.WriteString(strings.ReplaceAll(text("priv.p4"), "{hub}", `<a href="`+html.EscapeString(site)+`/contact" rel="noopener">`+html.EscapeString(host)+`</a>`))
+				}
+				s.WriteString("</p>")
+				continue
+			}
 			s.WriteString("<p>" + text(it.Text) + "</p>")
 		}
 		// the same sentence as web/src/lib/pages/Legal.svelte: only where the Feedback link exists (a hub address is set)

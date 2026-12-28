@@ -1,5 +1,6 @@
 // Run: npm test (node --test). Pure library tests: no DOM, no network.
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import * as H from './index.js';
 import jsQR from 'jsqr';
@@ -28,7 +29,7 @@ test('amounts: minor units, rounding with a warning, rejects', () => {
   assert.deepEqual(w, ['amount_rounded']);
   assert.equal(H.parseAmount('', 'USD', []), null);
   throwsCode(() => H.parseAmount('0', 'USD', []), 'amount_not_positive');
-  throwsCode(() => H.parseAmount("0.0004", "USD", []), "amount_not_positive"); // rounds to zero
+  throwsCode(() => H.parseAmount('0.0004', 'USD', []), 'amount_too_small'); // more than zero, but rounds to nothing
   throwsCode(() => H.parseAmount('-5', 'USD', []), 'amount_format');
   throwsCode(() => H.parseAmount('1e3', 'USD', []), 'amount_format');
   throwsCode(() => H.parseAmount('1,000.50', 'USD', []), 'amount_separator');
@@ -46,6 +47,18 @@ test('T11 IBAN checksum and length', () => {
   assert.equal(H.ibanValid('DE89 3704 0044 0532 0130 0'), false); // too short
   assert.equal(H.ibanValid('XX00'), false);
   throwsCode(() => H.build('epc', { name: 'A', iban: 'DE89370400440532013001' }), 'bad_iban');
+  // the countries that joined SEPA in 2024 and 2025 (the examples of the IBAN registry)
+  for (const iban of ['AL47212110090000000235698741', 'ME25505000012345678951', 'MK07250120000058984', 'MD24AG000225100013104168', 'RS35260005601001611379']) {
+    const r = H.build('epc', { name: 'A', iban });
+    assert.ok(r.payload.includes(iban) && r.warnings.includes('bic_needed'), iban);
+    throwsCode(() => H.build('epc', { name: 'A', iban: iban.slice(0, -1) }), 'bad_iban');
+  }
+  // the bank code: asked for outside the EEA only, and not once it is there
+  assert.deepEqual(H.build('epc', { name: 'A', iban: 'DE89370400440532013000' }).warnings, []);
+  assert.deepEqual(H.build('epc', { name: 'A', iban: 'GB82WEST12345698765432', bic: 'WESTGB22' }).warnings, []);
+  // a complete IBAN from elsewhere is not "a character missing"
+  throwsCode(() => H.build('epc', { name: 'A', iban: 'TR330006100519786457841326' }), 'iban_not_sepa');
+  throwsCode(() => H.build('epc', { name: 'A', iban: 'TR330006100519786457841327' }), 'bad_iban');
 });
 
 // ---- Format groups 1 and 2
@@ -86,7 +99,53 @@ test('Solana Pay', () => {
   throwsCode(() => H.build('solana', { recipient: sys + 'x' }), 'bad_address');
   throwsCode(() => H.build('solana', { recipient: '0OIl' + sys }), 'bad_address'); // 0, O, I, l are not base58
   throwsCode(() => H.build('solana', { recipient: sys, amount: '1e3' }), 'amount_format');
-  throwsCode(() => H.build('solana', { recipient: sys, amount: '0' }), 'amount_format');
+  throwsCode(() => H.build('solana', { recipient: sys, amount: '0' }), 'amount_not_positive');
+});
+
+test('Solana Pay amounts: every refusal says its own reason', () => {
+  const sys = '11111111111111111111111111111111';
+  const sol = (amount) => H.build('solana', { recipient: sys, amount, label: 'Ana' }).display.amount;
+  assert.equal(sol('0.123456789'), '0.123456789'); // 9 decimals are fine
+  throwsCode(() => sol('0.1234567891'), 'sol_decimals');
+  throwsCode(() => sol('1.0000000001'), 'sol_decimals');
+  throwsCode(() => sol('0.00'), 'amount_not_positive');
+  assert.equal(sol('1,5'), '1.5'); // a decimal comma, as in every other format
+  assert.equal(sol('0,125'), '0.125');
+  assert.equal(sol('1.500'), '1.500'); // three decimals are ordinary for SOL
+  throwsCode(() => sol('1,500'), 'amount_separator'); // 1500 or 1.5? never guessed
+  throwsCode(() => sol('1,000.50'), 'amount_separator');
+  throwsCode(() => sol('1'.repeat(21)), 'amount_too_large');
+  for (const bad of ['.5', '5.', 'abc', '-1', '1 000']) throwsCode(() => sol(bad), 'amount_format');
+});
+
+test('decimal rules of the other formats: too many decimals are rounded with a notice or refused with the reason', () => {
+  const E = { iban: 'DE89370400440532013000', name: 'Ana' };
+  const two = {
+    paypal: { user: 'jdoe', currency: 'USD' }, cashapp: { cashtag: 'jdoe' }, venmo: { user: 'jane-doe' },
+    upi: { vpa: 'ana@okbank', name: 'Ana' }, epc: E, promptpay: { name: 'Ana', phone: '0812345678' }
+  };
+  for (const [f, v] of Object.entries(two)) {
+    const r = H.build(f, { ...v, amount: '12.3456' });
+    assert.equal(r.display.amount, '12.35', f);
+    assert.ok(r.warnings.includes('amount_rounded'), f);
+    // "0.125" cannot be a thousands group, so it is a third decimal, not a separator mistake
+    const z = H.build(f, { ...v, amount: '0.125' });
+    assert.equal(z.display.amount, '0.13', f);
+    assert.ok(z.warnings.includes('amount_rounded'), f);
+    throwsCode(() => H.build(f, { ...v, amount: '12.345' }), 'amount_separator');
+    throwsCode(() => H.build(f, { ...v, amount: '0.001' }), 'amount_too_small');
+    throwsCode(() => H.build(f, { ...v, amount: '0.00' }), 'amount_not_positive');
+  }
+  const none = { vietqr: { name: 'Ana', bin: '970436', account: '123456' }, qris: { qris: SAMPLE_QRIS }, paypal: { user: 'jdoe', currency: 'JPY' } };
+  for (const [f, v] of Object.entries(none)) for (const a of ['50.5', '0.500', '1000.500']) throwsCode(() => H.build(f, { ...v, amount: a }), 'amount_no_decimals');
+});
+
+test('every amount code of the library has its own message in the dictionary', () => {
+  const src = readFileSync(new URL('./hop-pay.js', import.meta.url), 'utf8');
+  const en = JSON.parse(readFileSync(new URL('../i18n/en.json', import.meta.url), 'utf8'));
+  const codes = new Set([...src.matchAll(/'((?:amount|sol)_[a-z_]+)'/g)].map((m) => m[1]).filter((c) => c !== 'amount_rounded'));
+  assert.ok(codes.size >= 7);
+  for (const c of codes) assert.ok(en['err.' + c], c);
 });
 
 test('UPI', () => {
@@ -361,4 +420,28 @@ test('audit: PayPal.me refuses a currency PayPal does not list; IBAN of Andorra 
   assert.ok(!H.formats.paypal.currencies.includes('IDR'));
   assert.equal(H.ibanValid('AD1200012030200359100100'), true);
   assert.equal(H.ibanValid('GI75NWBK000000007099453'), true);
+});
+
+test('a name may be pasted as the link of its page', () => {
+  const user = (f, v, k = 'user') => H.build(f, { [k]: v, currency: 'USD' }).display.receiverId;
+  for (const v of ['jdoe', '@jdoe', 'paypal.me/jdoe', 'https://paypal.me/jdoe/', 'https://www.paypal.me/jdoe?locale.x=en_US', 'https://www.paypal.com/paypalme/jdoe']) assert.equal(user('paypal', v), 'paypal.me/jdoe', v);
+  for (const v of ['jane-doe', '@jane-doe', 'venmo.com/jane-doe', 'https://venmo.com/u/jane-doe', 'https://account.venmo.com/u/jane-doe/', 'https://venmo.com/jane-doe?txn=pay']) assert.equal(user('venmo', v), '@jane-doe', v);
+  for (const v of ['$jdoe', 'https://cash.app/$jdoe', 'https://cash.app/$jdoe/']) assert.equal(user('cashapp', v, 'cashtag'), '$jdoe', v);
+  throwsCode(() => H.build('paypal', { user: 'paypal.me/jdoe/25EUR', currency: 'EUR' }), 'bad_handle'); // an amount in the link is not dropped silently
+  throwsCode(() => H.build('venmo', { user: 'https://venmo.com/code?user_id=123456' }), 'bad_handle'); // no name in it
+});
+
+test('UPI IDs: digits in the bank part and the long account form pass, an e-mail address does not', () => {
+  const upi = (vpa) => H.build('upi', { vpa, name: 'A' }).payload;
+  for (const v of ['asha@okbank', '9876543210@bank2', 'a.b-c@y1', '001234567890@HDFC0000001.ifsc.npci', '123456789012@aadhaar.npci']) assert.ok(upi(v).startsWith('upi://pay?pa=' + v + '&'), v);
+  for (const v of ['asha@example.com', 'asha@mail.example.org', 'asha@1bank', 'asha@', 'asha@b', '@bank', 'a b@bank', 'asha@npci.example']) throwsCode(() => upi(v), 'bad_handle');
+});
+
+test('Solana: no more than the chain can count', () => {
+  const sol = (amount, splToken) => H.build('solana', { recipient: '11111111111111111111111111111111', amount, splToken }).display.amount;
+  assert.equal(sol('18446744073.709551615'), '18446744073.709551615');
+  for (const v of ['18446744073.709551616', '18446744074', '12345678901234567890']) throwsCode(() => sol(v), 'amount_too_large');
+  const mint = 'So11111111111111111111111111111111111111112'; // a token may have no decimals
+  assert.equal(sol('18446744073709551615', mint), '18446744073709551615');
+  throwsCode(() => sol('18446744073709551616', mint), 'amount_too_large');
 });

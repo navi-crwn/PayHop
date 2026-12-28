@@ -6,8 +6,8 @@
   import { route, startRouter, known } from './lib/router.svelte';
   import { readTheme as readThemePref, saveTheme, saveLang, langFromQuery, readPalette, savePalette, PALETTES, browserCtx } from './lib/prefs.js';
   import { BRAND } from './lib/brand';
-  import { FAMILY, familyHref } from './lib/family';
-  import { feedbackUrl, hubBase } from './lib/feedback.js';
+  import { FAMILY, familyList, familyHref } from './lib/family';
+  import { feedbackUrl, hubBase, hubPages } from './lib/feedback.js';
   import Icon from './lib/Icon.svelte';
   import FamilySwitcher from './lib/FamilySwitcher.svelte';
   import Home from './lib/pages/Home.svelte';
@@ -18,7 +18,6 @@
   import Legal from './lib/pages/Legal.svelte';
 
   const t = (k: string, v?: Record<string, string | number>) => i18n.t(k, v);
-  const HUB = 'https://hel.ink';
   const REPO = 'https://github.com/navi-crwn/PayHop';
 
   let locale = $state(guessLocale());
@@ -73,7 +72,9 @@
     // English lives at the bare address; a page asked for in another language has its own (?lang=, as the server wrote it)
     const q = langFromQuery(location.search);
     void locale;
-    document.querySelector('link[rel="canonical"]')?.setAttribute('href', 'https://' + BRAND.host + (p === '/' ? '/' : p) + (q && q !== 'en' ? '?lang=' + q : ''));
+    // the server gave the page the address of this installation, or no canonical when it has no public one
+    const canon = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (canon) canon.setAttribute('href', new URL(canon.href).origin + (p === '/' ? '/' : p) + (q && q !== 'en' ? '?lang=' + q : ''));
     let robots = document.querySelector('meta[name="robots"]');
     if (route.path === '/dashboard') {
       if (!robots) {
@@ -133,8 +134,11 @@
     void loadAccount().then(() => {
       // a session the hub has not vouched for lately: ask it once, quietly, on this page load only
       const act = recheckAction({ stale: account.stale, justBack });
-      if (act === 'recheck') recheckQuietly(location.pathname);
-      else if (act === 'cookies') showToast(t('auth.err_cookies'));
+      if (act === 'recheck') recheckQuietly(location.pathname + location.search + location.hash);
+      else if (act === 'cookies') {
+        account.stale = false; // it stays unread: the page goes on as for a guest
+        showToast(t('auth.err_cookies'));
+      }
     });
     const err = takeAuthError();
     if (err) showToast(t('auth.err_' + err));
@@ -174,10 +178,12 @@
   const homeHref = $derived(signedIn ? '/dashboard' : '/');
   // "Part of HEL.ink" links to the hub this PayHop is connected to; without one it is plain text
   const partHub = $derived(hubBase(account.hubUrl));
-  const hubHref = $derived(signedIn && account.hubUrl ? account.hubUrl.replace(/\/+$/, '') + '/dashboard' : HUB);
+  const hubHref = $derived(partHub + '/dashboard');
+  // Help, Announcements, Contact, Status and Security are pages of that hub; without one there is nothing to link to
+  const HUB = $derived(hubPages(account.hubUrl, location.hostname));
   // the Feedback link opens the HOP ID form in a new tab; with no hub address it is empty and nothing is drawn
   const feedback = $derived(feedbackUrl(account.hubUrl, path, account.version));
-  const others = FAMILY;
+  const others = $derived(familyList(account.family));
   const here = (p: string) => (path === p ? 'page' : undefined);
   // the page title the dashboard bar shows (keys that already exist; each page keeps its own heading below)
   const TITLE: Record<string, string> = { '/dashboard': 'nav.dashboard', '/generate': 'nav.generate', '/split': 'nav.split', '/changelog': 'cl.title', '/terms': 'terms.t', '/privacy': 'priv.t' };
@@ -226,7 +232,7 @@
       </div>
     </details>
   {:else if account.ready && account.sso}
-    <a class="btn btn--sm btn--outline" id="signin" href={signInHref(path)}>{t('top.signin')}</a>
+    <a class="btn btn--sm btn--outline" id="signin" href={signInHref(path + route.hash)}>{t('top.signin')}</a>
   {/if}
 {/snippet}
 
@@ -238,7 +244,17 @@
   {:else if path === '/terms'}<Legal kind="terms" />
   {:else if path === '/privacy'}<Legal kind="priv" />
   {:else if path === '/dashboard'}
-    {#if signedIn}<Dashboard />{:else if account.ready}
+    {#if signedIn}<Dashboard />{:else if account.ready && account.offline}
+      <!-- nobody can say who is signed in: no sign-in button that leads nowhere -->
+      <div class="wrap page" id="offlineDash">
+        <div class="page-head"><h1>{t('dash.offline_title')}</h1><p>{t('dash.offline_p')}</p></div>
+        <div class="actions">
+          <button class="btn btn--primary" type="button" id="offlineRetry" onclick={() => location.reload()}>{t('dash.offline_retry')}</button>
+          <a class="btn btn--outline" href="/generate">{t('nav.generate')}</a>
+          <a class="btn btn--outline" href="/split">{t('nav.split')}</a>
+        </div>
+      </div>
+    {:else if account.ready}
       <!-- a guest on the dashboard address: what an account adds, and that nothing else needs one -->
       <div class="wrap page" id="guestDash">
         <div class="page-head"><h1>{t('dash.guest_title')}</h1><p>{t('dash.guest_p')}</p></div>
@@ -248,7 +264,7 @@
           <li>{t('dash.guest_private')}</li>
         </ul>
         <div class="actions">
-          {#if account.sso}<a class="btn btn--primary" id="guestSignin" href={signInHref('/dashboard')}>{t('top.signin')}</a>{/if}
+          {#if account.sso}<a class="btn btn--primary" id="guestSignin" href={signInHref('/dashboard' + route.hash)}>{t('top.signin')}</a>{/if}
           <a class="btn btn--outline" href="/generate">{t('nav.generate')}</a>
           <a class="btn btn--outline" href="/split">{t('nav.split')}</a>
         </div>
@@ -264,8 +280,10 @@
   <div class="ft-part"><img src={FAMILY.find((f) => f.slug === "hub")?.mark} alt="" width="20" height="20"><span>{t('ft.part')} {#if partHub}<a href={partHub} rel="noopener">HEL.ink</a>{:else}HEL.ink{/if}</span></div>
 {/snippet}
 
-{#if dash}
-  <div class="shell" class:open={sideOpen}>
+<!-- One frame, so that the page inside it stays the same when the answer comes back that somebody is signed in: what was
+     typed until then, and the cursor, stay where they are. For the public pages the two boxes are not there (.bare). -->
+<div class={dash ? 'shell' : 'bare'} class:open={dash && sideOpen}>
+  {#if dash}
     <aside class="shell-side" id="shell-side" aria-label={t('side.menu')}>
       <a class="shell-brand" href={homeHref}><img src={BRAND.mark} alt="" width="26" height="26"><span class="pname hop-name-payhop">{BRAND.name}</span></a>
       <nav class="shell-nav" aria-label={t('side.menu')}>
@@ -289,72 +307,77 @@
       </div>
       <nav class="shell-side-foot links">
         <ul>
-          <li><a href="{HUB}/help" rel="noopener">{t('ft.help')}</a></li>
+          {#if HUB}<li><a href="{HUB}/help" rel="noopener">{t('ft.help')}</a></li>{/if}
           {#if feedback}<li><a href={feedback} target="_blank" rel="noopener">{t('ft.feedback')}</a></li>{/if}
           <li><a href="/terms" aria-current={here('/terms')}>{t('ft.terms')}</a></li>
           <li><a href="/privacy" aria-current={here('/privacy')}>{t('ft.privacy')}</a></li>
           <li><a href="/changelog" aria-current={here('/changelog')}>{t('nav.changelog')}</a></li>
           <li><a href={REPO} rel="noopener">GitHub</a></li>
-          <li><a href="{HUB}/announcements" rel="noopener">{t('announce.title')}</a></li>
+          {#if HUB}<li><a href="{HUB}/announcements" rel="noopener">{t('announce.title')}</a></li>{/if}
         </ul>
       </nav>
       {@render partOf()}
     </aside>
     {#if sideOpen}<div class="shell-scrim" onclick={() => (sideOpen = false)} role="presentation"></div>{/if}
-    <div class="shell-body">
+  {/if}
+  <div class={dash ? 'shell-body' : 'bare'}>
+    {#if dash}
       <header class="shell-top">
         <button class="btn btn--sm btn--outline btn--icon shell-burger" type="button" style="width:32px" aria-label={t('side.menu')} aria-controls="shell-side" aria-expanded={sideOpen} onclick={() => (sideOpen = !sideOpen)}><Icon name={sideOpen ? 'x' : 'menu'} /></button>
         <p class="shell-title">{t(TITLE[path] ?? 'nav.dashboard')}</p>
         <span class="sp"></span>
-        <a class="btn btn--sm btn--primary" href="/generate"><Icon name="qr" /><span class="hide-sm">{t('nav.generate')}</span></a>
+        <a class="btn btn--sm btn--primary" href="/generate" aria-label={t('nav.generate')}><Icon name="qr" /><span class="hide-sm">{t('nav.generate')}</span></a>
         {@render tools()}
       </header>
-      <main class="shell-main">{@render page()}</main>
-    </div>
+    {:else}
+      <header class="top"><div class="wrap">
+        <a class="brand" href={homeHref}><img src={BRAND.mark} alt="" width="28" height="28"><span class="pname hop-name-payhop">{BRAND.name}</span></a>
+        <nav class="nav" aria-label={t('nav.main')}>
+          <a href="/generate" aria-current={here('/generate')}>{t('nav.generate')}</a>
+          <a href="/split" aria-current={here('/split')}>{t('nav.split')}</a>
+        </nav>
+        <span class="sp"></span>
+        <FamilySwitcher />
+        {@render tools()}
+      </div></header>
+    {/if}
+    <main class:shell-main={dash}>{@render page()}</main>
+    {#if !dash}
+      <footer class="ft" id="footer"><div class="wrap">
+        {@render partOf()}
+        <div class="ft-cols">
+          <div class="ft-brand"><a class="brand" href={homeHref}><img src={BRAND.mark} alt="" width="28" height="28"><span class="pname hop-name-payhop">{BRAND.name}</span></a><p>{t('ft.tagline')}</p></div>
+          <div><h2 class="ft-h">{t('ft.support')}</h2><ul>
+            {#if HUB}<li><a href="{HUB}/help" rel="noopener">{t('ft.help')}</a></li>{/if}
+            {#if feedback}<li><a href={feedback} target="_blank" rel="noopener">{t('ft.feedback')}</a></li>{/if}
+            {#if HUB}
+              <li><a href="{HUB}/contact" rel="noopener">{t('ft.contact')}</a></li>
+              <li><a href="{HUB}/status" rel="noopener">{t('ft.status')}</a></li>
+            {/if}
+            <li><a href="/changelog">{t('nav.changelog')}</a></li>
+          </ul></div>
+          <div><h2 class="ft-h">{t('ft.policies')}</h2><ul>
+            <li><a href="/terms">{t('ft.terms')}</a></li>
+            <li><a href="/privacy">{t('ft.privacy')}</a></li>
+            {#if HUB}<li><a href="{HUB}/security" rel="noopener">{t('ft.security')}</a></li>{/if}
+            <li><a href={REPO} rel="noopener">{t('ft.source')}</a></li>
+          </ul></div>
+          <div><h2 class="ft-h">{t('ft.family')}</h2><ul>
+            {#each others as f}
+              <li><a href={familyHref(f, signedIn, account.hubUrl)} rel="noopener" data-app={f.slug}><img src={f.mark} alt="" width="16" height="16">{f.name}</a></li>
+            {/each}
+          </ul></div>
+        </div>
+        <div class="ft-bottom">
+          <span class="ui-switch" role="group" aria-label={t('ui.style')}>{t('ui.style')}
+            <button type="button" class="toggle" aria-pressed={ui === 'hop'} onclick={() => setUi('hop')}>{t('ui.default')}</button>
+            <button type="button" class="toggle" id="uiClean" aria-pressed={ui === 'clean'} title={t('ui.clean_hint')} onclick={() => setUi('clean')}>{t('ui.clean')}</button>
+          </span>
+          <p class="ft-copy">© 2026 navi-crwn · MIT License</p>
+        </div>
+      </div></footer>
+    {/if}
   </div>
-{:else}
-  <header class="top"><div class="wrap">
-    <a class="brand" href={homeHref}><img src={BRAND.mark} alt="" width="28" height="28"><span class="pname hop-name-payhop">{BRAND.name}</span></a>
-    <nav class="nav" aria-label={t('nav.main')}>
-      <a href="/generate" aria-current={here('/generate')}>{t('nav.generate')}</a>
-      <a href="/split" aria-current={here('/split')}>{t('nav.split')}</a>
-    </nav>
-    <span class="sp"></span>
-    <FamilySwitcher />
-    {@render tools()}
-  </div></header>
-  <main>{@render page()}</main>
-  <footer class="ft" id="footer"><div class="wrap">
-    {@render partOf()}
-    <div class="ft-cols">
-      <div class="ft-brand"><a class="brand" href={homeHref}><img src={BRAND.mark} alt="" width="28" height="28"><span class="pname hop-name-payhop">{BRAND.name}</span></a><p>{t('ft.tagline')}</p></div>
-      <div><h2 class="ft-h">{t('ft.support')}</h2><ul>
-        <li><a href="{HUB}/help" rel="noopener">{t('ft.help')}</a></li>
-        {#if feedback}<li><a href={feedback} target="_blank" rel="noopener">{t('ft.feedback')}</a></li>{/if}
-        <li><a href="{HUB}/contact" rel="noopener">{t('ft.contact')}</a></li>
-        <li><a href="{HUB}/status" rel="noopener">{t('ft.status')}</a></li>
-        <li><a href="/changelog">{t('nav.changelog')}</a></li>
-      </ul></div>
-      <div><h2 class="ft-h">{t('ft.policies')}</h2><ul>
-        <li><a href="/terms">{t('ft.terms')}</a></li>
-        <li><a href="/privacy">{t('ft.privacy')}</a></li>
-        <li><a href="{HUB}/security" rel="noopener">{t('ft.security')}</a></li>
-        <li><a href={REPO} rel="noopener">{t('ft.source')}</a></li>
-      </ul></div>
-      <div><h2 class="ft-h">{t('ft.family')}</h2><ul>
-        {#each others as f}
-          <li><a href={familyHref(f, signedIn, account.hubUrl)} rel="noopener" data-app={f.slug}><img src={f.mark} alt="" width="16" height="16">{f.name}</a></li>
-        {/each}
-      </ul></div>
-    </div>
-    <div class="ft-bottom">
-      <span class="ui-switch" role="group" aria-label={t('ui.style')}>{t('ui.style')}
-        <button type="button" class="toggle" aria-pressed={ui === 'hop'} onclick={() => setUi('hop')}>{t('ui.default')}</button>
-        <button type="button" class="toggle" id="uiClean" aria-pressed={ui === 'clean'} title={t('ui.clean_hint')} onclick={() => setUi('clean')}>{t('ui.clean')}</button>
-      </span>
-      <p class="ft-copy">© 2026 navi-crwn · MIT License</p>
-    </div>
-  </div></footer>
-{/if}
+</div>
 
 {#if toast}<div class="toast" role="status">{toast}</div>{/if}

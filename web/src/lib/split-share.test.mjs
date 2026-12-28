@@ -53,6 +53,38 @@ test('one PNG with every code: a title, then one card per person', async () => {
   assert.equal(drawn.filter((d) => String(d).startsWith('card@')).length, 2, 'two cards stacked');
 });
 
+test('the title of the picture with every code keeps the total, however long the name is', async () => {
+  const drawn = [];
+  globalThis.document = { createElement: () => {
+    const g = { font: '', fillRect() {}, measureText: (s) => ({ width: s.length * 13 }), fillText: (s) => drawn.push(s), drawImage() {} };
+    return { width: 0, height: 0, getContext: () => g, toBlob: (cb) => cb(new Blob(['png'])) };
+  } };
+  await qrSheetPng('Pay Wolfeschlegelsteinhausenbergerdorff back · total $12,345,678.90', [{ text: 'x', t: { name: 'B', amount: '$1', scheme: 'PayPal.me', made: 'm', check: 'c' } }]);
+  delete globalThis.document;
+  assert.ok(drawn.some((s) => s.includes('$12,345,678.90')), JSON.stringify(drawn));
+});
+
+test('a picture with very many codes stays within what a browser can draw, and no code lies on another', async () => {
+  const made = [], placed = [];
+  globalThis.document = { createElement: () => {
+    const cv = { width: 0, height: 0, toBlob: (cb) => cb(new Blob(['png'])) };
+    const g = { font: '', fillRect() {}, measureText: (s) => ({ width: s.length * 9 }), fillText() {}, drawImage: (c, x, y) => placed.push({ x, y, w: c.width, h: c.height }) };
+    cv.getContext = () => g;
+    made.push(cv);
+    return cv;
+  } };
+  const iban = 'BCD\n002\n1\nSCT\n\nBartholomaeus Hohenlohe\nDE89370400440532013000\nEUR12.34\n\n\n' + 'x'.repeat(120);
+  await qrSheetPng('Pay A back', Array.from({ length: 60 }, (_, i) => ({ text: iban, t: { name: 'Person ' + i, amount: '€12.34', scheme: 'EPC SEPA', made: 'm', check: 'c' } })));
+  delete globalThis.document;
+  const sheet = made.find((c) => c.width > 1000);
+  assert.ok(sheet && sheet.height < 16384 && sheet.width < 16384, JSON.stringify(made.map((c) => [c.width, c.height]).sort((a, b) => b[1] - a[1])[0]));
+  assert.equal(placed.length, 60);
+  for (const [i, a] of placed.entries()) {
+    assert.ok(a.x >= 0 && a.x + a.w <= sheet.width && a.y + a.h <= sheet.height, 'card ' + i + ' is on the picture');
+    for (const b of placed.slice(i + 1)) assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, 'cards do not overlap');
+  }
+});
+
 test('Split shows every person\'s code at once and offers copy, share and download', () => {
   assert.ok(split.includes('{#each ready as x (x.p.id)}'), 'one card per person in a list');
   assert.ok(!split.includes('pick = p.id'), 'no more one-at-a-time "QR" buttons');
@@ -62,6 +94,6 @@ test('Split shows every person\'s code at once and offers copy, share and downlo
 
 test('item rows are edited in place, and a saved method can fill "pay the payer with"', () => {
   assert.ok(split.includes('bind:value={it.name}') && split.includes('bind:value={it.price}'));
-  assert.ok(split.includes('id="splitSaved"') && split.includes('applyMethod(mvals[m.format], m)'));
+  assert.ok(split.includes('id="splitSaved"') && split.includes('applyMethod(mvals[m.format], m, emptyValues()[m.format])'));
   assert.ok(split.includes('methodsFor(currency).includes(m.format)'), 'only saved methods that work with the currency');
 });

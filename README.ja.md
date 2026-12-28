@@ -4,7 +4,7 @@
 
 <h1 align="center">PayHop</h1>
 
-<p align="center"><b>支払いQRコードと割り勘を、あなたの端末で。</b><br>PayHopは、PayPal.me、Cash App、Venmo、Solana Pay、UPI、EPC SEPA、PromptPay、VietQRの支払いQRコードを作り、複数人で会計を割り勘にします。すべてブラウザ内で完結し、何もアップロードしません。</p>
+<p align="center"><b>支払いQRコードと割り勘を、あなたの端末で。</b><br>PayHopは、PayPal.me、Cash App、Venmo、Solana Pay、UPI、EPC SEPA、PromptPay、VietQR、QRISの支払いQRコードを作り、複数人で会計を割り勘にします。すべてブラウザ内で完結します。アカウントに保存しない限り、何もアップロードされません。</p>
 
 <p align="center">
   <a href="https://pay.hel.ink"><b>オンラインで試す</b></a> ·
@@ -24,18 +24,26 @@
 </p>
 
 > [!IMPORTANT]
-> PayHopはお金を処理しません。入力内容からQRコードを作り、そのコードの支払い先の名前を表示し、PNGにも印刷します。すべての形式は引き続き**ウォレットでは未検証**と表示されます（[docs/WALLET-MATRIX.md](docs/WALLET-MATRIX.md)参照）。まず少額でスキャンしてください。
+> PayHopはお金を処理しません。入力内容からQRコードを作り、そのコードの支払い先を表示し、PNGにも印刷します。すべての形式は引き続き**ウォレットでは未検証**と表示されます（[docs/WALLET-MATRIX.md](docs/WALLET-MATRIX.md)参照）。まず少額でスキャンしてください。
 
 ## できること
 
-- インドネシアの QRIS を含む 9 つの形式の支払いQRを作成。受取人の名前は必須で、コードの横に表示され、PNGではコードの下に印刷されます。ダウンロード前に確認のチェックが必要です。
+- インドネシアの QRIS を含む 9 つの形式の支払いQRを作成。支払い先はコードの横に表示され、PNGではコードの下に印刷されます。表示されるのは名前で、名前がない場合はユーザー名またはアドレスです。ダウンロード前に確認のチェックが必要です。QRIS では、銀行やウォレットから受け取ったコードの写真を選ぶと、PayHopが金額を加えます。
 - 割り勘：参加者、品目、誰が分けたか、税とチップは注文額に応じて配分、端数は支払った人が負担。金額は正確な整数なので、各自の分の合計は常に総額と一致します。結果には、支払う必要がある人ごとに画像として保存できる QR コードが表示され、各自の金額をまとめたテキストをチャットにコピーすることもできます。
 - 読み込み後はオフラインで動作。9言語、ライト／ダーク、動きを減らす設定では静止ページ。
 - HOP ID でログインすると、支払い方法（最大 20 件）と直近 200 件の請求を保存できます。1 件ずつ、同意のチェックボックスにチェックを入れた後にのみ保存されます。サーバー上で暗号化され（AES-256-GCM）、あなたのアカウントだけが見られ、いつでも削除できます。ゲストがサーバーに書き込むことはありません。サーバーに鍵（`PAYHOP_PROFILE_KEY`、[docs/DEPLOY.md](docs/DEPLOY.md) 参照）がない間は、保存機能はオフのままです。
 
 ## 自分で運用する
 
-ブラウザアプリを内蔵した単一のGoバイナリです。ビルドとインストールの手順は[docs/DEPLOY.md](docs/DEPLOY.md)を参照。開発：`npm ci && npm test && npm run build`、続いて`go test ./...`。
+コマンド一つでインストールできます：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/navi-crwn/PayHop/main/install.sh | bash
+```
+
+クローンから使う場合は `./install.sh`。更新は `./update.sh`、削除は `./uninstall.sh` です。`--yes` を付けるとすべて既定値で進み、`--help` でオプション一覧を表示します。インストーラーには Docker、または Go と Node.js が必要です。すでに運用している HOP ハブに PayHop を接続するか、ハブを一緒にインストールします。
+
+PayHopは、ブラウザアプリを内蔵した単一のGoバイナリです。systemd と nginx を使うサーバーでの手順と設定は[docs/DEPLOY.md](docs/DEPLOY.md)にあります。開発：`npm ci && npm test && npm run build`、続いて`go test ./...`。
 
 <!-- hop-family:start -->
 <!-- Generated from HEL.ink resources/hop-assets/apps.source.json; edit there, then run scripts/hop_assets.py build. -->

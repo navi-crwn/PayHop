@@ -1,18 +1,21 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { i18n } from '../i18n/index.svelte';
   import en from '../i18n/en.json';
-  import { build, splitBill, parseAmount, formatMinor, exponent, formats, HopPayError } from '../pay';
-  import { FORMAT_BY_ID, emptyValues, defaultCurrency } from '../formats';
+  import { build, splitBill, parseAmount, formatMinor, exponent, formats, cleanText, HopPayError } from '../pay';
+  import { FORMAT_BY_ID, emptyValues, defaultCurrency, warnText } from '../formats';
+  import { typed } from '../typed';
+  import { fileSlug } from '../text.js';
   import { readQrFromFile } from '../scan';
   import { makeQr, qrPng, qrSheetPng } from '../qr';
-  import { account } from '../account.svelte';
+  import { account, browserStore, recheckWhenShown, signInHref } from '../account.svelte';
   import { saved, loadSaved } from '../saved.svelte';
   import { methodTitle, applyMethod } from '../saved-model.js';
   import { splitSummary } from '../split-share.js';
-  import { isSample, sampleValues, livePayload, pngText } from '../sample.js';
-  import { readKeep, setKeep, saveDraft, loadDraft, clearDraft, maxSeq } from '../split-draft.js';
+  import { isSample, sampleValues, dropSampleRest, livePayload, pngText } from '../sample.js';
+  import { KEEP_KEY, ACCOUNT_KEY, readKeep, setKeep, saveDraft, loadDraft, clearDraft, maxSeq, accountKept } from '../split-draft.js';
   import Icon from '../Icon.svelte';
+  import SigninAgain from '../SigninAgain.svelte';
 
   const t = (k: string, v?: Record<string, string | number>) => i18n.t(k, v);
   const ERR = new Set(Object.keys(en).filter((k) => k.startsWith('err.')));
@@ -26,26 +29,28 @@
       until someone is chosen (an empty list would otherwise quietly mean everyone). */
   interface Item { id: string; name: string; price: string; shares: string[]; orphan?: boolean }
 
-  let seq = 0;
+  // what was typed here before, when the person comes back from another page of the app
+  const was = typed.split;
+  let seq = was?.seq ?? 0;
   const uid = (p: string) => p + ++seq;
 
-  let people = $state<Person[]>([]);
-  let items = $state<Item[]>([]);
+  let people = $state<Person[]>(was?.people ?? []);
+  let items = $state<Item[]>(was?.items ?? []);
   let newPerson = $state('');
   let newItem = $state('');
   let newPrice = $state('');
   let priceErr = $state('');
-  let tax = $state('');
-  let tip = $state('');
+  let tax = $state(was?.tax ?? '');
+  let tip = $state(was?.tip ?? '');
   // rupiah for Indonesian visitors; the language may load after this page, so follow it until the bill is started
-  let currency = $state(defaultCurrency(i18n.locale));
+  let currency = $state(was?.currency ?? defaultCurrency(i18n.locale));
   $effect(() => {
     const want = defaultCurrency(i18n.locale);
     if (!people.length && !items.length && currency !== want) currency = want;
   });
-  let payerId = $state('');
-  let roundTo = $state('0');
-  let method = $state('paypal');
+  let payerId = $state(was?.payerId ?? '');
+  let roundTo = $state(was?.roundTo ?? '0');
+  let method = $state(was?.method ?? 'paypal');
   // a currency the chosen method cannot ask for: switch to the first method that can (QRIS for IDR), if there is one
   $effect(() => {
     const ok = methodsFor(currency);
@@ -58,25 +63,35 @@
     input.value = '';
     if (!file) return;
     scanMsg = '';
+    const into = method; // reading takes a moment, and another method may be open by then
     try {
       const text = await readQrFromFile(file);
-      if (text) mvals[method][key] = text;
+      if (text) mvals[into][key] = text;
       else scanMsg = t('scan.none');
     } catch {
       scanMsg = t('scan.none');
     }
   }
-  let mvals = $state(emptyValues());
+  let mvals = $state(was?.mvals ?? emptyValues());
 
   // "Keep this bill on this device": off unless the person turns it on; the bill (never the payment details)
   // is then kept in this browser's localStorage and comes back after a reload (lib/split-draft.js).
-  const noStore = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
-  const store: Storage | typeof noStore = (() => { try { return localStorage; } catch { return noStore; } })();
-  let keep = $state(readKeep(store));
-  let restored = $state(false);
-  {
-    const d = loadDraft(store, { currencies: CURRENCIES, methods: METHODS });
+  const store = browserStore();
+  const here = () => (account.signedIn ? account.mark : ''); // who is at the page: '' for a guest
+  // whose bill is in the form: null until the first thing is in it. A guest's bill stays a guest's after signing in, and
+  // the account's stays the account's when the sign-in runs out while the page is open.
+  let own: string | null = was?.own ?? null;
+  let keep = $state(readKeep(store, was?.own ?? here()));
+  let restored = $state(was?.restored ?? false);
+  function restore() {
+    // the account's own bill comes first, for the person it belongs to; without an answer from the server only when it
+    // was not hidden before. Otherwise the bill a guest kept here.
+    const kept = account.ready ? accountKept(store) : null;
+    const who = kept && (kept.own === here() || (account.offline && !kept.hidden)) ? kept.own : '';
+    const d = loadDraft(store, { currencies: CURRENCIES, methods: METHODS }, who);
+    keep = readKeep(store, who || (d ? '' : here()));
     if (d) {
+      own = who;
       seq = maxSeq(d);
       people = d.people;
       items = d.items;
@@ -89,17 +104,73 @@
       restored = true;
     }
   }
-  // the example bill is never kept: it stays a sample until the person changes it
+  // with a bill of an account in this browser, wait until it is known who is here
+  let waiting = $state(!was && !account.ready && accountKept(store) !== null);
+  if (!was && !untrack(() => waiting)) restore();
   $effect(() => {
-    if (keep && !exampleOn) saveDraft(store, { people, items, tax, tip, currency, payerId, roundTo, method });
+    if (!waiting || !account.ready || account.stale) return; // stale: the page is on its way to the hub to ask
+    waiting = false;
+    untrack(() => {
+      if (!people.length && !items.length) return restore();
+      own = here(); // typed meanwhile: this is another bill, the kept one stays as it is
+      keep = false;
+    });
+  });
+  // the switch follows who is here and what other tabs do with it
+  let otherTab = $state(0);
+  $effect(() => {
+    void otherTab;
+    const who = here();
+    if (!account.ready || account.stale || waiting) return;
+    untrack(() => {
+      if (own === null) keep = readKeep(store, who);
+      else if (!readKeep(store, own)) {
+        keep = false;
+        if (own !== who) own = who; // signed out, or somebody else signed in: from now on it is a bill of who is here
+      }
+    });
+  });
+  function onStorage(e: StorageEvent) {
+    if (e.key !== null && e.key !== KEEP_KEY && e.key !== ACCOUNT_KEY) return;
+    otherTab++;
+    if (e.newValue === null) void recheckWhenShown(); // switched off there, or signed out
+  }
+  const hiddenBill = $derived.by(() => {
+    void otherTab;
+    if (!account.ready || account.stale || account.offline || account.signedIn) return false;
+    const a = accountKept(store);
+    const open = (people.length || items.length) && own === a?.own; // it is still in the form
+    return !!a?.hidden && a.bill && !open;
+  });
+  // the example bill is never kept; once the person changes anything in it, it is their bill (the sample payment
+  // details are never part of what is kept)
+  let example = was?.example ?? '';
+  $effect(() => {
+    const bill = { people, items, tax, tip, currency, payerId, roundTo, method };
+    if (!account.ready || account.stale || waiting) return;
+    if (people.length || items.length) {
+      own ??= here();
+      if (keep && JSON.stringify(bill) !== example) saveDraft(store, bill, own);
+    } else if (own !== null) {
+      if (keep) {
+        saveDraft(store, bill, own);
+        setKeep(store, true, here()); // the switch stays as it is for the next bill
+      }
+      own = null;
+    }
   });
   function toggleKeep(e: Event) {
     keep = (e.currentTarget as HTMLInputElement).checked;
-    setKeep(store, keep);
-    if (!keep) restored = false;
+    if (keep) {
+      if (own !== null) own = here(); // who turns it on keeps it
+      setKeep(store, true, here());
+    } else {
+      setKeep(store, false, own ?? here());
+      restored = false;
+    }
   }
   function clearBill() {
-    clearDraft(store);
+    clearDraft(store, own ?? here());
     people = [];
     items = [];
     tax = '';
@@ -107,7 +178,7 @@
     payerId = '';
     roundTo = '0';
     currency = defaultCurrency(i18n.locale);
-    mvals[method] = emptyValues()[method];
+    mvals = emptyValues();
     restored = false;
   }
 
@@ -115,6 +186,12 @@
   // "QR per person" box shows at once. It is marked as a sample there; nothing here is ever saved. Indonesian visitors
   // get it in rupiah with the sample QRIS, everyone else in euros with the SEPA sample.
   const exampleOn = $derived(isSample(method, mvals[method]));
+  // typing over the sample's receiver ends it: the rest of the sample (its reference) goes too
+  let sampleOf = '';
+  $effect(() => {
+    if (sampleOf === method && !exampleOn) mvals[method] = dropSampleRest(method, mvals[method]);
+    sampleOf = exampleOn ? method : '';
+  });
   function loadExample() {
     const idr = defaultCurrency(i18n.locale) === 'IDR';
     people = ['A', 'B', 'C'].map((name) => ({ id: uid('p'), name }));
@@ -127,6 +204,7 @@
     currency = idr ? 'IDR' : 'EUR';
     method = idr ? 'qris' : 'epc';
     mvals[method] = { ...mvals[method], ...sampleValues(method) };
+    example = JSON.stringify({ people, items, tax, tip, currency, payerId, roundTo, method });
   }
   function clearExample() {
     people = [];
@@ -144,10 +222,19 @@
       const rest = q.toString();
       history.replaceState(null, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
     }
+    return () => (typed.split = $state.snapshot({ seq, people, items, tax, tip, currency, payerId, roundTo, method, mvals, restored, example, own }));
   });
 
   const exp = $derived(exponent(currency));
   const payer = $derived(people.find((p) => p.id === payerId) ?? people[0]);
+  // the payment details are those of the person who paid: with somebody else there, the old account must not stay under
+  // the new name
+  let detailsOf = '';
+  $effect(() => {
+    const id = payer?.id ?? '';
+    if (detailsOf && id && id !== detailsOf && !exampleOn) mvals = emptyValues();
+    if (id) detailsOf = id;
+  });
 
   // ONE amount parser (lib/pay) for the whole app: the price field and the generator read amounts the same way.
   // Nothing is guessed: a thousands separator or a decimal part the currency does not have is an error shown beside the item.
@@ -163,11 +250,11 @@
     }
   }
   const parsed = $derived(items.map((it) => parseItem(it.price)));
-  /** tax / tip: a plain number with at most two decimals, to basis points; null when it is not one */
+  /** tax / tip: a plain number up to 999 with at most two decimals, to basis points; null when it is not one */
   function pct(v: string): number | null {
     const x = v.trim();
     if (!x) return 0;
-    if (!/^\d+([.,]\d{1,2})?$/.test(x)) return null;
+    if (!/^\d{1,3}([.,]\d{1,2})?$/.test(x)) return null;
     return Math.round(parseFloat(x.replace(',', '.')) * 100);
   }
   const taxBp = $derived(pct(tax));
@@ -180,15 +267,15 @@
     }
   }
 
-  const calc = $derived.by(() => {
-    if (!people.length || !items.length) return null;
-    if (parsed.some((p) => p.err) || taxBp === null || tipBp === null || items.some((i) => i.orphan)) return null;
+  const work = $derived.by((): { calc: ReturnType<typeof splitBill> | null; err: string } => {
+    if (!people.length || !items.length) return { calc: null, err: '' };
+    if (parsed.some((p) => p.err) || taxBp === null || tipBp === null || items.some((i) => i.orphan)) return { calc: null, err: '' };
     try {
       const charges = [
         { label: t('split.charge_tax'), percent: taxBp },
         { label: t('split.charge_tip'), percent: tipBp }
       ].filter((c) => c.percent > 0);
-      return splitBill({
+      const calc = splitBill({
         currency,
         people,
         items: items.map((i) => ({ name: i.name, price: parsed[items.indexOf(i)].m, shares: i.shares.length ? i.shares : undefined })),
@@ -196,22 +283,32 @@
         payerId: payer?.id,
         roundTo: Number(roundTo) * 10 ** exp
       });
+      return { calc, err: '' };
     } catch (e) {
-      if (e instanceof HopPayError) return null;
+      // every field is right by itself, so only the sum can be more than PayHop can count exactly
+      if (e instanceof HopPayError) return { calc: null, err: 'amount_too_large' };
       throw e;
     }
   });
+  const calc = $derived(work.calc);
 
   function addPerson() {
-    const name = newPerson.trim();
+    const name = cleanText(newPerson, 'name', []);
     if (!name) return;
     const id = uid('p');
     people.push({ id, name });
     if (!payerId) payerId = id;
     newPerson = '';
   }
+  // the pressed button is gone with its row: go on at the next one of the list, or at the button that adds one
+  async function focusAfter(list: string, at: number, add: string) {
+    await tick();
+    const left = document.querySelectorAll<HTMLElement>(list);
+    (left[Math.min(at, left.length - 1)] ?? document.getElementById(add))?.focus();
+  }
   function removePerson(p: Person) {
     if (people.length < 2) return;
+    void focusAfter('.person button', people.findIndex((x) => x.id === p.id), 'addPerson');
     people = people.filter((x) => x.id !== p.id);
     for (const it of items) {
       if (!it.shares.includes(p.id)) continue;
@@ -220,8 +317,12 @@
     }
     if (payerId === p.id) payerId = people[0].id;
   }
+  function removeItem(it: Item) {
+    void focusAfter('.items .del button', items.findIndex((x) => x.id === it.id), 'addItem');
+    items = items.filter((x) => x.id !== it.id);
+  }
   function addItem() {
-    const name = newItem.trim();
+    const name = cleanText(newItem, 'name', []);
     if (!name) return;
     const r = parseItem(newPrice);
     if (r.err) {
@@ -241,11 +342,10 @@
   function errText(code: string): string {
     return t(ERR.has('err.' + code) ? 'err.' + code : 'err.other');
   }
-  const warnText = (w: string) => t('warn.' + w);
   const issues = $derived(
     parsed.flatMap((p, i) => [
       ...(p.err ? [`${items[i].name}: ${errText(p.err)}`] : []),
-      ...p.warns.map((w) => `${items[i].name}: ${warnText(w)}`),
+      ...p.warns.map((w) => `${items[i].name}: ${warnText(w, method, t)}`),
       ...(items[i].orphan ? [`${items[i].name}: ${t('split.orphan')}`] : [])
     ])
   );
@@ -271,6 +371,8 @@
   });
   const shareErr = $derived(shares.find((x) => x.error)?.error ?? '');
   const ready = $derived(shares.filter((x) => x.out && x.qr));
+  // the same payment details are in every code, so what there is to say about them is said once
+  const notes = $derived([...new Set(ready.flatMap((x) => x.out!.warnings))]);
 
   // sharing the result: a chat text, the system share sheet, one picture with every code, or one person's picture
   let copiedWhat = $state('');
@@ -300,9 +402,11 @@
   const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
   async function shareAll() {
     const files: File[] = [];
-    if (ready.length) {
-      const f = new File([await sheet()], 'payhop-split.png', { type: 'image/png' });
-      if (navigator.canShare?.({ files: [f] })) files.push(f);
+    try {
+      const f = ready.length ? new File([await sheet()], 'payhop-split.png', { type: 'image/png' }) : null;
+      if (f && navigator.canShare?.({ files: [f] })) files.push(f);
+    } catch {
+      /* no picture from this browser: the text with the amounts is still shared */
     }
     try {
       await navigator.share(files.length ? { text: summary, files } : { text: summary });
@@ -322,12 +426,11 @@
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
-  const fileSlug = (s: string) => s.normalize('NFKD').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase().slice(0, 32) || 'person';
   async function downloadAll() {
     if (ready.length) saveBlob(await sheet(), `payhop-split${exampleOn ? '-sample' : ''}.png`);
   }
   async function downloadOne(x: Share) {
-    saveBlob(await qrPng(x.payload!, { ...cardText(x), name: t('split.pays', { name: x.p.name, payer: x.out!.display.receiverName }) }), `payhop-split-${fileSlug(x.p.name)}.png`);
+    saveBlob(await qrPng(x.payload!, { ...cardText(x), name: t('split.pays', { name: x.p.name, payer: x.out!.display.receiverName }) }), `payhop-split-${fileSlug(x.p.name, 'person')}.png`);
   }
 
   // a signed-in person can fill "pay the payer with" from a saved method (only those that work with the currency)
@@ -342,10 +445,12 @@
     el.value = '';
     if (!m || !mvals[m.format]) return;
     method = m.format;
-    mvals[m.format] = applyMethod(mvals[m.format], m);
+    sampleOf = '';
+    mvals[m.format] = applyMethod(mvals[m.format], m, emptyValues()[m.format]);
   }
 </script>
 
+<svelte:window onstorage={onStorage} />
 <div class="wrap page">
   <div class="page-head"><h1>{t('split.title')}</h1><p>{t('split.sub')}</p>
     {#if !people.length && !items.length}<button type="button" class="btn btn--outline btn--sm" id="exampleBtn" style="margin-top:12px" onclick={loadExample}><Icon name="split" />{t('split.sample_btn')}</button>
@@ -362,7 +467,7 @@
           {/each}
         </div>
         <form class="row" style="margin-top:14px;align-items:flex-end" onsubmit={(e) => { e.preventDefault(); addPerson(); }}>
-          <label class="field field--narrow" style="max-width:14rem"><span class="lbl">{t('split.add_person')}</span><input class="input" id="newPerson" bind:value={newPerson} placeholder={t('split.person_ph')} maxlength="40"></label>
+          <label class="field field--narrow" style="max-width:14rem"><span class="lbl">{t('split.add_person')}</span><input class="input" id="newPerson" bind:value={newPerson} placeholder={t('split.person_ph')} maxlength="40" required></label>
           <button class="btn btn--outline" type="submit" id="addPerson">{t('split.add')}</button>
         </form>
       </div>
@@ -371,29 +476,29 @@
         <h2>{t('split.items')}</h2>
         {#if items.length}
           <table class="items">
-            <thead><tr><th>{t('split.item')}</th><th class="p">{t('split.price')}</th><th>{t('split.shared_by')}</th><th class="del"></th></tr></thead>
+            <thead><tr><th>{t('split.item')}</th><th class="p">{t('split.price')}</th><th>{t('split.shared_by')}</th><td class="del"></td></tr></thead>
             <tbody>
               {#each items as it, idx (it.id)}
                 <tr>
-                  <td class="nm"><input class="input input--cell" aria-label={t('split.item')} bind:value={it.name} maxlength="40"></td>
+                  <td class="nm"><input class="input input--cell" aria-label={t('split.item')} bind:value={it.name} onchange={() => (it.name = cleanText(it.name, 'name', []))} maxlength="40"></td>
                   <td class="p"><input class="input input--cell num" aria-label={t('split.price')} bind:value={it.price} inputmode="decimal" aria-invalid={parsed[idx]?.err ? 'true' : undefined}></td>
-                  <td>
-                    <div class="who-t">
+                  <td class="by">
+                    <div class="who-t" role="group" aria-label={t('split.shared_by')}>
                       <button type="button" class="toggle" aria-pressed={!it.shares.length && !it.orphan} onclick={() => { it.shares = []; it.orphan = false; }}>{t('split.everyone')}</button>
                       {#each people as p (p.id)}
-                        <button type="button" class="toggle" aria-pressed={it.shares.includes(p.id)} onclick={() => toggleShare(it, p.id)}>{p.name}</button>
+                        <button type="button" class="toggle" aria-pressed={it.shares.includes(p.id)} title={p.name} onclick={() => toggleShare(it, p.id)}>{p.name}</button>
                       {/each}
                     </div>
                   </td>
-                  <td class="del"><button type="button" class="btn btn--sm btn--ghost btn--icon" style="width:28px;height:28px" aria-label={t('split.remove', { name: it.name })} onclick={() => (items = items.filter((x) => x.id !== it.id))}>&times;</button></td>
+                  <td class="del"><button type="button" class="btn btn--sm btn--ghost btn--icon" style="width:28px;height:28px" aria-label={t('split.remove', { name: it.name })} onclick={() => removeItem(it)}>&times;</button></td>
                 </tr>
               {/each}
             </tbody>
           </table>
         {/if}
         <form class="row" style="margin-top:14px;align-items:flex-end" onsubmit={(e) => { e.preventDefault(); addItem(); }}>
-          <label class="field field--narrow" style="max-width:12rem"><span class="lbl">{t('split.item')}</span><input class="input" id="newItem" bind:value={newItem} placeholder={t('split.person_ph')} maxlength="40"></label>
-          <label class="field field--short" style="max-width:8rem"><span class="lbl">{t('split.price')}</span><input class="input num" id="newPrice" bind:value={newPrice} inputmode="decimal" placeholder={exp ? '0.00' : '0'} aria-invalid={priceErr ? 'true' : undefined}></label>
+          <label class="field field--narrow" style="max-width:12rem"><span class="lbl">{t('split.item')}</span><input class="input" id="newItem" bind:value={newItem} placeholder={t('split.person_ph')} maxlength="40" required></label>
+          <label class="field field--short" style="max-width:8rem"><span class="lbl">{t('split.price')}</span><input class="input num" id="newPrice" bind:value={newPrice} inputmode="decimal" placeholder={exp ? '0.00' : '0'} required aria-invalid={priceErr ? 'true' : undefined}></label>
           <button class="btn btn--outline" type="submit" id="addItem">{t('split.add_item')}</button>
         </form>
         {#if priceErr}<p class="err">{errText(priceErr)}</p>{/if}
@@ -420,8 +525,9 @@
       </div>
 
       <div class="card" id="draftCard">
-        <label class="check"><input type="checkbox" id="keepDraft" checked={keep} onchange={toggleKeep}><span>{t('split.keep')}</span></label>
+        <label class="check"><input type="checkbox" id="keepDraft" checked={keep} disabled={!account.ready} onchange={toggleKeep}><span>{t('split.keep')}</span></label>
         <p class="hint" style="margin:6px 0 0 28px">{t('split.keep_hint')}</p>
+        {#if hiddenBill}<p class="note" id="keptHidden" style="margin:10px 0 0">{t('split.keep_hidden')}{' '}<a href={signInHref('/split')}>{t('top.signin')}</a></p>{/if}
         {#if keep && restored && (people.length || items.length)}<p class="note" id="draftRestored" style="margin:10px 0 0">{t('split.keep_restored')}</p>{/if}
         {#if keep && (people.length || items.length)}<button type="button" class="btn btn--ghost btn--sm" id="clearDraft" style="margin-top:10px" onclick={clearBill}>{t('split.keep_clear')}</button>{/if}
       </div>
@@ -431,14 +537,14 @@
       <div class="card" aria-live="polite">
         <h2>{t('split.owes')}</h2>
         {#if !calc}
-          <p class="hint" id="result">{parsed.some((p) => p.err) || pctBad ? t('split.fix_items') : people.length && items.some((i) => i.orphan) ? t('split.fix_shares') : t('split.empty')}</p>
+          <p class="hint" id="result">{work.err ? errText(work.err) : parsed.some((p) => p.err) || pctBad ? t('split.fix_items') : people.length && items.some((i) => i.orphan) ? t('split.fix_shares') : t('split.empty')}</p>
         {:else}
           <div id="result">
             {#each calc.people as p (p.id)}
               {@const isPayer = p.id === calc.payerId}
               <div class="res-row">
                 <div>
-                  <div class="n">{p.name}{#if isPayer} <span class="chip chip--brand">{t('split.paid_bill')}</span>{/if}</div>
+                  <div class="n">{p.name}{#if isPayer}{' '}<span class="chip chip--brand">{t('split.paid_bill')}</span>{/if}</div>
                   <div class="s num">{p.charges ? t('split.items_amt', { a: money(p.subtotal), b: money(p.charges) }) : t('split.items_only', { a: money(p.subtotal) })}{#if p.roundingDelta}&nbsp;·&nbsp;{t('split.rounding', { a: (p.roundingDelta > 0 ? '+' : '-') + money(Math.abs(p.roundingDelta)) })}{/if}</div>
                 </div>
                 <div class="amt num">{money(p.due)}</div>
@@ -455,6 +561,7 @@
           <div class="method-box">
             <h2 style="margin-bottom:8px">{t('split.method_title')}</h2>
             <p class="hint" style="margin:0 0 10px">{t('split.method_hint', { payer: payer?.name ?? '' })}</p>
+            {#if canUseSaved && !saved.loaded && saved.error === 'signin'}<SigninAgain />{/if}
             {#if canUseSaved && savedHere.length}
               <div class="field field--narrow" style="margin-bottom:12px">
                 <label class="lbl" for="splitSaved">{t('gen.use_saved')}</label>
@@ -495,12 +602,15 @@
                 {#if canShare}<button class="btn btn--sm btn--outline" id="shareAll" onclick={shareAll}>{t('split.share')}</button>{/if}
                 <button class="btn btn--sm btn--outline" id="downloadAll" onclick={downloadAll}><Icon name="down" />{t('split.download_all')}</button>
               </div>
+              {#if notes.length}<ul class="warns" id="codeNotes">{#each notes as w}<li>{warnText(w, method, t)}</li>{/each}</ul>{/if}
               <div class="qr-list" id="qrList">
                 {#each ready as x (x.p.id)}
                   <div class="mini-qr" data-person={x.p.name}>
                     <div class="qrcard">{@html x.qr!.svg}</div>
                     <div>
-                      <div class="n">{t('split.pays', { name: x.p.name, payer: payer?.name ?? '' })}</div>
+                      <!-- who the code itself pays, as on the picture: that is what the person has to check -->
+                      <div class="n">{t('split.pays', { name: x.p.name, payer: x.out!.display.receiverName })}</div>
+                      {#if x.out!.display.receiverId !== x.out!.display.receiverName}<div class="hint mono">{x.out!.display.receiverId}</div>{/if}
                       <div class="amt2 num">{money(x.p.due)}</div>
                       <span class="chip">{x.out!.display.scheme}</span> <span class="chip chip--warn">{t('gen.not_tested')}</span>
                       <div class="actions" style="margin-top:8px"><button class="btn btn--sm btn--ghost" onclick={() => downloadOne(x)}><Icon name="down" />{t('split.png_one')}</button></div>

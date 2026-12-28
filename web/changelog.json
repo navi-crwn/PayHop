@@ -1,9 +1,292 @@
 {
   "schema": 2,
   "sources": {
-    "PayHop": "0.0.8"
+    "PayHop": "0.0.9"
   },
   "entries": [
+    {
+      "kind": "tag",
+      "date": "2026-12-29T00:00:00Z",
+      "title": "Right amounts, offline for real, and bills that stay",
+      "url": "https://github.com/navi-crwn/PayHop/releases/tag/v0.0.9",
+      "id": "v0.0.9",
+      "app": "PayHop",
+      "repo": "PayHop",
+      "version": "0.0.9",
+      "summary": "",
+      "items": [
+        {
+          "type": "added",
+          "where": "Dashboard, bill history",
+          "text": "A long history now opens with the 20 newest bills and a \"Show more\" button for the next 20. Before, up to 200 bills were drawn at once, which made the page very long on a phone."
+        },
+        {
+          "type": "added",
+          "where": "Dashboard and Payment QR, full lists",
+          "text": "PayHop keeps up to 20 saved payment methods and your last 200 bills. The page now tells you when you reach either limit. With 20 methods saved, \"Save to my methods\" is grey and says to delete one first. With 200 bills, it says that the next bill replaces the oldest one. Before, you found out about the first limit only after pressing the button, and old bills disappeared without a word."
+        },
+        {
+          "type": "added",
+          "where": "Saved methods and bills, limit on changes",
+          "text": "One account can save or delete 30 times a minute and 300 times an hour. Over that, PayHop says how many seconds to wait and changes nothing. This stops a script from flooding the server."
+        },
+        {
+          "type": "changed",
+          "where": "Help, Announcements, Contact, Status and Security links",
+          "text": "On a PayHop connected to your own HOP hub, these links in the sidebar and the footer now open the pages of that hub. Before, they always went to hel.ink. Without a connected hub they are not shown. Nothing changes on pay.hel.ink."
+        },
+        {
+          "type": "changed",
+          "where": "HOP family list",
+          "text": "On your own hub, the sidebar, the app picker, the home page and the footer list only the apps that hub has, at their own addresses. Before, visitors were sent to the public hel.ink apps."
+        },
+        {
+          "type": "changed",
+          "where": "Privacy page",
+          "text": "To ask about your data or have it deleted, the page now sends you to the hub this PayHop is connected to. Before, every PayHop named hel.ink, also one on somebody's own server. The list of what your browser keeps now also names your colours, the announcements you closed and the copy of the app for offline use. PayHop kept these before too; the page did not say so."
+        },
+        {
+          "type": "changed",
+          "where": "Home page",
+          "text": "The page now counts nine payment formats, QRIS included. Before, it said eight in one place and six in another. It also says that PayHop shows who gets paid. Before, it promised a name, but a PayPal.me, Cash App or Venmo code shows the user name you typed, and a Solana code without a label shows the shortened address. The note under the download button says the same."
+        },
+        {
+          "type": "changed",
+          "where": "Indonesian texts",
+          "text": "PayHop in Indonesian now says \"kamu\" on every page and button, as the README does. Before, it said \"Anda\". The terms and the privacy page stay formal."
+        },
+        {
+          "type": "changed",
+          "where": "Home page and Payment QR",
+          "text": "Both pages now say that nothing is uploaded unless you save it to your account. Before, they said that nothing is uploaded at all, which is not true for a payment method or bill you save. The README says the same."
+        },
+        {
+          "type": "changed",
+          "where": "README and guides",
+          "text": "They now name QRIS, explain how to add an amount to the QRIS code from your bank, and give the commands to install, update and remove PayHop."
+        },
+        {
+          "type": "fixed",
+          "where": "Downloaded and shared QR pictures",
+          "text": "The name, the amount and the lines under the code are now always on the picture whole. What does not fit on one line goes on the next. Before, an amount from about 10,000 on ran off the left edge, so a picture for 12500.00 USD could read \"2500.00 USD\". Long names were cut, also in the picture with every code of a split bill. The codes themselves were always right. If you sent such a picture, download it again."
+        },
+        {
+          "type": "fixed",
+          "where": "Payment QR, more of the right input accepted",
+          "text": "You can paste the link of your PayPal.me, Venmo or Cash App page, also with a slash at the end. UPI IDs may have digits in the bank part, and the long form for an account number works. VietQR takes virtual accounts with letters, and a name of more than 25 letters: the code then carries the start of it and says so. A QRIS whose checksum is in small letters is read. A Solana amount larger than the network can count is refused."
+        },
+        {
+          "type": "fixed",
+          "where": "Split a bill, names",
+          "text": "Hidden and right-to-left characters are removed from the names of people and items, as they already were from the receiver's name."
+        },
+        {
+          "type": "fixed",
+          "where": "Signing out",
+          "text": "After you sign out, the Back button no longer shows your dashboard again with your name, saved methods and bills. A dashboard that is open in another tab closes too when you go back to it, and Payment QR and Split a bill in another tab drop your name and saved methods but keep what you typed. Without a connection, the Back button shows no name either."
+        },
+        {
+          "type": "fixed",
+          "where": "Split a bill, a bill you keep while signed in",
+          "text": "It is now yours alone in a shared browser. When your sign-in runs out by itself, the bill is hidden, the page says so, and it comes back when you sign in again. It is removed when you sign out, here or in HOP ID, and when somebody else signs in. A bill kept without an account stays. If you sign out in another tab, an open bill stays on the page, and the switch goes off until you turn it on again."
+        },
+        {
+          "type": "fixed",
+          "where": "Dashboard without a connection",
+          "text": "It now says that PayHop does not answer and opens by itself when the connection is back. Before, it showed the page for people without an account, with a button to sign in."
+        },
+        {
+          "type": "fixed",
+          "where": "French",
+          "text": "The message about a wrong account number now reads correctly."
+        },
+        {
+          "type": "fixed",
+          "where": "Offline use",
+          "text": "PayHop now really works without a connection after the first visit, also as an installed app: every page opens, and you can make, read and download codes. Before, a mistake in the script that keeps the app's files stopped it in every version so far. With a connection, a new version of PayHop still shows at once. When a connection hangs, the page opens from the kept copy after 4 seconds; before, it stayed white. Nothing about your account is kept for offline use."
+        },
+        {
+          "type": "fixed",
+          "where": "Payment QR and Split a bill, typed text",
+          "text": "What you type stays when you open another page of PayHop and come back. It also stays when you start typing before the page knows that you are signed in. Before, the form was empty again. It is kept in the open tab only, and a reload clears it."
+        },
+        {
+          "type": "fixed",
+          "where": "Payment QR, one-time QRIS codes",
+          "text": "The warning about a one-time code from a cashier app now stays when you type an amount. Split a bill shows it too, and the other notes about a code as well, for example that PromptPay holds only a phone number. Before, Split a bill showed none of them."
+        },
+        {
+          "type": "fixed",
+          "where": "Payment QR, bank accounts in Europe",
+          "text": "IBANs from Albania, Moldova, Montenegro, North Macedonia and Serbia now work. These countries joined SEPA in 2024 and 2025. A correct IBAN from a country outside SEPA now gets a message that says so. Before, both were called wrong. For accounts outside the European Economic Area, PayHop adds that some banks also ask for the bank code."
+        },
+        {
+          "type": "fixed",
+          "where": "Split a bill on a phone",
+          "text": "Each item now has its name, price and people under each other, so you can read the whole price. Before, 1250000 showed as \"125\". Names of people who owe money no longer break after every few letters, and amounts have their own line, also in the narrow column on a computer. Nothing runs off the side of the page any more in Spanish, Russian and other languages with longer words, or with a long PayPal.me name, UPI ID or name."
+        },
+        {
+          "type": "fixed",
+          "where": "Dashboard on a phone",
+          "text": "Both tabs, saved methods and bill history, are now on the screen in every language. Before, the second one was cut off."
+        },
+        {
+          "type": "fixed",
+          "where": "Split a bill with many people",
+          "text": "The picture with every code now has columns of ten. Before, a browser could refuse to make it when a bill had more than about 25 codes, and nothing happened. A bill kept on your device now comes back with everybody. Before, a reload dropped every person after the 50th and every item after the 200th, which changed the shares."
+        },
+        {
+          "type": "fixed",
+          "where": "Split a bill, small corrections",
+          "text": "A tax or tip over 999 percent is marked as wrong, and a bill too large to count says so. Before, the page asked you to add a person. \"Add\" and \"Add item\" with an empty field point to that field."
+        },
+        {
+          "type": "fixed",
+          "where": "Dashboard, two tabs open",
+          "text": "Deleting a saved method or bill that you already deleted in another tab can no longer delete the one you saved after it."
+        },
+        {
+          "type": "fixed",
+          "where": "Keyboard focus on every page",
+          "text": "Buttons, chips and fields now show a solid line around them when you reach them with the keyboard, also in the high contrast mode of your system. Before, buttons had only a faint glow that was hard to see. \"Read from a picture\" showed nothing at all."
+        },
+        {
+          "type": "fixed",
+          "where": "Dashboard and Split a bill with a keyboard or a screen reader",
+          "text": "After you delete or remove something, the focus goes to the next row. Before, it went back to the top of the page. Each \"Delete\" button names what it deletes, and the Payment QR button in the bar has a name on a phone too."
+        },
+        {
+          "type": "fixed",
+          "where": "File names of downloads",
+          "text": "A Vietnamese name keeps its letters, so \"Nguyễn Văn Đức\" gives nguyen-van-duc. Names in other alphabets are kept as they are. Before, they became dashes or \"code\"."
+        },
+        {
+          "type": "fixed",
+          "where": "Search engines and link previews on your own server",
+          "text": "A PayHop on your own server now gives them its own address (the setting PAYHOP_BASE_URL) in every page, in sitemap.xml and in robots.txt. Before, it named pay.hel.ink, so search engines were sent to the public site and a shared link could show that address. A PayHop with a local address, such as localhost or one in your home network, gives no address and has no sitemap. Nothing changes on pay.hel.ink."
+        },
+        {
+          "type": "fixed",
+          "where": "Payment QR, saved methods",
+          "text": "Picking another saved method now replaces everything about the receiver. Before, a field the new method did not have kept the value of the one before it. After choosing Alice and then Bob, both on Solana, the page could say \"This code pays Alice\" above Bob's address, and Bob's code could ask for Alice's token, amount and message. The name you typed for saving and the ticked boxes are cleared too. An amount you type before choosing a method stays."
+        },
+        {
+          "type": "fixed",
+          "where": "Payment QR and Split a bill, sample data",
+          "text": "When you type your own name over the sample, the rest of the sample is emptied. Before, the sample phone number, account number or amount could stay behind and end up in a real code."
+        },
+        {
+          "type": "fixed",
+          "where": "Payment QR, very long texts",
+          "text": "A name and message that do not fit in a QR code together, for example many emoji, now show \"This text is too long for the format\". Before, the page kept showing the code from before your last change."
+        },
+        {
+          "type": "fixed",
+          "where": "Split a bill, who gets the money",
+          "text": "Each code now shows the name and the shortened account it pays. Before, it showed the person chosen under \"Who paid\", even when the payment details belonged to somebody else. Choosing another person there, or removing the one who paid, now empties the payment details."
+        },
+        {
+          "type": "fixed",
+          "where": "Dashboard, names to check",
+          "text": "If the same name, token or bank code may have been saved with the wrong account because of the fault above, a line under that method asks you to check it. PayHop cannot tell which one is right, so it changes nothing by itself. Solana bills in the history now show the shortened address next to the name."
+        },
+        {
+          "type": "fixed",
+          "where": "Saving on a page that was open for a while",
+          "text": "When your sign-in needs refreshing, PayHop now shows a link that does it in a new tab. Come back to the page and everything you typed is still there, ready to save. Before, PayHop asked you to reload the page, which emptied the form. If your saved methods cannot be read, the page says why. Before, it kept showing three dots."
+        },
+        {
+          "type": "fixed",
+          "where": "Saving a method, long names",
+          "text": "The name of a saved method can have 60 characters in every alphabet. Before, a name in Russian, Japanese or Chinese was refused after about 20 to 30 characters. Bills with a long name and note in these alphabets can be saved too."
+        },
+        {
+          "type": "fixed",
+          "where": "Split a bill, keeping the bill on this device",
+          "text": "An item whose name you emptied keeps its price after a reload. Before, the item disappeared and the total changed. If you load the example and then change the people or items, your version is kept too."
+        },
+        {
+          "type": "fixed",
+          "where": "Running PayHop with Docker",
+          "text": "The server can now write to its data folder, and page titles come in all nine languages. Before, a new Docker install stopped at once with \"unable to open database file\". If yours does, run install.sh again. The image also works with a plain Docker volume now."
+        },
+        {
+          "type": "fixed",
+          "where": "Running install.sh again on your own server",
+          "text": "It now keeps the port, the database, the hub and the way PayHop runs, unless you give a flag. Before, install.sh --yes on a PayHop that belonged to a hub installed a second hub and connected PayHop to that one, so people could no longer reach their accounts. It also told the hub a wrong port. With Docker, it could start on a new, empty database when you had chosen another data folder. Now it stops and asks when the database is not where it should be, and you can change from Docker to start.sh or back with the same database. A secret with a quote, a backslash or a dollar sign is now read back right. An option without its value gets a clear message, and git ignores the settings, the database and the backups in the folder."
+        },
+        {
+          "type": "fixed",
+          "where": "First visit on your own server",
+          "text": "PayHop now sends its scripts and styles compressed by itself. Without a web server such as nginx in front, the first page is two fifths smaller, and on a slow phone you can use it about a second sooner."
+        },
+        {
+          "type": "fixed",
+          "where": "Running install.sh while PayHop runs",
+          "text": "The test at the end now asks the new program, and says that the old one goes on until you start PayHop again. Before, the old program could answer the test, even when the new one did not start. The commands that install.sh and uninstall.sh print now also work for a folder with a space in its name."
+        },
+        {
+          "type": "fixed",
+          "where": "The scripts for your own server",
+          "text": "install.sh no longer calls an up-to-date hub too old. uninstall.sh finds the systemd service on every system, and update.sh names the files you changed also when there are many. The scripts also work on a system without openssl. Before, they sometimes took a line they had found for an error, or stopped without a word."
+        },
+        {
+          "type": "fixed",
+          "where": "Removing PayHop with your data",
+          "text": "uninstall.sh --purge now deletes only the files PayHop made: the settings, the database and its copies. It names them first, and also what stays. Before, it deleted the whole folder the database was in, with everything else you kept there."
+        },
+        {
+          "type": "fixed",
+          "where": "Removing a Docker install",
+          "text": "uninstall.sh now notes where the database is. So a later uninstall.sh --purge can delete it, and a new install finds it. Before, the second run said \"data folder not found\" and the database stayed."
+        },
+        {
+          "type": "fixed",
+          "where": "Signing out on your own server",
+          "text": "With a hub at a plain address in your home network, such as http://192.168.1.5:8000, signing out now goes through every app. Before, it stopped at PayHop. A prepared sign-out link can only lead to your hub, the apps it lists and PayHop. Before, with a hub on hub.example.co.uk it could lead to any site ending in co.uk."
+        },
+        {
+          "type": "fixed",
+          "where": "Database on your own server",
+          "text": "Only the account that runs PayHop, and its group, can read the database file now. Before, every account on the computer could, unless you used the service file from the deploy folder."
+        },
+        {
+          "type": "fixed",
+          "where": "Installing your own server",
+          "text": "install.sh now says that saving methods and bills stays off until you set PAYHOP_PROFILE_KEY, and how to make the key."
+        },
+        {
+          "type": "fixed",
+          "where": "Updating or joining a hub on your own server",
+          "text": "update.sh and install.sh now say that there is no database to copy only when that is certain. Before, with a Docker volume of your own, or without PAYHOP_DB in .env, update.sh could look in the wrong place, find nothing and update without a copy. install.sh could join a hub without a copy and without saying so. If the database cannot be found, both now stop and say where they looked."
+        },
+        {
+          "type": "fixed",
+          "where": "Payment QR, amounts",
+          "text": "A Solana amount with more than 9 decimals now says that SOL allows at most 9. Before, it only said the amount was not valid. A decimal comma such as \"1,5\" works for Solana too. In the other formats, an amount such as \"0.125\" is rounded to 0.13 with a notice where it used to be taken for a thousands separator, an amount too small for the currency says so, and currencies without decimals say that they have none. All nine languages."
+        },
+        {
+          "type": "fixed",
+          "where": "Signing in from the bill history",
+          "text": "If you open the bill history and have to sign in first, you now come back to the bill history. Before, you landed on \"Saved payment methods\". The \"Dashboard\" link in the sidebar also goes back to the first tab now."
+        },
+        {
+          "type": "fixed",
+          "where": "Suspended and reinstated accounts",
+          "text": "A delayed message from the HOP hub can no longer undo a newer one. Before, an account that was suspended and then reinstated could stay locked out of PayHop. Signing in again now puts that right. If the database fails while such a message is handled, the hub sends it again and nothing is lost."
+        },
+        {
+          "type": "fixed",
+          "where": "Saving a method or a bill",
+          "text": "If the connection drops while you save and you press Save again, the method or bill is stored once. Before, it could end up in your list twice."
+        },
+        {
+          "type": "fixed",
+          "where": "Updating your own server",
+          "text": "update.sh now stops, with the reason, when it cannot copy the database first, for example because the disk is full. Before, it showed the error and updated anyway, without a copy to go back to. It also checks the copy, and without sqlite3 it copies the newest changes too, which were left out before. The option --no-backup goes on without a copy. Joining a hub with install.sh follows the same rule, and now also copies the database of a Docker install."
+        }
+      ]
+    },
     {
       "kind": "tag",
       "date": "2026-12-27T00:00:00Z",
@@ -354,7 +637,7 @@
         {
           "type": "added",
           "where": "Payment QR",
-          "text": "Make a payment QR code for PayPal.me, Cash App, Venmo, Solana Pay, UPI, EPC SEPA, PromptPay and VietQR. The receiver name is required, shown next to the code and printed under it, and a tick is needed before download, so a wrong code is less likely to be paid. Every format says it has not been tested in a wallet yet, because that is true."
+          "text": "Make a payment QR code for PayPal.me, Cash App, Venmo, Solana Pay, UPI, EPC SEPA, PromptPay and VietQR. Who gets paid is shown next to the code and printed under it, and a tick is needed before download, so a wrong code is less likely to be paid. Every format says it has not been tested in a wallet yet, because that is true."
         },
         {
           "type": "added",

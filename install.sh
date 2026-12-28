@@ -80,30 +80,34 @@ confirm() {
 }
 # proceed "Question": like confirm (default no), but --yes means yes. For steps the person asked for by name.
 proceed() { [ "$YES" = 1 ] && return 0; confirm "$1" n; }
-rand_hex() { if have openssl; then openssl rand -hex "$1"; else LC_ALL=C tr -dc 'a-f0-9' </dev/urandom | head -c $(( $1 * 2 )); fi; }
+rand_hex() { if have openssl; then openssl rand -hex "$1"; else head -c "$1" /dev/urandom | od -An -v -tx1 | tr -d ' \n'; fi; }
 
 # set_env FILE KEY VALUE: replace "KEY=" or "#KEY=" in place, or append.
 set_env() {
-  local f="$1" k="$2" v="$3" tmp
+  local f="$1" k="$2" v="$3" tmp pat
   case "$v" in *[[:space:]\#\"\$\\]*|'') v="\"$(printf '%s' "$v" | sed 's/[\\"$]/\\&/g')\"" ;; esac
   tmp="$(mktemp)"
-  if grep -qE "^#?[[:space:]]*${k}=" "$f" 2>/dev/null; then
-    awk -v k="$k" -v v="$v" 'BEGIN{d=0} { if (!d && $0 ~ "^#?[ \t]*" k "=") { print k "=" v; d=1 } else print }' "$f" >"$tmp"
+  # a line in use comes before one behind a "#": that one can be a sentence about the setting
+  pat="^#?[ $(printf '\t')]*${k}="; if grep -q "^${k}=" "$f" 2>/dev/null; then pat="^${k}="; fi
+  if grep -qE "$pat" "$f" 2>/dev/null; then
+    # the value goes in through the environment: "awk -v" would take its backslashes away
+    V="$v" P="$pat" awk -v k="$k" 'BEGIN{d=0} { if (!d && $0 ~ ENVIRON["P"]) { print k "=" ENVIRON["V"]; d=1 } else print }' "$f" >"$tmp"
   else
     cat "$f" >"$tmp" 2>/dev/null || true; printf '%s=%s\n' "$k" "$v" >>"$tmp"
   fi
   cat "$tmp" >"$f"; rm -f "$tmp"
 }
-get_env() { sed -n "s/^$2=//p" "$1" 2>/dev/null | head -1 | sed 's/^"//; s/"$//'; }
+# get_env FILE KEY: the value as it was given to set_env; nothing, and no error, when there is no such file or key.
+get_env() { [ -f "$1" ] || return 0; sed -n "/^$2=/{s/^$2=//p;q;}" "$1" | sed -e '/^"/!b' -e 's/^"//; s/"$//; s/\\\(["$\\]\)/\1/g'; }
 
 port_free() {
   if have lsof; then ! lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1
-  elif have ss; then ! ss -ltn "sport = :$1" 2>/dev/null | grep -q LISTEN
+  elif have ss; then ! ss -ltn "sport = :$1" 2>/dev/null | grep LISTEN >/dev/null
   else ! (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; fi
 }
 free_port() { local p="$1"; while ! port_free "$p"; do p=$((p + 1)); done; echo "$p"; }
 disk_free_mb() { df -Pm "${1:-.}" 2>/dev/null | awk 'NR==2{print $4}'; }
-version_ge() { [ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | head -1)" = "$2" ]; }  # version_ge HAVE NEED
+version_ge() { [ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | sed -n 1p)" = "$2" ]; }  # version_ge HAVE NEED
 open_url() { if have open; then open "$1" >/dev/null 2>&1 || true; elif have xdg-open; then xdg-open "$1" >/dev/null 2>&1 || true; else say "   $1"; fi; }
 
 # After a good install: one question, never silent, never repeated, nothing sent anywhere.
@@ -120,8 +124,11 @@ star_prompt() {
   say "   ${D}GitHub: $url${Z}"
 }
 
+# q PATH: as it must stand in a command that somebody copies (a folder with a space, a $ ...)
+q() { printf '%q' "$1"; }
+NL=$'\n'
 # Run a step, show it, stop with a clear message when it fails.
-step() { local msg="$1"; shift; printf ' %s…%s %s\n' "$D" "$Z" "$msg"; if [ "$DRY" = 1 ]; then say "   (dry run) $*"; return 0; fi; "$@" || die "Step failed: $msg"; }
+step() { local msg="$1"; shift; printf ' %s…%s %s\n' "$D" "$Z" "$msg"; if [ "$DRY" = 1 ]; then say "   (dry run)$(printf ' %q' "$@")"; return 0; fi; "$@" || die "Step failed: $msg"; }
 
 common_usage() {
 cat <<USAGE
@@ -213,10 +220,20 @@ hub_join_check() {
   JOINING=1
 }
 hub_join_backup() {
-  [ "${JOINING:-0}" = 1 ] && [ "$DRY" = 0 ] && [ -n "${JOIN_DB:-}" ] && [ -f "$JOIN_DB" ] || return 0
-  mkdir -p backups && chmod 700 backups
-  local out; out="backups/$HOP_SLUG-before-hub-$(date +%Y%m%d-%H%M%S).db"
-  if have sqlite3; then sqlite3 "$JOIN_DB" ".backup '$out'"; else cp "$JOIN_DB" "$out"; fi && chmod 600 "$out" && ok "Database copied to $out before joining the hub"
+  [ "${JOINING:-0}" = 1 ] && [ -n "${JOIN_DB:-}" ] || return 0
+  if [ "$DRY" = 1 ]; then say "   (dry run) copy $JOIN_DB to backups/"; return 0; fi
+  if [ ! -f "$JOIN_DB" ]; then
+    if no_db_yet "$JOIN_DB"; then say "   No database at $JOIN_DB yet, so there is nothing to copy."; return 0; fi
+    die "The database $JOIN_DB cannot be found or reached from this account, so it cannot be copied first and $APP did not join the hub."
+  fi
+  mkdir -p backups && chmod 700 backups || die "The folder backups/ cannot be made or changed, so the database cannot be copied first."
+  local out done=0; out="backups/$HOP_SLUG-before-hub-$(date +%Y%m%d-%H%M%S).db"
+  # without a copy there is no way back, so a failed one stops here (the -wal file holds what was saved last)
+  if have sqlite3; then
+    if (umask 077; sqlite3 "$JOIN_DB" ".backup '$out'") && [ "$(sqlite3 "$out" 'PRAGMA integrity_check;' 2>/dev/null)" = ok ]; then done=1; fi
+  elif (umask 077; cp "$JOIN_DB" "$out" && { [ ! -f "$JOIN_DB-wal" ] || cp "$JOIN_DB-wal" "$out-wal"; }); then done=1; fi
+  if [ "$done" = 0 ]; then rm -f "$out" "$out-wal"; die "The database could not be copied (see above), so this app did not join the hub. Free some space or check the permissions of $JOIN_DB, then run this again."; fi
+  ok "Database copied to $out before joining the hub"
 }
 # HUB=new: install the hub (or use the one that is there), without its own app checklist.
 hub_install_new() {
@@ -237,11 +254,12 @@ hub_install_new() {
 hub_register() {
   [ -n "$HUB_DIR" ] || return 0
   local here; here="$(pwd)"
-  if [ "$DRY" = 1 ]; then say "   (dry run) cd $HUB_DIR && $PHP_BIN artisan hop:app-add $HOP_SLUG --url $URL --dir $here --port $PORT --print-secret"; return 0; fi
+  if [ "$DRY" = 1 ]; then say "   (dry run) cd $(q "$HUB_DIR") && $(q "$PHP_BIN") artisan hop:app-add $HOP_SLUG --url $(q "$URL") --dir $(q "$here") --port $PORT --print-secret"; return 0; fi
   have "$PHP_BIN" || die "PHP ($PHP_BIN) is needed to add $APP to the hub in $HUB_DIR."
-  (cd "$HUB_DIR" && "$PHP_BIN" artisan list --raw 2>/dev/null | grep -q '^hop:app-add ') \
-    || die "The hub in $HUB_DIR is too old to add apps by itself. Update it first:  cd $HUB_DIR && ./update.sh   (then run this again)"
-  local s
+  # into a variable first: with pipefail, "| grep -q" can call a good hub too old (it stops reading, artisan is cut off)
+  local s; s="$(cd "$HUB_DIR" && "$PHP_BIN" artisan list --raw 2>/dev/null)" || s=""
+  case "$NL$s" in *"${NL}hop:app-add "*) ;; *) false ;; esac \
+    || die "The hub in $HUB_DIR is too old to add apps by itself. Update it first:  cd $(q "$HUB_DIR") && ./update.sh   (then run this again)"
   s="$(cd "$HUB_DIR" && "$PHP_BIN" artisan hop:app-add "$HOP_SLUG" --url "$URL" --dir "$here" --port "$PORT" --print-secret)" \
     || die "Could not add $APP to the hub in $HUB_DIR (see above)."
   s="$(printf '%s\n' "$s" | tail -n 1)"
@@ -287,13 +305,13 @@ hub_db_to_env() {
 }
 hub_closing() {
   if [ -n "$HUB_DIR" ]; then
-    say "  ${B}Start the hub and every app:${Z}  $HUB_DIR/start-all.sh     (sign in at $HUB_URL${ADMIN:+ with $ADMIN}, then open $APP)"
+    say "  ${B}Start the hub and every app:${Z}  $(q "$HUB_DIR/start-all.sh")     (sign in at $HUB_URL${ADMIN:+ with $ADMIN}, then open $APP)"
   else
     say "  ${B}At the hub ($HUB_URL):${Z} $APP must be added there once, if that is not done yet: the hub's Admin → Apps page, or on the hub's computer:"
     say "    php artisan hop:app-add $HOP_SLUG --url $URL"
   fi
   say "  ${B}Admin tools:${Z} $APP is managed (users, reports, settings) in Imperium, the HOP admin panel."
-  if [ -n "$HUB_DIR" ]; then say "    Install it with:  $HUB_DIR/install-family.sh --add imperium"; else say "    See https://github.com/navi-crwn/Imperium"; fi
+  if [ -n "$HUB_DIR" ]; then say "    Install it with:  $(q "$HUB_DIR/install-family.sh") --add imperium"; else say "    See https://github.com/navi-crwn/Imperium"; fi
 }
 # HUB=new (or --apps): offer the family checklist to install more HOP apps next to this one.
 hub_offer_family() {
@@ -302,12 +320,12 @@ hub_offer_family() {
   [ "$YES" = 1 ] && f+=(--yes); [ "$DRY" = 1 ] && f+=(--dry-run)
   if [ "$APPS_SET" = 1 ]; then
     hdr "More HOP apps"
-    bash "$HUB_DIR/install-family.sh" "${f[@]}" --apps "$APPS" || warn "Not every app was installed (see above): $HUB_DIR/install-family.sh --add APP"
+    bash "$HUB_DIR/install-family.sh" "${f[@]}" --apps "$APPS" || warn "Not every app was installed (see above): $(q "$HUB_DIR/install-family.sh") --add APP"
   elif [ "$HUB" = new ] && [ "$YES" = 0 ] && [ "$INTERACTIVE" = 1 ]; then
     if confirm "Install other HOP apps next to $APP now? (you get a checklist)" n; then
-      bash "$HUB_DIR/install-family.sh" "${f[@]}" || warn "Not every app was installed (see above): $HUB_DIR/install-family.sh --add APP"
+      bash "$HUB_DIR/install-family.sh" "${f[@]}" || warn "Not every app was installed (see above): $(q "$HUB_DIR/install-family.sh") --add APP"
     else
-      say "  ${D}Later: $HUB_DIR/install-family.sh --add APP${Z}"
+      say "  ${D}Later: $(q "$HUB_DIR/install-family.sh") --add APP${Z}"
     fi
   fi
 }
@@ -327,6 +345,10 @@ HUB_NOTE=''
 usage() { say "Usage: ./install.sh [options]"; say ""; common_usage; say "      --data DIR          Where the database lives (default <folder>/data)"; }
 while [ $# -gt 0 ]; do
   case "$1" in
+    --dir|--name|--url|--port|--run|--hub|--hub-url|--hub-secret|--data|--hub-dir|--hub-port|--apps)
+      case "${2:-}" in ''|--*) bad "$1 needs a value"; usage; exit 2 ;; esac ;;
+  esac
+  case "$1" in
     -y|--yes) YES=1 ;; --dry-run) DRY=1 ;; --star) STAR=yes ;; --no-star) STAR=no ;;
     --dir) DIR="$2"; shift ;; --name) NAME="$2"; shift ;; --url) URL="$2"; shift ;; --port) PORT="$2"; shift ;;
     --run) RUN="$2"; shift ;; --hub) HUB="$2"; shift ;; --hub-url) HUB_URL="$2"; shift ;; --hub-secret) HUB_SECRET="$2"; shift ;;
@@ -344,7 +366,7 @@ say "${D}Free and open source. Nothing is sent anywhere; this script only runs o
 hdr "Checking this computer"
 PROBLEMS=0
 need() { bad "$1"; say "     ${D}$2${Z}"; PROBLEMS=$((PROBLEMS + 1)); }
-GOWANT="$(sed -n 's/^go \([0-9.]*\).*/\1/p' "$SELF_DIR/go.mod" 2>/dev/null | head -1 || true)"; GOWANT="${GOWANT:-1.27}"
+GOWANT="$(sed -n '/^go [0-9]/{s/^go \([0-9.]*\).*/\1/p;q;}' "$SELF_DIR/go.mod" 2>/dev/null || true)"; GOWANT="${GOWANT:-1.27}"
 HAVE_GO=0; HAVE_DOCKER=0
 if have go; then
   GOV="$(go env GOVERSION 2>/dev/null | sed 's/^go//')"
@@ -367,17 +389,81 @@ hdr "A few questions (press Enter for the suggestion)"
 if [ -f "$SELF_DIR/go.mod" ] && [ -z "$DIR" ]; then DIR="$SELF_DIR"; fi
 ask DIR "Install into which folder?" "$HOME/payhop"
 case "$DIR" in "~"*) DIR="$HOME${DIR#\~}" ;; esac
+# Where the database of the install in folder $1 is on this computer. In docker the .env has the path inside the
+# container, and the file is in the folder that compose.local.yml mounts there. Without that file /data/... is kept as
+# it stands: it may be a real folder here, but when no database is in it, nobody can say that there is none.
+find_db() {
+  local mnt; DB_UNSURE=0
+  FOUND_DB="$(get_env "$1/.env" PAYHOP_DB)"
+  if [ -z "$FOUND_DB" ]; then if [ -f "$1/compose.local.yml" ]; then FOUND_DB=/data/payhop.db; else FOUND_DB=payhop.db; fi; fi   # the server's own defaults
+  case "$FOUND_DB" in /data/*)
+    mnt="$(sed -n '/".*:\/data"/{s#.*"\(.*\):/data".*#\1#p;q;}' "$1/compose.local.yml" 2>/dev/null)" || mnt=""
+    [ -n "$mnt" ] || mnt="$(get_env "$1/.env" PAYHOP_DATA)"   # uninstall.sh leaves it here
+    if [ -n "$mnt" ]; then FOUND_DB="$mnt/${FOUND_DB#/data/}"; else DB_UNSURE=1; fi ;;
+  esac
+  case "$FOUND_DB" in /*) ;; *) FOUND_DB="$1/${FOUND_DB#./}" ;; esac
+}
+# Only a folder that can be looked into, and that is surely the right one, can show that there is no database yet.
+no_db_yet() { [ "$DB_UNSURE" = 0 ] && [ -d "$(dirname "$1")" ] && [ -x "$(dirname "$1")" ]; }
+# Run again over an install: what is there stays (port, database, hub, way to run) unless a flag says otherwise. A new
+# hub next to the old one would leave everybody without their account.
+OLD_PORT=''; FOUND_DB=''; USE_DB=''; WAS_DOCKER=0
+if [ -f "$DIR/.env" ]; then
+  if [ -f "$DIR/compose.local.yml" ]; then
+    WAS_DOCKER=1
+    OLD_PORT="$(sed -n '/"127\.0\.0\.1:[0-9]*:8080"/{s#.*"127\.0\.0\.1:\([0-9]*\):8080".*#\1#p;q;}' "$DIR/compose.local.yml")"
+    [ -n "$RUN" ] || RUN=docker
+  else
+    OLD_PORT="$(get_env "$DIR/.env" PAYHOP_ADDR)"; OLD_PORT="${OLD_PORT##*:}"
+    if [ -z "$RUN" ] && [ -f "$DIR/deploy/generated/payhop.service" ]; then RUN=systemd; fi
+    if [ "$(get_env "$DIR/.env" PAYHOP_ADDR)" = ":8080" ]; then   # ran in docker, and uninstall.sh took the compose file
+      WAS_DOCKER=1
+      OLD_PORT="$(get_env "$DIR/.env" PAYHOP_BASE_URL | sed -n 's#^http://localhost:\([0-9]*\)$#\1#p')"
+      [ -n "$RUN" ] || RUN=docker
+    fi
+  fi
+  OLD_PORT="${OLD_PORT:-8105}"; [ -n "$PORT" ] || PORT="$OLD_PORT"
+  find_db "$DIR"
+  if [ "$DB_UNSURE" = 0 ] || [ -f "$FOUND_DB" ]; then [ -n "$DATA" ] || DATA="$(dirname "$FOUND_DB")"
+  elif [ -z "$DATA" ]; then   # a volume of your own, or the compose file is gone: a guess would start an empty database
+    if [ "$YES" = 1 ] || [ "$INTERACTIVE" = 0 ]; then die "PayHop is installed here, but its database ($FOUND_DB in the container) cannot be found from here. Say in which folder it is with --data DIR."; fi
+    warn "The database of this install ($FOUND_DB in the container) cannot be found from here. Give its folder below, or PayHop starts with an empty one."
+  fi
+  OLD_HUB="$(get_env "$DIR/.env" PAYHOP_SSO_URL)"
+  if [ -n "$OLD_HUB" ] && [ -z "$HUB$HUB_DIR$HUB_URL" ]; then
+    HUB=existing; HUB_DIR="$(get_env "$DIR/.env" HOP_HUB_DIR)"
+    if [ -z "$HUB_DIR" ] || [ ! -f "$HUB_DIR/artisan" ] || [ ! -f "$HUB_DIR/.env" ]; then
+      HUB_DIR=''; HUB_URL="$OLD_HUB"; [ -n "$HUB_SECRET" ] || HUB_SECRET="$(get_env "$DIR/.env" PAYHOP_SSO_SECRET)"
+    fi
+    say "  ${D}Keeping the hub from the existing .env: $OLD_HUB (--hub changes it)${Z}"
+  fi
+fi
 PORT_SUGGEST="$(free_port 8105)"
 ask PORT "Port?" "$PORT_SUGGEST"
 case "$PORT" in ''|*[!0-9]*) die "Port must be a number" ;; esac
-port_free "$PORT" || warn "Port $PORT is in use right now; pick another with --port if the self-test fails."
-if [ -z "$URL" ] && [ -f "$DIR/.env" ]; then URL="$(get_env "$DIR/.env" PAYHOP_BASE_URL)"; [ -n "$URL" ] && say "  ${D}Keeping the address from the existing .env: $URL${Z}"; fi
+port_free "$PORT" || [ "$PORT" = "$OLD_PORT" ] || warn "Port $PORT is in use right now; pick another with --port."
+if [ -z "$URL" ] && [ -f "$DIR/.env" ]; then URL="$(get_env "$DIR/.env" PAYHOP_BASE_URL)"; [ "$URL" = "http://localhost:$OLD_PORT" ] && URL="http://localhost:$PORT"; [ -n "$URL" ] && say "  ${D}Keeping the address from the existing .env: $URL${Z}"; fi
 ask URL "Public address of PayHop (https://... if it will be on the internet)?" "http://localhost:$PORT"
 URL="${URL%/}"
-ask DATA "Where should the database live (sign-ins only; files never reach the server)?" "$DIR/data"
+ask DATA "Where should the database live (accounts, and what people choose to save)?" "$DIR/data"
+case "$DATA" in "~"*) DATA="$HOME${DATA#\~}" ;; /*) ;; *) DATA="$DIR/${DATA#./}" ;; esac
+# Never an empty database in place of the one that is there, or that should be there, without asking.
+if [ -n "$FOUND_DB" ]; then
+  USE_DB="$DATA/$(basename "$FOUND_DB")"
+  if [ ! -f "$USE_DB" ] && { [ -f "$FOUND_DB" ] || ! no_db_yet "$FOUND_DB"; }; then
+    if [ -f "$FOUND_DB" ]; then
+      warn "The database of this install is $FOUND_DB. There is none in $DATA, so PayHop would start with an empty one: no accounts, no saved methods."
+      USE_DB="$FOUND_DB"; hint="Leave out --data to keep the database, or stop PayHop and move it to $DATA first."
+    else
+      warn "The database of this install ($FOUND_DB) cannot be found from here, and there is none in $DATA, so PayHop would start with an empty one: no accounts, no saved methods."
+      USE_DB=''; hint="Say in which folder the database is with --data DIR. If it is on another disk, connect that first."
+    fi
+    confirm "Start with an empty database in $DATA?" n || die "Nothing was changed. $hint"
+  fi
+fi
 hub_questions
 hub_join_check   # an install that ran on its own: say what changes when it joins
-JOIN_DB=""; [ "$JOINING" = 1 ] && JOIN_DB="$(get_env "$DIR/.env" PAYHOP_DB)"
+JOIN_DB=""; if [ "$JOINING" = 1 ]; then JOIN_DB="$USE_DB"; fi   # copied before the app joins
 RUN_DEFAULT=foreground
 choose RUN "How will it run?" "$RUN_DEFAULT" foreground systemd docker none
 if [ "$RUN" = docker ] && [ "$HAVE_DOCKER" = 0 ]; then die "Docker is not available here. Choose foreground or systemd, or install Docker."; fi
@@ -405,12 +491,12 @@ if ! cd "$DIR" 2>/dev/null; then
 fi
 
 # --- 5. The hub ---------------------------------------------------------------------
+hub_join_backup   # first, so that a failed copy leaves the hub and this app as they were
 if [ "$HUB" = new ]; then
   hub_install_new
   hdr "Back to $APP"
 fi
 hub_register   # with the hub on this computer: add this app there (php artisan hop:app-add) and take its secret
-hub_join_backup
 
 # --- 6. Install --------------------------------------------------------------------
 hdr "Installing"
@@ -426,13 +512,24 @@ fi
 if [ -f .env ] && [ "$DRY" = 0 ]; then
   if confirm ".env already exists. Keep it?" y; then KEEP_ENV=1; else cp .env ".env.backup-$(date +%Y%m%d%H%M%S)"; KEEP_ENV=0; ok "Old .env saved next to it"; fi
 else KEEP_ENV=0; fi
+DBNAME="$(basename "${FOUND_DB:-payhop.db}")"
+if [ "$KEEP_ENV" = 1 ]; then   # the hub has just been told this port and address
+  if [ "$RUN" = docker ]; then set_env .env PAYHOP_ADDR ":8080"; set_env .env PAYHOP_DB "/data/$DBNAME"
+  else
+    OLD_ADDR="$(get_env .env PAYHOP_ADDR)"; OLD_ADDR="${OLD_ADDR:-127.0.0.1:}"
+    if [ "$WAS_DOCKER" = 1 ]; then OLD_ADDR=127.0.0.1:; fi   # :8080 is the port inside the container
+    set_env .env PAYHOP_ADDR "${OLD_ADDR%:*}:$PORT"; set_env .env PAYHOP_DB "$DATA/$DBNAME"
+  fi
+  set_env .env PAYHOP_BASE_URL "$URL"
+fi
 if [ "$KEEP_ENV" = 0 ] && [ "$DRY" = 0 ]; then
+  OLD_KEY="$(get_env .env PAYHOP_PROFILE_KEY)"   # without this key nobody's saved methods and bills can be read again
   : >.env
   if [ "$RUN" = docker ]; then ADDRV=":8080"; DATAV="/data"; else ADDRV="127.0.0.1:$PORT"; DATAV="$DATA"; fi
   set_env .env PAYHOP_ADDR "$ADDRV"
-  set_env .env PAYHOP_DB "$DATAV/payhop.db"
+  set_env .env PAYHOP_DB "$DATAV/$DBNAME"
   set_env .env PAYHOP_BASE_URL "$URL"
-
+  if [ -n "$OLD_KEY" ]; then set_env .env PAYHOP_PROFILE_KEY "$OLD_KEY"; fi
   chmod 600 .env
   ok "Wrote .env (private to you; never committed)"
 fi
@@ -446,6 +543,10 @@ fi
 
 
 # --- 7. Run scripts ---------------------------------------------------------------------
+if [ "$DRY" = 0 ] && [ "$RUN" != docker ] && [ -f compose.local.yml ]; then   # it ran in docker until now, on the same port and database
+  if have docker; then docker compose -f compose.local.yml down >/dev/null 2>&1 && ok "Stopped the docker container" || warn "Could not stop the docker container; stop it yourself before you start PayHop"; fi
+  rm -f compose.local.yml
+fi
 if [ "$DRY" = 0 ]; then
   cat >start.sh <<START
 #!/usr/bin/env bash
@@ -456,6 +557,10 @@ exec ./bin/payhop
 START
   chmod +x start.sh
   if [ "$RUN" = docker ]; then
+    # The image runs as a user of its own, who may not write into the data folder made here, and then the server stops
+    # at once. So it runs as the owner of the database, or of the folder when there is none yet.
+    OWN="$DATA"; [ -f "$DATA/$DBNAME" ] && OWN="$DATA/$DBNAME"
+    RUN_AS="$(stat -c '%u:%g' "$OWN" 2>/dev/null || stat -f '%u:%g' "$OWN")"
     cat >compose.local.yml <<COMPOSE
 # Written by install.sh. Start: docker compose -f compose.local.yml up -d --build
 services:
@@ -465,6 +570,7 @@ services:
       args:
         VERSION: "$VERSION"
     restart: unless-stopped
+    user: "$RUN_AS"
     ports:
       - "127.0.0.1:$PORT:8080"
     env_file: .env
@@ -475,6 +581,7 @@ COMPOSE
   fi
   if [ "$RUN" = systemd ]; then
     mkdir -p deploy/generated
+    UD="${DIR//%/%%}"   # a % has a meaning of its own in a unit
     cat >deploy/generated/payhop.service <<UNIT
 [Unit]
 Description=PayHop
@@ -483,9 +590,9 @@ Wants=network-online.target
 
 [Service]
 User=$(id -un)
-WorkingDirectory=$DIR
-EnvironmentFile=$DIR/.env
-ExecStart=$DIR/bin/payhop
+WorkingDirectory=$UD
+EnvironmentFile=$UD/.env
+ExecStart="$UD/bin/payhop"
 Restart=on-failure
 NoNewPrivileges=true
 ProtectSystem=full
@@ -501,27 +608,38 @@ fi
 # --- 8. Self-test: start it, ask it, stop it ---------------------------------------------
 if [ "$DRY" = 0 ] && [ "$RUN" != docker ] && have curl; then
   hdr "Self-test"
-  ( set -a; . ./.env; set +a; exec ./bin/payhop ) >/tmp/payhop-selftest.log 2>&1 &
+  # What already listens on the port, most likely the PayHop from before, would answer for the new program. Then the
+  # new one is tried on a free port next to it.
+  TESTPORT="$PORT"; TAKEN=0
+  if ! port_free "$PORT" || (exec 3<>"/dev/tcp/127.0.0.1/$PORT") 2>/dev/null; then TAKEN=1; TESTPORT="$(free_port "$((PORT + 1))")"; fi
+  ( set -a; . ./.env; [ "$TAKEN" = 0 ] || PAYHOP_ADDR="127.0.0.1:$TESTPORT"; set +a; exec ./bin/payhop ) >/tmp/payhop-selftest.log 2>&1 &
   TESTPID=$!
   UP=0; for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
-    if curl -fsS "http://127.0.0.1:$PORT/healthz" >/dev/null 2>&1; then UP=1; break; fi
     kill -0 "$TESTPID" 2>/dev/null || break
+    if curl -fsS "http://127.0.0.1:$TESTPORT/healthz" >/dev/null 2>&1 && kill -0 "$TESTPID" 2>/dev/null; then UP=1; break; fi
     sleep 1
   done
   kill "$TESTPID" 2>/dev/null || true; wait "$TESTPID" 2>/dev/null || true
-  if [ "$UP" = 1 ]; then ok "PayHop started and answered on port $PORT"; else bad "It did not answer. Log: /tmp/payhop-selftest.log"; tail -5 /tmp/payhop-selftest.log >&2; exit 1; fi
+  if [ "$UP" = 1 ]; then ok "The new PayHop started and answered on port $TESTPORT"; else bad "It did not answer. Log: /tmp/payhop-selftest.log"; tail -5 /tmp/payhop-selftest.log >&2; exit 1; fi
+  if [ "$TAKEN" = 1 ]; then
+    warn "Port $PORT is taken. If that is the PayHop from before: it goes on with the old program until you stop it and start it again (see below). If it is another program, run this again with --port."
+  fi
 fi
 
 hdr "Done"
 if [ "$DRY" = 1 ]; then ok "Dry run finished: nothing was installed"; else ok "PayHop is installed in $DIR"; fi
 say ""
 case "$RUN" in
-  foreground) say "  ${B}Start it:${Z}   cd $DIR && ./start.sh" ;;
-  systemd)    say "  ${B}Run it as a service:${Z}"; say "    sudo cp $DIR/deploy/generated/payhop.service /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now payhop" ;;
-  docker)     say "  ${B}Start it:${Z}   cd $DIR && docker compose -f compose.local.yml up -d --build" ;;
-  none)       say "  ${B}Start it:${Z}   cd $DIR && ./start.sh   ${D}(or run bin/payhop with the variables in .env)${Z}" ;;
+  foreground) say "  ${B}Start it:${Z}   cd $(q "$DIR") && ./start.sh" ;;
+  systemd)    say "  ${B}Run it as a service:${Z}"; say "    sudo cp $(q "$DIR/deploy/generated/payhop.service") /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable payhop && sudo systemctl restart payhop" ;;
+  docker)     say "  ${B}Start it:${Z}   cd $(q "$DIR") && docker compose -f compose.local.yml up -d --build" ;;
+  none)       say "  ${B}Start it:${Z}   cd $(q "$DIR") && ./start.sh   ${D}(or run bin/payhop with the variables in .env)${Z}" ;;
 esac
 say "  ${B}Open it:${Z}    $URL"
+if [ -z "$(get_env .env PAYHOP_PROFILE_KEY 2>/dev/null)" ]; then
+  say "  ${B}Saving methods and bills${Z} stays off until PAYHOP_PROFILE_KEY is set in .env: make the key once with"
+  say "    openssl rand -base64 32     and keep a copy of it somewhere safe (docs/DEPLOY.md, section 4a, says why)."
+fi
 hub_closing
 say ""
 say "  ${B}On the internet:${Z} put nginx or Caddy in front for HTTPS (a ready example is in deploy/), then set the address with https:// in .env."

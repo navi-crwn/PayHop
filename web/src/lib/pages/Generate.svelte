@@ -3,28 +3,35 @@
   import { i18n } from '../i18n/index.svelte';
   import en from '../i18n/en.json';
   import { build, HopPayError } from '../pay';
-  import { FORMAT_DEFS, FORMAT_BY_ID, emptyValues, isPristine, showFieldError, defaultFormat } from '../formats';
+  import { FORMAT_DEFS, FORMAT_BY_ID, emptyValues, isPristine, showFieldError, defaultFormat, warnText } from '../formats';
+  import { typed } from '../typed';
+  import { fileSlug } from '../text.js';
   import { readQrFromFile } from '../scan';
   import { makeQr, qrPng } from '../qr';
   import { account, signInHref } from '../account.svelte';
   import { saved, loadSaved, saveMethod, saveBill } from '../saved.svelte';
-  import { methodBody, methodTitle, applyMethod, billBody, errorKey, saveBlockedKey } from '../saved-model.js';
-  import { isSample, hasSample, sampleValues, livePayload, pngText } from '../sample.js';
+  import { METHOD_KEYS, methodBody, methodTitle, applyMethod, billBody, errorKey, saveBlockedKey } from '../saved-model.js';
+  import { isSample, hasSample, sampleValues, dropSampleRest, livePayload, pngText } from '../sample.js';
   import Icon from '../Icon.svelte';
+  import SigninAgain from '../SigninAgain.svelte';
 
   const t = (k: string, v?: Record<string, string | number>) => i18n.t(k, v);
   const ERR = new Set(Object.keys(en).filter((k) => k.startsWith('err.')));
 
   // Indonesian visitors start on QRIS, everyone else on PayPal.me. The language may load after this page; until the
   // person picks a format themselves, the start format follows it.
-  let fmt = $state(defaultFormat(i18n.locale));
-  let fmtChosen = false;
-  const pickFmt = (id: string) => { fmt = id; fmtChosen = true; };
+  let fmt = $state(typed.generate?.fmt ?? defaultFormat(i18n.locale));
+  let fmtChosen = typed.generate?.fmtChosen ?? false;
+  const pickFmt = (id: string) => {
+    if (id !== fmt) otherReceiver();
+    fmt = id;
+    fmtChosen = true;
+  };
   $effect(() => {
     const want = defaultFormat(i18n.locale);
     if (!fmtChosen && want !== fmt && isPristine(def, vals[fmt])) fmt = want;
   });
-  let vals = $state(emptyValues());
+  let vals = $state(typed.generate?.vals ?? emptyValues());
   let touched = $state<Record<string, boolean>>({});
   let confirmed = $state(false);
   let copied = $state(false);
@@ -33,8 +40,14 @@
   let consentMethod = $state(false);
   let consentBill = $state(false);
   let saveLabel = $state('');
-  let saveMsg = $state<{ ok: boolean; text: string } | null>(null);
+  let saveMsg = $state<{ ok: boolean; text: string; signin?: boolean } | null>(null);
   let saving = $state(false);
+  // the name for the method, the two ticks and the "saved" line are about the code on the screen, not the next one
+  function otherReceiver() {
+    saveLabel = '';
+    consentMethod = consentBill = false;
+    saveMsg = null;
+  }
   // on a phone or tablet the "save" card is folded so the code comes right after the form; on a wide screen it is open and stays open
   const narrowMq = typeof matchMedia === 'function' ? matchMedia('(max-width: 1024px)') : null;
   let saveOpen = $state(!narrowMq?.matches);
@@ -49,13 +62,19 @@
   // Sample mode: on while the form holds a documented example value that says who gets paid (lib/sample.js).
   // Nothing about it is stored: a reload starts empty, and a sample can be neither saved nor added to the history.
   const sample = $derived(isSample(fmt, vals[fmt]));
+  // typing over the sample's receiver ends sample mode: the rest of the sample goes too
+  let sampleOf = '';
+  $effect(() => {
+    if (sampleOf === fmt && !sample) vals[fmt] = dropSampleRest(fmt, vals[fmt]);
+    sampleOf = sample ? fmt : '';
+  });
   // the sample fills the format you picked: every format has one (lib/sample.js)
   function loadSample() {
     if (!hasSample(fmt)) return;
     vals[fmt] = { ...vals[fmt], ...sampleValues(fmt) };
     touched = {};
     confirmed = false;
-    saveMsg = null;
+    otherReceiver();
   }
   function clearSample() {
     vals[fmt] = emptyValues()[fmt];
@@ -69,27 +88,30 @@
       // after the language is in, so an Indonesian visitor gets the QRIS sample
       void i18n.loaded.then(() => {
         if (!fmtChosen) fmt = defaultFormat(i18n.locale);
-        loadSample();
+        if (sample || isPristine(def, vals[fmt])) loadSample(); // never over something the person typed
       });
       q.delete('sample');
       const rest = q.toString();
       history.replaceState(null, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
     }
+    return () => (typed.generate = { fmt, fmtChosen, vals: $state.snapshot(vals) });
   });
 
   type Built = ReturnType<typeof build>;
-  const result = $derived.by((): { ok: true; out: Built } | { ok: false; code: string; field: string | null } => {
+  const result = $derived.by((): { ok: true; out: Built; payload: string; qr: ReturnType<typeof makeQr> } | { ok: false; code: string; field: string | null } => {
     try {
-      return { ok: true, out: build(fmt, vals[fmt]) };
+      const out = build(fmt, vals[fmt]);
+      // the text box, the copy button and the PNG carry what is in the code; in sample mode it is not payable
+      const payload = livePayload(sample, out.payload);
+      return { ok: true, out, payload, qr: makeQr(payload, t('gen.qr_label')) };
     } catch (e) {
       if (e instanceof HopPayError) return { ok: false, code: e.code, field: e.field };
       throw e;
     }
   });
 
-  // what the code, the text box, the copy button and the PNG all carry; in sample mode it is not payable
-  const payload = $derived(result.ok ? livePayload(sample, result.out.payload) : '');
-  const qr = $derived(result.ok ? makeQr(payload, t('gen.qr_label')) : null);
+  const payload = $derived(result.ok ? result.payload : '');
+  const qr = $derived(result.ok ? result.qr : null);
 
   // a new payload means a new thing to confirm
   let lastPayload = '';
@@ -98,16 +120,21 @@
     if (p !== lastPayload) {
       lastPayload = p;
       confirmed = false;
+      consentBill = false;
+      saveMsg = null;
     }
+  });
+
+  // the tick "store this account number" is for the receiver it was given for
+  const receiver = $derived(JSON.stringify((METHOD_KEYS as Record<string, string[]>)[fmt].map((k) => vals[fmt][k])));
+  let lastReceiver = '';
+  $effect(() => {
+    if (receiver !== lastReceiver) consentMethod = false;
+    lastReceiver = receiver;
   });
 
   function errText(code: string): string {
     return t(ERR.has('err.' + code) ? 'err.' + code : 'err.other');
-  }
-  function warnText(w: string): string {
-    const [k, arg] = w.split(':');
-    if (k === 'hidden_characters_removed') return t('warn.hidden', { field: arg });
-    return t('warn.' + k);
   }
   // nothing typed yet: no red fields, and the code panel asks to fill the form in
   const pristine = $derived(isPristine(def, vals[fmt]));
@@ -121,7 +148,7 @@
     const fd = def.fields.find((f) => f.key === result.field);
     return fd ? t(fd.label) : '';
   });
-  const methodWhy = $derived(saveBlockedKey({ ready: result.ok, consent: consentMethod }));
+  const methodWhy = $derived(saveBlockedKey({ ready: result.ok, consent: consentMethod, full: saved.methodsTotal >= saved.maxMethods }));
   const billWhy = $derived(saveBlockedKey({ ready: result.ok, consent: consentBill }));
   function amountText(d: Built['display']): string {
     return d.amount ? `${d.amount} ${d.currency}${d.token ? ' (' + d.token + ')' : ''}` : '';
@@ -135,18 +162,15 @@
     input.value = '';
     if (!file) return;
     scanMsg = '';
+    const into = fmt; // reading takes a moment, and another format may be open by then
     try {
       const text = await readQrFromFile(file);
       if (!text) { scanMsg = t('scan.none'); return; }
-      vals[fmt][key] = text;
-      touched[fmt + key] = true;
+      vals[into][key] = text;
+      touched[into + key] = true;
     } catch {
       scanMsg = t('scan.none');
     }
-  }
-
-  function slug(s: string): string {
-    return s.normalize('NFKD').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase().slice(0, 32) || 'code';
   }
 
   function pickSaved(e: Event) {
@@ -154,7 +178,9 @@
     const m = saved.methods.find((x) => x.id === id);
     if (!m || !vals[m.format]) return;
     pickFmt(m.format);
-    vals[m.format] = applyMethod(vals[m.format], m);
+    otherReceiver();
+    sampleOf = '';
+    vals[m.format] = applyMethod(vals[m.format], m, emptyValues()[m.format]);
     touched = {};
     (e.currentTarget as HTMLSelectElement).value = '';
   }
@@ -163,16 +189,18 @@
     if (!result.ok || saving || sample) return;
     saving = true;
     saveMsg = null;
+    const about = result.out.payload;
     const r =
       kind === 'method'
         ? await saveMethod(methodBody(fmt, vals[fmt], saveLabel, consentMethod))
         : await saveBill(billBody(fmt, result.out.display, result.out.payload, consentBill));
     saving = false;
+    if (!result.ok || result.out.payload !== about) return; // the form is about something else by now
     if (r.ok) {
       saveMsg = { ok: true, text: t('gen.saved_ok') };
       if (kind === 'method') { consentMethod = false; saveLabel = ''; } else consentBill = false;
     } else {
-      saveMsg = { ok: false, text: t(errorKey(r.code), { n: saved.maxMethods }) };
+      saveMsg = { ok: false, signin: r.code === 'signin', text: t(errorKey(r.code), { n: r.wait ?? saved.maxMethods }) };
     }
   }
 
@@ -182,7 +210,7 @@
     const blob = await qrPng(payload, pngText(d, amountText(d), sample, t));
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `payhop-${sample ? 'sample-' : ''}${fmt}-${slug(d.receiverName)}.png`;
+    a.download = `payhop-${sample ? 'sample-' : ''}${fmt}-${fileSlug(d.receiverName, 'code')}.png`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
@@ -271,17 +299,18 @@
           </div>
           <label class="check"><input type="checkbox" id="consentMethod" bind:checked={consentMethod}><span>{t('gen.save_consent')}</span></label>
           <div class="actions"><button class="btn btn--outline" id="saveMethod" disabled={!!methodWhy || saving} aria-describedby={methodWhy ? 'saveMethodWhy' : undefined} onclick={() => keep('method')}>{t('gen.save_btn')}</button></div>
-          {#if methodWhy}<p class="hint" id="saveMethodWhy">{t(methodWhy)}</p>{/if}
+          {#if methodWhy}<p class="hint" id="saveMethodWhy">{t(methodWhy, { n: saved.maxMethods })}</p>{/if}
           <hr class="sep">
           <label class="check"><input type="checkbox" id="consentBill" bind:checked={consentBill}><span>{t('gen.hist_consent')}</span></label>
+          {#if saved.billsTotal >= saved.keepBills}<p class="hint" id="historyFull">{t('saved.bills_full', { n: saved.keepBills })}</p>{/if}
           <div class="actions"><button class="btn btn--outline" id="saveBill" disabled={!!billWhy || saving} aria-describedby={billWhy ? 'saveBillWhy' : undefined} onclick={() => keep('bill')}>{t('gen.hist_btn')}</button></div>
           {#if billWhy}<p class="hint" id="saveBillWhy">{t(billWhy)}</p>{/if}
-          {#if saveMsg}<p class={saveMsg.ok ? 'hint' : 'err'} role="status" id="saveMsg">{saveMsg.text}</p>{/if}
+          {#if saveMsg?.signin}<SigninAgain id="saveMsg" onback={() => (saveMsg = null)} />{:else if saveMsg}<p class={saveMsg.ok ? 'hint' : 'err'} role="status" id="saveMsg">{saveMsg.text}</p>{/if}
           <p class="hint">{t('saved.encrypted')}</p>
         {:else if canSave && saved.loaded}
           <p class="hint" style="margin:0">{t('saved.off')}</p>
         {:else if canSave}
-          <p class="hint" style="margin:0">…</p>
+          {#if saved.error === 'signin'}<SigninAgain id="savedErr" />{:else if saved.error}<p class="err" id="savedErr" role="alert">{t('dash.err_load')}</p>{:else}<p class="hint" style="margin:0">…</p>{/if}
         {:else}
           <p class="hint" style="margin:0 0 12px">{t('gen.save_hint')}</p>
           {#if account.ready && account.sso}<a class="btn btn--outline" id="saveSignin" href={signInHref('/generate')}>{t('top.signin')}</a>{/if}
@@ -311,7 +340,7 @@
             {#if sample}<p class="hint" id="sampleUnpayable">{t('sample.unpayable')}</p>{/if}
           </div>
           {#if result.out.warnings.length}
-            <ul class="warns">{#each result.out.warnings as w}<li>{warnText(w)}</li>{/each}</ul>
+            <ul class="warns">{#each result.out.warnings as w}<li>{warnText(w, fmt, t)}</li>{/each}</ul>
           {/if}
           {#if !sample}<label class="check consent"><input type="checkbox" id="confirm" bind:checked={confirmed}><span>{t('gen.confirm')}</span></label>{/if}
           <div class="actions">
@@ -321,7 +350,7 @@
           <div class="payload mono" id="payload">{payload}</div>
           <p class="note">{t('gen.png_note')}</p>
         {:else}
-          <div class="qrcard off" id="qrBox">{pristine ? t('gen.fill') : errLabel ? t('gen.fix_field', { field: errLabel }) : t('gen.fix')}</div>
+          <div class="qrcard off" id="qrBox">{pristine ? t('gen.fill') : errLabel ? t('gen.fix_field', { field: errLabel }) : !result.ok && result.code === 'too_long' ? errText('too_long') : t('gen.fix')}</div>
         {/if}
       </div>
     </div>

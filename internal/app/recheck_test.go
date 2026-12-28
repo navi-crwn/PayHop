@@ -59,6 +59,24 @@ func TestStaleSessionHubStillSignedInAsTheSameAccount(t *testing.T) {
 	}
 }
 
+// A quiet re-check brings the person back to the tab they had open.
+func TestSilentCheckKeepsTheTab(t *testing.T) {
+	for next, want := range map[string]string{
+		"/dashboard#history": "/dashboard?_rc=1#history", "/account#history": "/dashboard?_rc=1#history",
+		"/split?lang=de": "/split?lang=de&_rc=1", "/split?lang=de#x": "/split?lang=de&_rc=1#x",
+	} {
+		_, srv := newTestApp(t, true)
+		c := noRedirect()
+		signIn(t, c, srv.URL, "1", "Ana", "rt-1", "")
+		restore := goStale(t)
+		state := silentStart(t, c, srv.URL, next)
+		restore()
+		if got := silentTicket(t, c, srv.URL, state, "1", "Ana", "rt-2").Header.Get("Location"); got != want {
+			t.Errorf("%s: %s, want %s", next, got, want)
+		}
+	}
+}
+
 func TestStaleSessionHubHasAnotherAccount(t *testing.T) { // the owner's case
 	a, srv := newTestApp(t, true)
 	c := noRedirect()
@@ -78,8 +96,10 @@ func TestStaleSessionHubHasAnotherAccount(t *testing.T) { // the owner's case
 func TestStaleSessionHubSignedOut(t *testing.T) {
 	for _, tc := range []struct{ next, want string }{
 		{"/", "/"}, // the public page stays public
-		{"/dashboard", "/auth/sso?next=%2Fdashboard"}, // the dashboard goes to the normal sign-in
-		{"/account", "/auth/sso?next=%2Fdashboard"},   // and so does its old address
+		{"/dashboard", "/auth/sso?next=%2Fdashboard"},                   // the dashboard goes to the normal sign-in
+		{"/account", "/auth/sso?next=%2Fdashboard"},                     // and so does its old address
+		{"/dashboard#history", "/auth/sso?next=%2Fdashboard%23history"}, // with the tab that was open
+		{"/account#history", "/auth/sso?next=%2Fdashboard%23history"},
 	} {
 		a, srv := newTestApp(t, true)
 		c := noRedirect()
@@ -137,3 +157,55 @@ func TestSilentCheckAnswerIsValidated(t *testing.T) {
 
 // Cookies refused: the hub round trip works but no session can be read back. The dashboard says so
 // instead of going round again.
+
+// What the browser keeps for an account waits when the sign-in ran out, and is removed after a sign-out. So the page must
+// be able to tell the two apart.
+func TestSignOutIsNotTheSameAsASignInThatRanOut(t *testing.T) {
+	note := func(res *http.Response) bool {
+		for _, c := range res.Cookies() {
+			if c.Name == signedOutCookie && c.Value == "1" && c.MaxAge > 0 && c.Path == "/" && !c.HttpOnly {
+				return true
+			}
+		}
+		return false
+	}
+	a, srv := newTestApp(t, true)
+	me := func(c *http.Client) map[string]any { return decode(t, mustGet(t, c, srv.URL+"/api/v1/me")) }
+
+	c := noRedirect()
+	signIn(t, c, srv.URL, "1", "Ana", "out-1", "")
+	restore := goStale(t)
+	if m := me(c); m["stale"] != true || m["signed_out"] != nil {
+		t.Fatalf("not vouched for lately: %v", m)
+	}
+	state := silentStart(t, c, srv.URL, "/split")
+	restore()
+	res := mustGet(t, c, srv.URL+"/auth/sso/callback?error=login_required&state="+url.QueryEscape(state))
+	if m := me(c); note(res) || m["signed_in"] != false || m["signed_out"] != nil {
+		t.Fatalf("the hub's session ran out: %v, note %v", m, note(res))
+	}
+
+	c = noRedirect()
+	signIn(t, c, srv.URL, "1", "Ana", "out-2", "")
+	mark, _ := me(c)["mark"].(string)
+	other := noRedirect()
+	signIn(t, other, srv.URL, "2", "Budi", "out-2b", "")
+	if len(mark) != 16 || me(other)["mark"] == mark || me(other)["mark"] == nil {
+		t.Fatalf("every account has a mark of its own: %q %v", mark, me(other)["mark"])
+	}
+	if res := mustGet(t, c, srv.URL+"/auth/sso/logout"); !note(res) || meName(t, c, srv.URL) != nil {
+		t.Fatal("a sign-out in this browser must leave the note and end the session at once")
+	}
+	if m := me(noRedirect()); m["signed_out"] != nil {
+		t.Fatalf("somebody who was never here: %v", m)
+	}
+
+	c = noRedirect()
+	signIn(t, c, srv.URL, "1", "Ana", "out-3", "")
+	if n, err := a.db.DeleteSessions("1"); err != nil || n != 1 { // what the hub's session.revoked event does
+		t.Fatalf("%d %v", n, err)
+	}
+	if m := me(c); m["signed_in"] != false || m["signed_out"] != true {
+		t.Fatalf("signed out at the hub: %v", m)
+	}
+}
