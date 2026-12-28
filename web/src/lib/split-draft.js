@@ -5,8 +5,10 @@
 
 export const KEEP_KEY = 'payhop-split-keep';
 export const DRAFT_KEY = 'payhop-split-draft';
-const MAX_PEOPLE = 50;
-const MAX_ITEMS = 200;
+// Only against a broken or foreign entry. A bill the page can hold must come back whole: a person left out changes what
+// everybody else pays.
+const MAX_PEOPLE = 1000;
+const MAX_ITEMS = 5000;
 
 const get = (store, key) => {
   try { return store.getItem(key); } catch { return null; }

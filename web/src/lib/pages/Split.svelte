@@ -329,9 +329,11 @@
   const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
   async function shareAll() {
     const files: File[] = [];
-    if (ready.length) {
-      const f = new File([await sheet()], 'payhop-split.png', { type: 'image/png' });
-      if (navigator.canShare?.({ files: [f] })) files.push(f);
+    try {
+      const f = ready.length ? new File([await sheet()], 'payhop-split.png', { type: 'image/png' }) : null;
+      if (f && navigator.canShare?.({ files: [f] })) files.push(f);
+    } catch {
+      /* no picture from this browser: the text with the amounts is still shared */
     }
     try {
       await navigator.share(files.length ? { text: summary, files } : { text: summary });

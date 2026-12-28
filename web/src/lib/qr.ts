@@ -110,14 +110,17 @@ export function qrPng(text: string, t: PngText): Promise<Blob> {
  */
 export function qrSheetPng(title: string, cards: { text: string; t: PngText }[]): Promise<Blob> {
   const parts = cards.map((c) => qrCanvas(c.text, c.t));
-  const W = Math.max(380, ...parts.map((p) => p.width)), gap = 16;
+  // ten under each other, then the next column: a browser gives no picture at all when a canvas gets too tall
+  const ROWS = 10, gap = 16, cols = Math.max(1, Math.ceil(parts.length / ROWS));
+  const colW = Math.max(380, ...parts.map((p) => p.width)), W = cols * colW;
+  const colH = (c: number) => parts.slice(c * ROWS, (c + 1) * ROWS).reduce((h, p) => h + p.height + gap, 0);
   const cv = document.createElement('canvas');
   const g = cv.getContext('2d')!;
   g.font = '700 22' + FACE;
   const lines = wrapLines(title, (s: string) => g.measureText(s).width <= W - 32);
   const head = 28 + lines.length * 28;
   cv.width = W;
-  cv.height = head + parts.reduce((h, p) => h + p.height + gap, 0);
+  cv.height = head + Math.max(0, ...Array.from({ length: cols }, (_, c) => colH(c)));
   g.fillStyle = '#fff';
   g.fillRect(0, 0, cv.width, cv.height);
   g.textAlign = 'center';
@@ -125,10 +128,11 @@ export function qrSheetPng(title: string, cards: { text: string; t: PngText }[])
   g.font = '700 22' + FACE;
   lines.forEach((l, i) => g.fillText(l, W / 2, 36 + i * 28));
   let y = head;
-  for (const p of parts) {
-    g.drawImage(p, Math.round((W - p.width) / 2), y);
+  parts.forEach((p, i) => {
+    if (i % ROWS === 0) y = head;
+    g.drawImage(p, Math.floor(i / ROWS) * colW + Math.round((colW - p.width) / 2), y);
     y += p.height + gap;
-  }
+  });
   return toPng(cv);
 }
 

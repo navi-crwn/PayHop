@@ -105,3 +105,14 @@ test('an item whose name was emptied keeps its price, so the total does not chan
   saveDraft(s, { ...bill(), items: [{ id: 'i3', name: '', price: '12.50', shares: ['p2'] }, { id: 'i4', name: ' ', price: ' ', shares: [] }] });
   assert.deepEqual(loadDraft(s, OPTS).items, [{ id: 'i3', name: '', price: '12.50', shares: ['p2'] }]);
 });
+
+test('a big bill comes back whole: nobody and nothing is left out after a reload', () => {
+  const s = mem();
+  setKeep(s, true);
+  const people = Array.from({ length: 80 }, (_, i) => ({ id: 'p' + (i + 1), name: 'Person ' + i }));
+  const items = Array.from({ length: 300 }, (_, i) => ({ id: 'i' + (i + 100), name: 'Item ' + i, price: '1', shares: [] }));
+  saveDraft(s, { ...bill(), people, items });
+  const d = loadDraft(s, OPTS);
+  assert.equal(d.people.length, 80);
+  assert.equal(d.items.length, 300);
+});
