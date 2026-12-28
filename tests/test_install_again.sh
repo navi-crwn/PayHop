@@ -33,6 +33,16 @@ again() { rc=0; (cd "$tmp/app" && PATH="$tmp/bin:$PATH" PHP_BIN=php bash ./insta
 has() { grep -qxF "$1" "$tmp/app/.env"; }
 sourced() { (set -a; . "$tmp/app/.env"; eval "printf %s \"\${$1-}\""); }   # the value the server gets from start.sh
 
+# a sentence about a setting that starts with its name is not the setting
+: >"$tmp/log"
+for script in install.sh update.sh uninstall.sh; do
+  put() { (eval "$(sed -n '/^set_env() {/,/^}/p' "$root/$script")"; set_env "$tmp/set" KEY "$1"); }
+  printf '# KEY=off goes without it\nKEY=true\n' >"$tmp/set"; put false
+  check "$script, set_env: the line in use changes, the comment above it stays" "$([ "$(cat "$tmp/set")" = "$(printf '# KEY=off goes without it\nKEY=false')" ] && echo 1 || echo 0)"
+  printf 'A=1\n#KEY=\nB=2\n' >"$tmp/set"; put 'a\b'
+  check "$script, set_env: with no line in use, the one behind a # is taken" "$([ "$(cat "$tmp/set")" = "$(printf 'A=1\nKEY="a\\\\b"\nB=2')" ] && echo 1 || echo 0)"
+done
+
 # the first install: no .env yet. The secret has every character that .env needs to escape.
 odd='01234567890123456789$HOME"quoted"\back\\slash'
 first() { installed; rm "$tmp/app/.env"; again --hub existing --hub-url https://hub.example.test --hub-secret "$odd" --port 18961 --data "$tmp/store" "$@"; }
