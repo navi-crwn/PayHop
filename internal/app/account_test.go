@@ -583,7 +583,7 @@ func TestLongNamesInEveryAlphabetAreSaved(t *testing.T) {
 			}
 		}
 	}
-	link := "solana:So11111111111111111111111111111111111111112?label=" + strings.Repeat("%E6%BC%A2", 80) + "&message=" + strings.Repeat("%E6%BC%A2", 140)
+	link := "solana:So11111111111111111111111111111111111111112?amount=1.5&spl-token=Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB&label=" + strings.Repeat("%E6%BC%A2", 80) + "&message=" + strings.Repeat("%E6%BC%A2", 140)
 	if code, out := call(t, c, "POST", srv.URL+"/api/v1/bills", map[string]any{"format": "solana", "payload": link, "consent": true}); code != 201 {
 		t.Errorf("a long link: %d %v", code, out)
 	}

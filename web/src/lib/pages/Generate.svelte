@@ -95,18 +95,20 @@
   });
 
   type Built = ReturnType<typeof build>;
-  const result = $derived.by((): { ok: true; out: Built } | { ok: false; code: string; field: string | null } => {
+  const result = $derived.by((): { ok: true; out: Built; payload: string; qr: ReturnType<typeof makeQr> } | { ok: false; code: string; field: string | null } => {
     try {
-      return { ok: true, out: build(fmt, vals[fmt]) };
+      const out = build(fmt, vals[fmt]);
+      // the text box, the copy button and the PNG carry what is in the code; in sample mode it is not payable
+      const payload = livePayload(sample, out.payload);
+      return { ok: true, out, payload, qr: makeQr(payload, t('gen.qr_label')) };
     } catch (e) {
       if (e instanceof HopPayError) return { ok: false, code: e.code, field: e.field };
       throw e;
     }
   });
 
-  // what the code, the text box, the copy button and the PNG all carry; in sample mode it is not payable
-  const payload = $derived(result.ok ? livePayload(sample, result.out.payload) : '');
-  const qr = $derived(result.ok ? makeQr(payload, t('gen.qr_label')) : null);
+  const payload = $derived(result.ok ? result.payload : '');
+  const qr = $derived(result.ok ? result.qr : null);
 
   // a new payload means a new thing to confirm
   let lastPayload = '';
@@ -354,7 +356,7 @@
           <div class="payload mono" id="payload">{payload}</div>
           <p class="note">{t('gen.png_note')}</p>
         {:else}
-          <div class="qrcard off" id="qrBox">{pristine ? t('gen.fill') : errLabel ? t('gen.fix_field', { field: errLabel }) : t('gen.fix')}</div>
+          <div class="qrcard off" id="qrBox">{pristine ? t('gen.fill') : errLabel ? t('gen.fix_field', { field: errLabel }) : !result.ok && result.code === 'too_long' ? errText('too_long') : t('gen.fix')}</div>
         {/if}
       </div>
     </div>

@@ -538,6 +538,9 @@ try {
     const card = await page.textContent('#qrBox') + await page.textContent('#who'), code = await page.textContent('#payload');
     const left = await page.evaluate(() => ['saveLabel', 'f_label', 'f_splToken', 'f_amount', 'f_message'].map((i) => document.getElementById(i).value).join('') + ['consentMethod', 'consentBill', 'confirm'].filter((i) => document.getElementById(i).checked).join());
     check(`receiver ${width}: Bob's code says nothing of Alice`, code === 'solana:' + B && !/Alice|1\.5/.test(card) && left === '', JSON.stringify({ code, card, left }));
+    // more than a QR code holds: say so, and never leave the code from before on the screen
+    await page.fill('#f_label', '\u{1F355}'.repeat(80)); await page.fill('#f_message', '\u{1F355}'.repeat(140)); await page.waitForTimeout(100);
+    check(`receiver ${width}: a text too long for a code says so and shows no code`, (await page.locator('#payload').count()) === 0 && /too long/.test(await page.textContent('main')));
     // the sample's phone number does not become the account behind a real name
     await page.click('[data-fmt=promptpay]'); await page.click('#sampleBtn'); await page.fill('#f_name', 'Somchai');
     check(`receiver ${width}: a name typed over the sample does not keep the sample's phone number`, (await page.inputValue('#f_phone')) === '' && (await page.inputValue('#f_amount')) === '' && (await page.inputValue('#f_name')) === 'Somchai' && (await page.locator('#payload').count()) === 0);

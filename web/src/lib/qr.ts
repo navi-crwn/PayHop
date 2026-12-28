@@ -1,5 +1,9 @@
 import qrcode from 'qrcode-generator';
 import { clipToFit, graphemes } from './text.js';
+import { HopPayError } from './pay/hop-pay.js';
+
+/** What the largest QR code holds at error correction M. A long name and message in emoji can be more than that. */
+export const QR_MAX_BYTES = 2331;
 
 export interface Qr {
   n: number;
@@ -9,6 +13,7 @@ export interface Qr {
 
 /** One QR as an inline SVG string (white card with a 4-module quiet zone, merged horizontal runs). */
 export function makeQr(text: string, label = 'QR code'): Qr {
+  if (new TextEncoder().encode(text).length > QR_MAX_BYTES) throw new HopPayError('too_long', 'more than a QR code holds', null);
   qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
   const qr = qrcode(0, 'M');
   qr.addData(text);
