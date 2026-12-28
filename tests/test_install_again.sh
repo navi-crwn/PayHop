@@ -66,6 +66,35 @@ installed; printf 'services:\n    ports:\n      - "127.0.0.1:18951:8080"\n    vo
 sed -i.bak -e 's#^PAYHOP_ADDR=.*#PAYHOP_ADDR=:8080#' -e 's#^PAYHOP_DB=.*#PAYHOP_DB=/data/payhop.db#' "$tmp/app/.env"; stub docker :; again
 check "docker: stays docker, on its port and with its folder" "$([ "$rc" = 0 ] && has PAYHOP_ADDR=:8080 && grep -q '127.0.0.1:18951:8080' "$tmp/app/compose.local.yml" && is grep -q "$tmp/store:/data" "$tmp/app/compose.local.yml" || echo 0)"
 
+# another way to run: the same database and port
+installed; echo rows >"$tmp/store/payhop.db"; stub docker 'echo "$*" >>"'"$tmp"'/docker"'; again --run docker
+check "from start.sh to docker: the same port and data folder" "$([ "$rc" = 0 ] && has PAYHOP_ADDR=:8080 && has PAYHOP_DB=/data/payhop.db && has PAYHOP_PROFILE_KEY=a2V5 && grep -q '127.0.0.1:18931:8080' "$tmp/app/compose.local.yml" && is grep -q "$tmp/store:/data" "$tmp/app/compose.local.yml" || echo 0)"
+again --run foreground
+check "and back: the container is stopped, the same port and database" "$([ "$rc" = 0 ] && has PAYHOP_ADDR=127.0.0.1:18931 && has "PAYHOP_DB=$tmp/store/payhop.db" && [ ! -e "$tmp/app/compose.local.yml" ] && is grep -q 'compose.local.yml down' "$tmp/docker" || echo 0)"
+again --run systemd; again
+check "systemd: stays systemd" "$([ "$rc" = 0 ] && has PAYHOP_ADDR=127.0.0.1:18931 && is grep -q 'Run  *systemd' "$tmp/log" || echo 0)"
+
+# .env written anew on request ("Keep it?" no): still the same database, whatever its name
+installed; mv "$tmp/store/payhop.db" "$tmp/store/shop.db" 2>/dev/null || echo rows >"$tmp/store/shop.db"; sed -i.bak "s#^PAYHOP_DB=.*#PAYHOP_DB=$tmp/store/shop.db#" "$tmp/app/.env"
+sed 's/confirm ".env already exists. Keep it?" y/false/' "$tmp/app/install.sh" >"$tmp/new" && mv "$tmp/new" "$tmp/app/install.sh"; again
+check "a new .env on request: the same database and key" "$([ "$rc" = 0 ] && ls "$tmp"/app/.env.backup-* >/dev/null && has "PAYHOP_DB=$tmp/store/shop.db" && is has PAYHOP_PROFILE_KEY=a2V5 || echo 0)"
+
+# never an empty database next to the one that is there
+for way in foreground docker; do
+  installed; echo rows >"$tmp/store/payhop.db"; stub docker :; again --run "$way"; cp "$tmp/app/.env" "$tmp/before"; again --data "$tmp/empty"
+  check "$way, --data names a folder without the database: stops, changes nothing" "$([ "$rc" != 0 ] && [ ! -e "$tmp/empty" ] && cmp -s "$tmp/before" "$tmp/app/.env" && is grep -q "$tmp/store/payhop.db" "$tmp/log" || echo 0)"
+  mkdir "$tmp/empty"; cp "$tmp/store/payhop.db" "$tmp/empty/"; again --data "$tmp/empty"
+  check "$way, --data names the folder the database was copied to: goes on with it" "$([ "$rc" = 0 ] && { has "PAYHOP_DB=$tmp/empty/payhop.db" || grep -q "$tmp/empty:/data" "$tmp/app/compose.local.yml"; } && echo 1 || echo 0)"
+  rm -r "$tmp/empty"
+done
+installed; sed -i.bak -e 's#^PAYHOP_ADDR=.*#PAYHOP_ADDR=:8080#' -e 's#^PAYHOP_DB=.*#PAYHOP_DB=/data/payhop.db#' "$tmp/app/.env"; stub docker :
+printf '    ports:\n      - "127.0.0.1:18951:8080"\n    volumes:\n      - payhop-data:/data\n' >"$tmp/app/compose.local.yml"; cp "$tmp/app/compose.local.yml" "$tmp/before"; again
+check "docker with a volume of your own: stops instead of guessing a folder" "$([ "$rc" != 0 ] && cmp -s "$tmp/before" "$tmp/app/compose.local.yml" && is grep -q -- '--data DIR' "$tmp/log" || echo 0)"
+again --data "$tmp/empty"
+check "the same, --data names a folder without the database: stops, changes nothing" "$([ "$rc" != 0 ] && [ ! -e "$tmp/empty" ] && is cmp -s "$tmp/before" "$tmp/app/compose.local.yml" || echo 0)"
+installed; sed -i.bak "s#^PAYHOP_DB=.*#PAYHOP_DB=$tmp/disk/payhop.db#" "$tmp/app/.env"; again
+check "the disk with the database is not connected: stops, makes no folder" "$([ "$rc" != 0 ] && [ ! -e "$tmp/disk" ] && is grep -q "$tmp/disk/payhop.db" "$tmp/log" || echo 0)"
+
 gone() { (cd "$tmp/app" && PATH="$tmp/bin:$PATH" PHP_BIN=php bash ./uninstall.sh --yes "$@" </dev/null) >"$tmp/log" 2>&1 || true; }
 stub_docker() { stub docker :; cp "$root/uninstall.sh" "$tmp/app/"; echo rows >"$tmp/store/payhop.db"; }
 first --run docker; stub_docker; gone

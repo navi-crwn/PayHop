@@ -76,13 +76,15 @@ check "docker, no PAYHOP_DB and a relative folder: copies that file" "$([ "$(cat
 join() {
   fresh; cp "$root/install.sh" "$tmp/w/app/"; printf '%s\n' "$1" >"$tmp/w/app/.env"
   printf '#!/bin/sh\necho go version go1.99.0 linux/amd64\n' >"$tmp/w/bin/go"; printf '#!/bin/sh\necho v24.0.0\n' >"$tmp/w/bin/node"; chmod +x "$tmp/w/bin/go" "$tmp/w/bin/node"
-  rc=0; (cd "$tmp/w/app" && PATH="$tmp/w/bin:$PATH" bash ./install.sh -y --dir "$tmp/w/app" --port 18874 --run none --hub existing --hub-url https://hub.example.test --hub-secret 0123456789012345678901234567890123456789 --no-star </dev/null) >"$tmp/log" 2>&1 || rc=$?
+  rc=0; (cd "$tmp/w/app" && PATH="$tmp/w/bin:$PATH" bash ./install.sh -y --dir "$tmp/w/app" --port 18874 --run none --hub existing --hub-url https://hub.example.test --hub-secret 0123456789012345678901234567890123456789 --no-star "${@:2}" </dev/null) >"$tmp/log" 2>&1 || rc=$?
 }
 joined() { grep -q '^PAYHOP_SSO_URL=' "$tmp/w/app/.env"; }
 join PAYHOP_DB=/data/payhop.db
-check "joining, docker path and no compose.local.yml: stops before anything" "$([ "$rc" != 0 ] && ! joined && is grep -q 'did not join' "$tmp/log" || echo 0)"
+check "joining, docker path and no compose.local.yml: stops before anything" "$([ "$rc" != 0 ] && ! joined && is grep -q '(/data/payhop.db.*--data DIR' "$tmp/log" || echo 0)"
+join PAYHOP_DB=/data/payhop.db --data "$tmp/w/data"
+check "joining, the same with --data: copies the database in that folder and goes on" "$(joined && is ls "$tmp"/w/app/backups/payhop-before-hub-*.db || echo 0)"
 join "PAYHOP_DB=$tmp/w/nowhere/payhop.db"
-check "joining, the folder cannot be reached: stops before anything" "$([ "$rc" != 0 ] && ! joined && is grep -q 'did not join' "$tmp/log" || echo 0)"
+check "joining, the folder cannot be reached: stops before anything" "$([ "$rc" != 0 ] && ! joined && [ ! -e "$tmp/w/nowhere" ] && is grep -q 'Nothing was changed' "$tmp/log" || echo 0)"
 join "PAYHOP_DB=$tmp/w/data/payhop.db"
 check "joining: the database is copied first" "$(joined && is ls "$tmp"/w/app/backups/payhop-before-hub-*.db || echo 0)"
 join "PAYHOP_DB=$tmp/w/app/payhop.db"

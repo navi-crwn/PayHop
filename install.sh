@@ -397,23 +397,32 @@ find_db() {
   esac
   case "$FOUND_DB" in /*) ;; *) FOUND_DB="$1/${FOUND_DB#./}" ;; esac
 }
+# Only a folder that can be looked into, and that is surely the right one, can show that there is no database yet.
+no_db_yet() { [ "$DB_UNSURE" = 0 ] && [ -d "$(dirname "$1")" ] && [ -x "$(dirname "$1")" ]; }
 # Run again over an install: what is there stays (port, database, hub, way to run) unless a flag says otherwise. A new
 # hub next to the old one would leave everybody without their account.
-OLD_PORT=''
+OLD_PORT=''; FOUND_DB=''; USE_DB=''; WAS_DOCKER=0
 if [ -f "$DIR/.env" ]; then
   if [ -f "$DIR/compose.local.yml" ]; then
+    WAS_DOCKER=1
     OLD_PORT="$(sed -n 's#.*"127\.0\.0\.1:\([0-9]*\):8080".*#\1#p' "$DIR/compose.local.yml" | head -1)"
     [ -n "$RUN" ] || RUN=docker
   else
     OLD_PORT="$(get_env "$DIR/.env" PAYHOP_ADDR)"; OLD_PORT="${OLD_PORT##*:}"
     if [ -z "$RUN" ] && [ -f "$DIR/deploy/generated/payhop.service" ]; then RUN=systemd; fi
     if [ "$(get_env "$DIR/.env" PAYHOP_ADDR)" = ":8080" ]; then   # ran in docker, and uninstall.sh took the compose file
+      WAS_DOCKER=1
       OLD_PORT="$(get_env "$DIR/.env" PAYHOP_BASE_URL | sed -n 's#^http://localhost:\([0-9]*\)$#\1#p')"
       [ -n "$RUN" ] || RUN=docker
     fi
   fi
   OLD_PORT="${OLD_PORT:-8105}"; [ -n "$PORT" ] || PORT="$OLD_PORT"
-  if [ -z "$DATA" ]; then find_db "$DIR"; if [ "$DB_UNSURE" = 0 ]; then DATA="$(dirname "$FOUND_DB")"; fi; fi
+  find_db "$DIR"
+  if [ "$DB_UNSURE" = 0 ] || [ -f "$FOUND_DB" ]; then [ -n "$DATA" ] || DATA="$(dirname "$FOUND_DB")"
+  elif [ -z "$DATA" ]; then   # a volume of your own, or the compose file is gone: a guess would start an empty database
+    if [ "$YES" = 1 ] || [ "$INTERACTIVE" = 0 ]; then die "PayHop is installed here, but its database ($FOUND_DB in the container) cannot be found from here. Say in which folder it is with --data DIR."; fi
+    warn "The database of this install ($FOUND_DB in the container) cannot be found from here. Give its folder below, or PayHop starts with an empty one."
+  fi
   OLD_HUB="$(get_env "$DIR/.env" PAYHOP_SSO_URL)"
   if [ -n "$OLD_HUB" ] && [ -z "$HUB$HUB_DIR$HUB_URL" ]; then
     HUB=existing; HUB_DIR="$(get_env "$DIR/.env" HOP_HUB_DIR)"
@@ -431,11 +440,24 @@ if [ -z "$URL" ] && [ -f "$DIR/.env" ]; then URL="$(get_env "$DIR/.env" PAYHOP_B
 ask URL "Public address of PayHop (https://... if it will be on the internet)?" "http://localhost:$PORT"
 URL="${URL%/}"
 ask DATA "Where should the database live (accounts, and what people choose to save)?" "$DIR/data"
+case "$DATA" in "~"*) DATA="$HOME${DATA#\~}" ;; /*) ;; *) DATA="$DIR/${DATA#./}" ;; esac
+# Never an empty database in place of the one that is there, or that should be there, without asking.
+if [ -n "$FOUND_DB" ]; then
+  USE_DB="$DATA/$(basename "$FOUND_DB")"
+  if [ ! -f "$USE_DB" ] && { [ -f "$FOUND_DB" ] || ! no_db_yet "$FOUND_DB"; }; then
+    if [ -f "$FOUND_DB" ]; then
+      warn "The database of this install is $FOUND_DB. There is none in $DATA, so PayHop would start with an empty one: no accounts, no saved methods."
+      USE_DB="$FOUND_DB"; hint="Leave out --data to keep the database, or stop PayHop and move it to $DATA first."
+    else
+      warn "The database of this install ($FOUND_DB) cannot be found from here, and there is none in $DATA, so PayHop would start with an empty one: no accounts, no saved methods."
+      USE_DB=''; hint="Say in which folder the database is with --data DIR. If it is on another disk, connect that first."
+    fi
+    confirm "Start with an empty database in $DATA?" n || die "Nothing was changed. $hint"
+  fi
+fi
 hub_questions
 hub_join_check   # an install that ran on its own: say what changes when it joins
-# Only a folder that can be looked into, and that is surely the right one, can show that there is no database yet.
-no_db_yet() { [ "$DB_UNSURE" = 0 ] && [ -d "$(dirname "$1")" ] && [ -x "$(dirname "$1")" ]; }
-JOIN_DB=""; if [ "$JOINING" = 1 ]; then find_db "$DIR"; JOIN_DB="$FOUND_DB"; fi
+JOIN_DB=""; if [ "$JOINING" = 1 ]; then JOIN_DB="$USE_DB"; fi   # copied before the app joins
 RUN_DEFAULT=foreground
 choose RUN "How will it run?" "$RUN_DEFAULT" foreground systemd docker none
 if [ "$RUN" = docker ] && [ "$HAVE_DOCKER" = 0 ]; then die "Docker is not available here. Choose foreground or systemd, or install Docker."; fi
@@ -484,8 +506,14 @@ fi
 if [ -f .env ] && [ "$DRY" = 0 ]; then
   if confirm ".env already exists. Keep it?" y; then KEEP_ENV=1; else cp .env ".env.backup-$(date +%Y%m%d%H%M%S)"; KEEP_ENV=0; ok "Old .env saved next to it"; fi
 else KEEP_ENV=0; fi
+DBNAME="$(basename "${FOUND_DB:-payhop.db}")"
 if [ "$KEEP_ENV" = 1 ]; then   # the hub has just been told this port and address
-  if [ "$RUN" != docker ] && [ "$OLD_PORT" != "$PORT" ]; then OLD_ADDR="$(get_env .env PAYHOP_ADDR)"; OLD_ADDR="${OLD_ADDR:-127.0.0.1:}"; set_env .env PAYHOP_ADDR "${OLD_ADDR%:*}:$PORT"; fi
+  if [ "$RUN" = docker ]; then set_env .env PAYHOP_ADDR ":8080"; set_env .env PAYHOP_DB "/data/$DBNAME"
+  else
+    OLD_ADDR="$(get_env .env PAYHOP_ADDR)"; OLD_ADDR="${OLD_ADDR:-127.0.0.1:}"
+    if [ "$WAS_DOCKER" = 1 ]; then OLD_ADDR=127.0.0.1:; fi   # :8080 is the port inside the container
+    set_env .env PAYHOP_ADDR "${OLD_ADDR%:*}:$PORT"; set_env .env PAYHOP_DB "$DATA/$DBNAME"
+  fi
   set_env .env PAYHOP_BASE_URL "$URL"
 fi
 if [ "$KEEP_ENV" = 0 ] && [ "$DRY" = 0 ]; then
@@ -493,7 +521,7 @@ if [ "$KEEP_ENV" = 0 ] && [ "$DRY" = 0 ]; then
   : >.env
   if [ "$RUN" = docker ]; then ADDRV=":8080"; DATAV="/data"; else ADDRV="127.0.0.1:$PORT"; DATAV="$DATA"; fi
   set_env .env PAYHOP_ADDR "$ADDRV"
-  set_env .env PAYHOP_DB "$DATAV/payhop.db"
+  set_env .env PAYHOP_DB "$DATAV/$DBNAME"
   set_env .env PAYHOP_BASE_URL "$URL"
   if [ -n "$OLD_KEY" ]; then set_env .env PAYHOP_PROFILE_KEY "$OLD_KEY"; fi
   chmod 600 .env
@@ -509,6 +537,10 @@ fi
 
 
 # --- 7. Run scripts ---------------------------------------------------------------------
+if [ "$DRY" = 0 ] && [ "$RUN" != docker ] && [ -f compose.local.yml ]; then   # it ran in docker until now, on the same port and database
+  if have docker; then docker compose -f compose.local.yml down >/dev/null 2>&1 && ok "Stopped the docker container" || warn "Could not stop the docker container; stop it yourself before you start PayHop"; fi
+  rm -f compose.local.yml
+fi
 if [ "$DRY" = 0 ]; then
   cat >start.sh <<START
 #!/usr/bin/env bash
