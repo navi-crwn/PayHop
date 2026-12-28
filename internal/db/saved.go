@@ -31,13 +31,20 @@ type Row struct {
 	CreatedAt int64
 }
 
+// newID is the SQL for the id of a new row: the time in milliseconds, or one more than the highest id when that is higher.
+// SQLite on its own gives the id of a deleted last row to the next one, and then a page that still shows the deleted row
+// would delete the new one in its place. Ids keep growing, so the order of the list is the order of saving.
+func newID(table string) string {
+	return `max((SELECT COALESCE(MAX(id), 0) + 1 FROM ` + table + `), CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER))`
+}
+
 // AddMethod stores a sealed method unless the account already has max of them. One statement, so two
 // requests at the same moment cannot both take the last place. request names the save ("" when the browser
 // gave it no name): the same one again stores nothing and returns the id of the row that is there.
 func (d *DB) AddMethod(userID int64, format string, data []byte, request string, max int) (int64, error) {
 	now := time.Now().Unix()
-	res, err := d.sql.Exec(`INSERT INTO methods (user_id, format, data, consent_at, created_at, request)
-		SELECT ?, ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM methods WHERE user_id = ?) < ?
+	res, err := d.sql.Exec(`INSERT INTO methods (id, user_id, format, data, consent_at, created_at, request)
+		SELECT `+newID("methods")+`, ?, ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM methods WHERE user_id = ?) < ?
 		ON CONFLICT (user_id, request) WHERE request <> '' DO NOTHING`,
 		userID, format, data, now, now, request, userID, max)
 	if err != nil {
@@ -94,7 +101,7 @@ func (d *DB) AddBill(userID int64, data []byte, request string, keep int) (int64
 		return 0, err
 	}
 	defer tx.Rollback()
-	res, err := tx.Exec(`INSERT INTO bills (user_id, data, created_at, request) VALUES (?, ?, ?, ?)
+	res, err := tx.Exec(`INSERT INTO bills (id, user_id, data, created_at, request) VALUES (`+newID("bills")+`, ?, ?, ?, ?)
 		ON CONFLICT (user_id, request) WHERE request <> '' DO NOTHING`, userID, data, time.Now().Unix(), request)
 	if err != nil {
 		return 0, err

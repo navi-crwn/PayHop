@@ -198,3 +198,37 @@ func TestTheDatabaseIsPrivate(t *testing.T) {
 	}
 	private("made by an earlier version", 0o640)
 }
+
+// A page that still shows a deleted row sends that row's id. It must never be the id of what was saved after it.
+func TestTheIdOfADeletedRowIsNeverUsedAgain(t *testing.T) {
+	d, err := Open(filepath.Join(t.TempDir(), "ids.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	u, err := d.UpsertUser("a", "", "", StatusActive, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	add := map[string]func() (int64, error){
+		"methods": func() (int64, error) { return d.AddMethod(u.ID, "paypal", []byte("x"), "", 20) },
+		"bills":   func() (int64, error) { return d.AddBill(u.ID, []byte("x"), "", 200) },
+	}
+	for table, save := range add {
+		var last int64
+		for i := 0; i < 5; i++ {
+			id, err := save()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if id <= last {
+				t.Fatalf("%s: a new row got id %d after %d was deleted", table, id, last)
+			}
+			last = id
+			if _, err := d.sql.Exec(`DELETE FROM `+table+` WHERE id = ?`, id); err != nil {
+				t.Fatal(err)
+			}
+			time.Sleep(2 * time.Millisecond)
+		}
+	}
+}
