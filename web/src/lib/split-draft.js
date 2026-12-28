@@ -75,7 +75,7 @@ export function loadDraft(store, { currencies, methods }) {
   const items = d.items.slice(0, MAX_ITEMS).map((i) => {
     const shares = Array.isArray(i?.shares) ? i.shares.filter((x) => known.has(x)) : [];
     return { id: id(i?.id), name: str(i?.name, 40).trim(), price: str(i?.price, 24), shares, ...(i?.orphan === true && !shares.length ? { orphan: true } : {}) };
-  }).filter((i) => i.id && i.name);
+  }).filter((i) => i.id && (i.name || i.price.trim())); // an item without a name still costs something
   if (!people.length && !items.length) return null;
   return {
     people,

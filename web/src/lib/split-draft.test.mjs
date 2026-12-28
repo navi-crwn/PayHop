@@ -62,7 +62,7 @@ test('a broken or tampered copy is checked field by field', () => {
   s.setItem(DRAFT_KEY, JSON.stringify({
     v: 1,
     people: [{ id: 'p1', name: 'Ana' }, { id: 'x<script>', name: 'Bad id' }, { id: 'p2', name: 'x'.repeat(500) }],
-    items: [{ id: 'i3', name: 'Soup', price: '1', shares: ['p1', 'p9'] }, { id: 'i4', name: '', price: '2' }, { id: 'i5', name: 'Gone', price: '3', shares: [], orphan: true }],
+    items: [{ id: 'i3', name: 'Soup', price: '1', shares: ['p1', 'p9'] }, { id: 'i4', name: '', price: '' }, { id: 'i4<b>', name: '', price: '2' }, { id: 'i5', name: 'Gone', price: '3', shares: [], orphan: true }],
     currency: 'XXX', payerId: 'p9', roundTo: '7', method: 'evil'
   }));
   const d = loadDraft(s, OPTS);
@@ -97,4 +97,11 @@ test('plain wording: no "extras" in a person line, and the tax-and-tip part only
   assert.ok(!/extras/i.test(en['split.items_amt']));
   assert.ok(!/Round others up to|Interface style/.test(en['split.round'] + en['ui.style']));
   assert.match(split, /p\.charges \? t\('split\.items_amt'/);
+});
+
+test('an item whose name was emptied keeps its price, so the total does not change after a reload', () => {
+  const s = mem();
+  setKeep(s, true);
+  saveDraft(s, { ...bill(), items: [{ id: 'i3', name: '', price: '12.50', shares: ['p2'] }, { id: 'i4', name: ' ', price: ' ', shares: [] }] });
+  assert.deepEqual(loadDraft(s, OPTS).items, [{ id: 'i3', name: '', price: '12.50', shares: ['p2'] }]);
 });
