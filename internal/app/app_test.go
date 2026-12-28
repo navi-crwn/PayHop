@@ -289,19 +289,28 @@ func TestSafeNextAndFamilyURL(t *testing.T) {
 		}
 	}
 	cases := []struct {
-		u, sso string
-		ok     bool
+		u, sso, own string
+		ok          bool
 	}{
-		{"https://hel.ink/", "https://hub.hel.ink", true},
-		{"https://note.hel.ink/auth/sso/logout", "https://hub.hel.ink", true},
-		{"http://hel.ink/", "https://hub.hel.ink", false},
-		{"https://hel.ink.evil.com/", "https://hub.hel.ink", false},
-		{"http://localhost:8097/logout/done", "http://localhost:8097", true},
-		{"http://localhost:8097/", "https://hub.hel.ink", false},
+		{"https://hel.ink/", "https://hub.hel.ink", "https://pay.hel.ink", true},
+		{"https://note.hel.ink/auth/sso/logout", "https://hub.hel.ink", "https://pay.hel.ink", true},
+		{"https://note.hel.ink/auth/sso/logout", "https://hel.ink", "https://pay.hel.ink", true},
+		{"https://hel.ink/", "https://hub.hel.ink", "", true},
+		{"https://note.example.com/", "https://hub.example.com", "https://pay.other.example.net", true}, // PayHop on another domain
+		{"http://hel.ink/", "https://hub.hel.ink", "https://pay.hel.ink", false},
+		{"https://hel.ink.evil.com/", "https://hub.hel.ink", "https://pay.hel.ink", false},
+		{"https://note.example.co.uk/", "https://hub.example.co.uk", "https://pay.example.co.uk", true},
+		{"https://evil.co.uk/", "https://hub.example.co.uk", "https://pay.example.co.uk", false},
+		{"https://evil.com.br/", "https://example.com.br", "https://pay.example.com.br", false},
+		{"http://localhost:8097/logout/done", "http://localhost:8097", "http://localhost:8105", true},
+		{"http://localhost:8097/", "https://hub.hel.ink", "https://pay.hel.ink", false},
+		{"http://192.168.1.5:8000/logout/done", "http://192.168.1.5:8000", "http://192.168.1.5:8105", true},
+		{"http://10.0.1.5/", "http://192.168.1.5:8000", "http://192.168.1.5:8105", false},
+		{"http://evil.example/", "http://192.168.1.5:8000", "http://192.168.1.5:8105", false},
 	}
 	for _, c := range cases {
-		if got := familyURL(c.u, c.sso); got != c.ok {
-			t.Errorf("familyURL(%q, %q) = %v", c.u, c.sso, got)
+		if got := familyURL(c.u, c.sso, c.own); got != c.ok {
+			t.Errorf("familyURL(%q, %q, %q) = %v", c.u, c.sso, c.own, got)
 		}
 	}
 }

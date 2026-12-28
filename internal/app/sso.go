@@ -3,6 +3,7 @@ package app
 import (
 	"crypto/hmac"
 	"log"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -321,18 +322,18 @@ func (a *App) endSession(w http.ResponseWriter, r *http.Request) {
 
 // ssoLogout is this app's step in the hub's chained logout: end the session
 // here, then go on to ?next=, but only to an https address on the hub's own
-// domain (hub.hel.ink -> hel.ink and its subdomains), or to http on localhost
-// when the hub itself runs there (local testing).
+// domain (hub.hel.ink -> hel.ink and its subdomains). Plain http only when the
+// hub itself has no https (localhost, or a computer in the home network).
 func (a *App) ssoLogout(w http.ResponseWriter, r *http.Request) {
 	a.endSession(w, r)
 	next := "/"
-	if n := r.URL.Query().Get("next"); familyURL(n, a.cfg.SSOURL) {
+	if n := r.URL.Query().Get("next"); familyURL(n, a.cfg.SSOURL, a.cfg.BaseURL) {
 		next = n
 	}
 	http.Redirect(w, r, next, http.StatusSeeOther)
 }
 
-func familyURL(u, sso string) bool {
+func familyURL(u, sso, own string) bool {
 	if u == "" || sso == "" {
 		return false
 	}
@@ -342,18 +343,38 @@ func familyURL(u, sso string) bool {
 		return false
 	}
 	local := func(host string) bool { return host == "localhost" || host == "127.0.0.1" || host == "::1" }
-	if t.Scheme != "https" && !(t.Scheme == "http" && local(t.Hostname()) && local(h.Hostname())) {
+	if t.Scheme != "https" && !(t.Scheme == "http" && h.Scheme == "http") {
 		return false
 	}
 	base := h.Hostname()
 	if local(base) {
 		return local(t.Hostname())
 	}
-	if parts := strings.Split(base, "."); len(parts) > 2 {
+	if net.ParseIP(base) != nil { // a hub at a bare address in the home network: only that computer
+		return t.Hostname() == base
+	}
+	if o, err := url.Parse(own); err == nil && sharedDomain(base, o.Hostname()) != "" {
+		base = sharedDomain(base, o.Hostname())
+	} else if parts := strings.Split(base, "."); len(parts) > 2 {
 		base = strings.Join(parts[len(parts)-2:], ".")
 	}
 	host := t.Hostname()
 	return host == base || strings.HasSuffix(host, "."+base)
+}
+
+// sharedDomain is what two host names have in common at the end: example.co.uk for hub.example.co.uk and
+// pay.example.co.uk. Taking the last two parts of the hub alone would give co.uk, which is everybody's. Empty when it
+// is less than two parts.
+func sharedDomain(a, b string) string {
+	x, y := strings.Split(a, "."), strings.Split(b, ".")
+	n := 0
+	for n < len(x) && n < len(y) && x[len(x)-1-n] == y[len(y)-1-n] {
+		n++
+	}
+	if n < 2 {
+		return ""
+	}
+	return strings.Join(x[len(x)-n:], ".")
 }
 
 func clip(s string, n int) string {
