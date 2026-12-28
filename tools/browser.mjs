@@ -868,6 +868,52 @@ try {
     check('kept bill of a guest: stays after somebody signed in and out', guest.length === 1 && guest[0].includes('Guest friend'), JSON.stringify(guest));
     await ctx.close();
   }
+  // ---- keyboard focus: every control shows a solid line of 3 : 1 or more against what is around it ----
+  {
+    const measure = () => {
+      const e = document.activeElement;
+      if (!e || e === document.body) return null;
+      const at = e.matches('input.vh') ? e.closest('.btn') : e, cs = getComputedStyle(at);
+      const cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+      const rgba = (c) => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = c; cv.fillRect(0, 0, 1, 1); return [...cv.getImageData(0, 0, 1, 1).data]; };
+      const lum = (c) => c.slice(0, 3).map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+      const inside = parseFloat(cs.outlineOffset) < 0; // drawn on the control itself, else on what is behind it
+      let b = inside ? at : at.parentElement, bg = null;
+      for (; b && !bg; b = b.parentElement) { const c = rgba(getComputedStyle(b).backgroundColor); if (c[3] > 250) bg = c; }
+      const line = rgba(cs.outlineColor), [x, y] = [lum(line), lum(bg ?? rgba(getComputedStyle(document.body).backgroundColor))].sort((p, q) => q - p);
+      const r = at.getBoundingClientRect();
+      return { who: at.tagName + '#' + at.id + '.' + String(at.className).slice(0, 30) + ' ' + (at.textContent || '').trim().slice(0, 20), ok: cs.outlineStyle === 'solid' && parseFloat(cs.outlineWidth) >= 2 && line[3] > 250 && r.width > 1, ratio: Math.round(((x + 0.05) / (y + 0.05)) * 100) / 100 };
+    };
+    let n = 0, low = 99;
+    const bad = new Set();
+    for (const scheme of ['light', 'dark']) for (const [member, palette, path] of [[false, 'classic', '/'], [false, 'classic', '/generate'], [false, 'classic', '/split'], [false, 'classic', '/changelog'], ...['classic', 'mist', 'sand'].flatMap((c) => [[true, c, '/dashboard'], [true, c, '/generate'], [true, c, '/split']])]) {
+      const { ctx, page } = await open({ width: 1280, scheme, path, member, cookies: [{ name: 'hop_palette', value: palette }] });
+      if (path === '/split') await page.click('#exampleBtn');
+      if (path === '/generate') await page.click('[data-fmt=qris]');
+      await page.evaluate(() => { document.activeElement?.blur(); scrollTo(0, 0); });
+      const first = new Set();
+      for (let i = 0; i < 110; i++) {
+        await page.keyboard.press('Tab');
+        const m = await page.evaluate(measure);
+        if (!m) break;
+        first.add(m.who); n++; low = Math.min(low, m.ratio);
+        if (!m.ok || m.ratio < 3) bad.add(`${scheme} ${palette} ${path} ${m.who} ${m.ratio}`);
+      }
+      if (path === '/dashboard') { // the menus and the dialog
+        for (const [btn, key] of [['#acct', 'ArrowDown'], ['#langBtn', 'ArrowDown']]) if (await page.locator(btn).count()) { await page.focus(btn); await page.keyboard.press('Enter'); await page.keyboard.press(key); await page.keyboard.press('Tab'); const m = await page.evaluate(measure); if (m && (!m.ok || m.ratio < 3)) bad.add(`${scheme} ${palette} menu ${m.who} ${m.ratio}`); await page.keyboard.press('Escape'); }
+        await page.focus('#methods .srows li button'); await page.keyboard.press('Enter'); await page.waitForSelector('dialog[open]');
+        for (let i = 0; i < 2; i++) { const m = await page.evaluate(measure); if (!m || !m.ok || m.ratio < 3) bad.add(`${scheme} ${palette} dialog ${JSON.stringify(m)}`); await page.keyboard.press('Tab'); }
+      }
+      await ctx.close();
+    }
+    check(`focus: ${n} stops on 13 pages in light and dark, every line solid and at least 3 : 1`, n > 500 && bad.size === 0, `lowest ${low}; ${[...bad].slice(0, 6).join(' | ')} (${bad.size})`);
+    const { ctx, page } = await open({ width: 1280, path: '/generate', member: false });
+    await page.emulateMedia({ forcedColors: 'active' });
+    const gone = [];
+    for (let i = 0; i < 25; i++) { await page.keyboard.press('Tab'); const m = await page.evaluate(() => { const e = document.activeElement, c = getComputedStyle(e); return { who: e.tagName + '#' + e.id, ok: c.outlineStyle === 'solid' && parseFloat(c.outlineWidth) >= 2 }; }); if (!m.ok) gone.push(m.who); }
+    check('focus: visible in the forced colours of the system too', gone.length === 0, gone.join());
+    await ctx.close();
+  }
   // ---- a removed row takes its button along: the keyboard goes on at the next one, never at the top of the page ----
   {
     const { ctx, page } = await open({ width: 390 });
