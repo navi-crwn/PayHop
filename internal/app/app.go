@@ -12,8 +12,10 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"io"
 	"io/fs"
 	"log"
+	"mime"
 	"net/http"
 	"path"
 	"strings"
@@ -52,6 +54,7 @@ type App struct {
 	ann     *annCache   // the family announcement from the hub (announce.go)
 	famReg  famRegCache // the apps of this installation's own hub (family.go)
 	writes  *writeLimit // changes to saved data per account (writelimit.go)
+	packed  packed      // the app's files, compressed (gzip.go)
 }
 
 // New builds the handler. static is the built browser app (web/dist).
@@ -186,6 +189,22 @@ func (a *App) serveStatic(w http.ResponseWriter, r *http.Request) {
 	if name == "robots.txt" {
 		http.ServeContent(w, r, name, st.ModTime(), bytes.NewReader(a.robots))
 		return
+	}
+	if textFile(name) {
+		h.Add("Vary", "Accept-Encoding")
+		if ct := mime.TypeByExtension(path.Ext(name)); h.Get("Content-Type") == "" && ct != "" {
+			h.Set("Content-Type", ct)
+		}
+		if h.Get("Content-Type") != "" && r.Header.Get("Range") == "" && takesGzip(r) {
+			if body := a.packed.get(name, st.ModTime(), st.Size(), f); body != nil {
+				writePacked(w, body)
+				return
+			}
+			if _, err := f.(readSeeker).Seek(0, io.SeekStart); err != nil {
+				http.Error(w, "not found", http.StatusNotFound)
+				return
+			}
+		}
 	}
 	http.ServeContent(w, r, name, st.ModTime(), f.(readSeeker))
 }
