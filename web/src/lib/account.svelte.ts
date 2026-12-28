@@ -58,12 +58,18 @@ function takeSignOut(): boolean {
 }
 
 /** GET /api/v1/me: the answer, 'none' where there is no PayHop server behind the page, null when nothing answers. */
-async function askWho(ms: number): Promise<Record<string, any> | 'none' | null> {
+async function askWho(ms: number, again = false): Promise<Record<string, any> | 'none' | null> {
   try {
     const res = await fetch('/api/v1/me', { headers: { accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(ms) });
     if (res.status >= 500 || res.status === 429) return null;
     if (!res.ok || !(res.headers.get('content-type') ?? '').includes('application/json')) return 'none';
     const me = await res.json();
+    // Another tab may just have got a new session for the same person, which removes the old one: ask once more with the
+    // cookie of now, before anything that is kept goes away.
+    if (me.signed_out === true && !again) {
+      await new Promise((done) => setTimeout(done, 1500));
+      return askWho(ms, true);
+    }
     if (me.signed_out === true) dropAccount(browserStore()); // signed out at the hub, or the account was blocked
     else if (me.sso === true && me.stale !== true) settleAccount(browserStore(), me.signed_in === true ? String(me.mark ?? '') : '');
     return me;
