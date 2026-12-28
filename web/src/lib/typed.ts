@@ -17,6 +17,7 @@ export interface Typed {
     mvals: Record<string, Record<string, string>>;
     restored: boolean;
     example: string;
+    own: boolean | null;
   } | null;
 }
 

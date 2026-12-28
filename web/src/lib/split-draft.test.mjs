@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { KEEP_KEY, DRAFT_KEY, readKeep, setKeep, saveDraft, loadDraft, clearDraft, maxSeq } from './split-draft.js';
+import { KEEP_KEY, DRAFT_KEY, readKeep, setKeep, saveDraft, loadDraft, clearDraft, maxSeq, isAccountDraft, forgetAccountDraft } from './split-draft.js';
 
 const mem = () => {
   const m = new Map();
@@ -29,7 +29,7 @@ test('turned on, the bill survives a reload, and the payment details are never k
   assert.ok(saveDraft(s, { ...bill(), mvals: { epc: { iban: 'DE89370400440532013000' } } }));
   assert.ok(!s.m.get(DRAFT_KEY).includes('DE89'));
   const d = loadDraft(s, OPTS);
-  assert.deepEqual(d, { ...bill() });
+  assert.deepEqual(d, { ...bill(), own: false }); // a bill without a mark (an earlier version made it) counts as a guest's
   assert.equal(maxSeq(d), 4);
 });
 
@@ -115,4 +115,21 @@ test('a big bill comes back whole: nobody and nothing is left out after a reload
   const d = loadDraft(s, OPTS);
   assert.equal(d.people.length, 80);
   assert.equal(d.items.length, 300);
+});
+
+test('a bill made while signed in goes at sign-out, with the switch; the bill of a guest stays', () => {
+  const s = mem();
+  setKeep(s, true);
+  saveDraft(s, { ...bill(), own: true });
+  assert.equal(isAccountDraft(s), true);
+  assert.equal(loadDraft(s, OPTS).own, true);
+  forgetAccountDraft(s);
+  assert.equal(s.m.size, 0, 'nothing is left in the browser');
+  setKeep(s, true);
+  saveDraft(s, { ...bill(), own: false });
+  forgetAccountDraft(s);
+  assert.equal(loadDraft(s, OPTS).own, false);
+  assert.equal(loadDraft(s, OPTS).people.length, 2);
+  s.setItem(DRAFT_KEY, '{broken');
+  assert.doesNotThrow(() => forgetAccountDraft(s));
 });

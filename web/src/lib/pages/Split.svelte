@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { i18n } from '../i18n/index.svelte';
   import en from '../i18n/en.json';
   import { build, splitBill, parseAmount, formatMinor, exponent, formats, HopPayError } from '../pay';
@@ -13,7 +13,7 @@
   import { methodTitle, applyMethod } from '../saved-model.js';
   import { splitSummary } from '../split-share.js';
   import { isSample, sampleValues, dropSampleRest, livePayload, pngText } from '../sample.js';
-  import { readKeep, setKeep, saveDraft, loadDraft, clearDraft, maxSeq } from '../split-draft.js';
+  import { readKeep, setKeep, saveDraft, loadDraft, clearDraft, maxSeq, isAccountDraft } from '../split-draft.js';
   import Icon from '../Icon.svelte';
   import SigninAgain from '../SigninAgain.svelte';
 
@@ -80,9 +80,13 @@
   const store: Storage | typeof noStore = (() => { try { return localStorage; } catch { return noStore; } })();
   let keep = $state(readKeep(store));
   let restored = $state(was?.restored ?? false);
-  if (!was) {
+  // whose bill it is: null until the first thing is in it, then true when that person was signed in. A guest's bill
+  // stays a guest's after signing in.
+  let own: boolean | null = was?.own ?? null;
+  function restore() {
     const d = loadDraft(store, { currencies: CURRENCIES, methods: METHODS });
     if (d) {
+      own = d.own;
       seq = maxSeq(d);
       people = d.people;
       items = d.items;
@@ -95,12 +99,25 @@
       restored = true;
     }
   }
+  // a bill made with an account is shown only when it is known who is here: after a sign-out it is gone by then
+  // (loadAccount), and the next person never sees it
+  let waiting = $state(!was && isAccountDraft(store) && !account.ready);
+  if (!was && !untrack(() => waiting)) restore();
+  $effect(() => {
+    if (!waiting || !account.ready) return;
+    waiting = false;
+    keep = readKeep(store); // switched off with the bill when nobody is signed in any more
+    if (!untrack(() => people.length || items.length)) restore();
+  });
   // the example bill is never kept; once the person changes anything in it, it is their bill (the sample payment
   // details are never part of what is kept)
   let example = was?.example ?? '';
   $effect(() => {
     const bill = { people, items, tax, tip, currency, payerId, roundTo, method };
-    if (keep && JSON.stringify(bill) !== example) saveDraft(store, bill);
+    if (!account.ready || waiting) return;
+    if (!people.length && !items.length) own = null;
+    else own ??= account.signedIn;
+    if (keep && JSON.stringify(bill) !== example) saveDraft(store, { ...bill, own });
   });
   function toggleKeep(e: Event) {
     keep = (e.currentTarget as HTMLInputElement).checked;
@@ -160,7 +177,7 @@
       const rest = q.toString();
       history.replaceState(null, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
     }
-    return () => (typed.split = $state.snapshot({ seq, people, items, tax, tip, currency, payerId, roundTo, method, mvals, restored, example }));
+    return () => (typed.split = $state.snapshot({ seq, people, items, tax, tip, currency, payerId, roundTo, method, mvals, restored, example, own }));
   });
 
   const exp = $derived(exponent(currency));

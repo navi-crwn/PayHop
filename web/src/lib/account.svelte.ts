@@ -5,6 +5,8 @@
    answer with the HTML shell instead, which is read as "sign-in not set up" and
    hides the control, so the standalone build keeps working unchanged. */
 
+import { forgetAccountDraft } from './split-draft.js';
+
 export interface Account {
   ready: boolean;
   sso: boolean;
@@ -40,6 +42,9 @@ export async function loadAccount(onlyIfSignedIn = false): Promise<boolean> {
     if (!res.ok || !(res.headers.get('content-type') ?? '').includes('application/json')) return false;
     const me = await res.json();
     if (onlyIfSignedIn && me.signed_in !== true) return false;
+    if (me.sso === true && me.signed_in !== true) {
+      try { forgetAccountDraft(localStorage); } catch { /* blocked: nothing was kept */ }
+    }
     account.sso = me.sso === true;
     account.signedIn = me.signed_in === true;
     account.stale = me.stale === true;
@@ -61,13 +66,13 @@ export async function loadAccount(onlyIfSignedIn = false): Promise<boolean> {
 /** The browser's Back button can bring a page back as it was, with the name, the saved methods and the history of
  *  somebody who has signed out since. So the page stays out of sight until the server says that this person is still
  *  signed in, and is loaded again when not. Without an answer it is shown: a lost connection is not a sign-out. */
-export async function recheckAfterBack(): Promise<void> {
+export async function recheckAfterBack(hide = true): Promise<void> {
   if (!account.signedIn) {
     await loadAccount();
     return;
   }
   const page = document.documentElement;
-  page.style.visibility = 'hidden';
+  if (hide) page.style.visibility = 'hidden';
   try {
     const res = await fetch('/api/v1/me', { headers: { accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(5000) });
     const me = await res.json();

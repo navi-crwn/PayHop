@@ -838,6 +838,36 @@ try {
     check('back after signing out: hidden at once, then the page of a guest', during === 'hidden' && !text.includes(ME.name) && !(await page.locator('#methods .srows li').count()), during + ' ' + text.slice(0, 80));
     await ctx.close();
   }
+  // ---- signing out: a kept bill made with the account goes, a guest's stays, and an open dashboard closes ----
+  {
+    const { ctx, page } = await open({ width: 1100, path: '/split' });
+    const fill = async (p, n) => { await p.waitForSelector('#newPerson'); await p.fill('#newPerson', n); await p.click('#addPerson'); await p.check('#keepDraft'); await p.waitForTimeout(150); };
+    const store = (p) => p.evaluate(() => localStorage.getItem('payhop-split-draft'));
+    await fill(page, 'Helena friend');
+    await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(400);
+    const back = await page.locator('.person').allTextContents();
+    check('kept bill, signed in: back after a reload', back.length === 1 && back[0].includes('Helena friend') && (await store(page)).includes('"own":true'), JSON.stringify(back));
+    const dash = await ctx.newPage(); // the dashboard in another tab
+    let me = ME, slow = 0;
+    for (const p of [page, dash]) { await p.route('**/api/v1/me', async (r) => { await new Promise((f) => setTimeout(f, slow)); return r.fulfill({ json: me }); }); await p.route('**/api/v1/saved', (r) => r.fulfill({ json: SAVED })); await p.route('**/api/v1/announcement', (r) => r.fulfill({ json: { item: null } })); }
+    await dash.goto(BASE + '/dashboard'); await dash.waitForSelector('#methods .srows li');
+    me = GUEST; slow = 600;
+    await page.goto(BASE + '/split'); await page.waitForSelector('#newPerson');
+    const early = await page.locator('.person').count();
+    await page.waitForTimeout(900);
+    check('kept bill, signed out: never shown to the next person, and gone from the browser', early === 0 && (await page.locator('.person').count()) === 0 && (await store(page)) === null && !(await page.evaluate(() => localStorage.getItem('payhop-split-keep'))), JSON.stringify({ early, left: await store(page) }));
+    slow = 0;
+    await dash.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await dash.waitForFunction(() => !document.querySelector('#methods .srows li'), null, { timeout: 5000 }).catch(() => {});
+    await dash.waitForTimeout(300);
+    check('dashboard in another tab: back in it after signing out, the account is gone', !(await dash.locator('#methods .srows li').count()) && !(await dash.evaluate(() => document.body.innerText)).includes(ME.name));
+    await fill(page, 'Guest friend');
+    me = ME; await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(400); // signs in, then out again
+    me = GUEST; await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(400);
+    const guest = await page.locator('.person').allTextContents();
+    check('kept bill of a guest: stays after somebody signed in and out', guest.length === 1 && guest[0].includes('Guest friend'), JSON.stringify(guest));
+    await ctx.close();
+  }
   // ---- a removed row takes its button along: the keyboard goes on at the next one, never at the top of the page ----
   {
     const { ctx, page } = await open({ width: 390 });
