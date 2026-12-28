@@ -568,3 +568,23 @@ func TestQRISMethodCanBeSaved(t *testing.T) {
 		t.Fatalf("save qris: %d %v", code, out)
 	}
 }
+
+// The form takes 60 characters for a method's name, in any alphabet, and a bill with a long note in one of them fits.
+func TestLongNamesInEveryAlphabetAreSaved(t *testing.T) {
+	_, srv, _ := newSavedApp(t)
+	c := noRedirect()
+	signIn(t, c, srv.URL, "1", "Ana", "ln-1", "")
+	for _, ch := range []string{"a", "Я", "漢"} {
+		for n, want := range map[int]int{60: 201, 61: 400} {
+			m := epcMethod(true)
+			m["label"] = strings.Repeat(ch, n)
+			if code, out := call(t, c, "POST", srv.URL+"/api/v1/methods", m); code != want {
+				t.Errorf("%d x %s: %d %v", n, ch, code, out)
+			}
+		}
+	}
+	link := "solana:So11111111111111111111111111111111111111112?label=" + strings.Repeat("%E6%BC%A2", 80) + "&message=" + strings.Repeat("%E6%BC%A2", 140)
+	if code, out := call(t, c, "POST", srv.URL+"/api/v1/bills", map[string]any{"format": "solana", "payload": link, "consent": true}); code != 201 {
+		t.Errorf("a long link: %d %v", code, out)
+	}
+}

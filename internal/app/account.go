@@ -25,9 +25,9 @@ const (
 
 	maxBody       = 16 << 10
 	maxFields     = 12
-	maxFieldBytes = 512 // the longest value is a QRIS text, which EMVCo caps at 512 characters
-	maxLabel      = 60
-	maxPayload    = 2048
+	maxFieldBytes = 512  // the longest value is a QRIS text, which EMVCo caps at 512 characters
+	maxLabel      = 60   // characters, as the field in the form counts them
+	maxPayload    = 4096 // a link with a long name and note in Chinese or Russian: 9 bytes for each character
 	maxNote       = 200
 )
 
@@ -201,7 +201,7 @@ func (a *App) methodAdd(w http.ResponseWriter, r *http.Request) {
 		apiErr(w, http.StatusBadRequest, "consent_required")
 		return
 	}
-	if !payFormats[in.Format] || len(in.Values) == 0 || len(in.Values) > maxFields || tooLong(in.Label, maxLabel) {
+	if !payFormats[in.Format] || len(in.Values) == 0 || len(in.Values) > maxFields || !utf8.ValidString(in.Label) || utf8.RuneCountInString(in.Label) > maxLabel {
 		apiErr(w, http.StatusBadRequest, "bad_request")
 		return
 	}
