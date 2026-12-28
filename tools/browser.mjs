@@ -754,6 +754,32 @@ try {
     check(`split ${width}: a tax or a total that is too large says so`, /highlighted/.test(tax) && /too large/.test(sum), JSON.stringify({ tax, sum }));
     await ctx.close();
   }
+  // ---- a removed row takes its button along: the keyboard goes on at the next one, never at the top of the page ----
+  {
+    const { ctx, page } = await open({ width: 390 });
+    const name = await page.evaluate(() => { const a = document.querySelector('.shell-top a.btn--primary'); return a.getAttribute('aria-label') || (a.offsetParent && [...a.querySelectorAll('span')].filter((s) => s.offsetParent).map((s) => s.textContent).join('')); });
+    check('phone: the Payment QR button in the bar has a name', name === 'Payment QR', String(name));
+    let methods = [1, 2, 3].map((id) => ({ id, format: 'paypal', label: 'M' + id, values: { user: 'm' + id }, created_at: 1760000000, consent_at: 1 }));
+    await page.route('**/api/v1/saved', (r) => r.fulfill({ json: { ...SAVED, methods, methods_total: methods.length } }));
+    await page.route('**/api/v1/methods/*', (r) => { methods = methods.filter((m) => m.id !== Number(r.request().url().split('/').pop())); return r.fulfill({ json: { ok: true } }); });
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForSelector('#methods .srows li');
+    const at = () => page.evaluate(() => document.activeElement?.getAttribute('aria-label') || document.activeElement?.id || document.activeElement?.tagName);
+    const del = async (n) => { await page.locator('#methods .srows li').nth(n).locator('button').focus(); await page.keyboard.press('Enter'); await page.waitForSelector('dialog[open] #confirmDelete'); await page.focus('#confirmDelete'); await page.keyboard.press('Enter'); await page.waitForSelector('dialog[open]', { state: 'detached' }); await page.waitForTimeout(150); return at(); };
+    const seen = [await del(1), await del(1), await del(0)];
+    check('dashboard: after deleting, the focus is on the next row, then the last one, then the tab', JSON.stringify(seen) === JSON.stringify(['Delete: M3', 'Delete: M1', 'tab-methods']), JSON.stringify(seen));
+    await ctx.close();
+  }
+  {
+    const { ctx, page } = await open({ width: 1100, path: '/split', member: false });
+    for (const n of ['A', 'B', 'C']) { await page.fill('#newPerson', n); await page.click('#addPerson'); }
+    for (const n of ['x', 'y']) { await page.fill('#newItem', n); await page.fill('#newPrice', '1'); await page.click('#addItem'); }
+    const at = () => page.evaluate(() => document.activeElement?.getAttribute('aria-label') || document.activeElement?.id || document.activeElement?.tagName);
+    const press = async (sel) => { await page.focus(sel); await page.keyboard.press('Enter'); await page.waitForTimeout(100); return at(); };
+    const seen = [await press('.person:nth-child(2) button'), await press('.person:nth-child(2) button'), await press('.items .del button'), await press('.items .del button')];
+    check('split: after removing a person or an item, the focus stays in that list', JSON.stringify(seen) === JSON.stringify(['Remove C', 'addPerson', 'Remove y', 'addItem']), JSON.stringify(seen));
+    await ctx.close();
+  }
   // ---- split a bill on a phone: long names and amounts stay inside the card, a price can be read whole ----
   for (const width of [360, 390, 768, 1280]) for (const lang of LANGS) {
     const { ctx, page } = await open({ width, lang, path: '/split', member: false });

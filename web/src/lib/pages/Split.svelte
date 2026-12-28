@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { i18n } from '../i18n/index.svelte';
   import en from '../i18n/en.json';
   import { build, splitBill, parseAmount, formatMinor, exponent, formats, HopPayError } from '../pay';
@@ -238,8 +238,15 @@
     if (!payerId) payerId = id;
     newPerson = '';
   }
+  // the pressed button is gone with its row: go on at the next one of the list, or at the button that adds one
+  async function focusAfter(list: string, at: number, add: string) {
+    await tick();
+    const left = document.querySelectorAll<HTMLElement>(list);
+    (left[Math.min(at, left.length - 1)] ?? document.getElementById(add))?.focus();
+  }
   function removePerson(p: Person) {
     if (people.length < 2) return;
+    void focusAfter('.person button', people.findIndex((x) => x.id === p.id), 'addPerson');
     people = people.filter((x) => x.id !== p.id);
     for (const it of items) {
       if (!it.shares.includes(p.id)) continue;
@@ -247,6 +254,10 @@
       if (!it.shares.length) it.orphan = true;
     }
     if (payerId === p.id) payerId = people[0].id;
+  }
+  function removeItem(it: Item) {
+    void focusAfter('.items .del button', items.findIndex((x) => x.id === it.id), 'addItem');
+    items = items.filter((x) => x.id !== it.id);
   }
   function addItem() {
     const name = newItem.trim();
@@ -402,7 +413,7 @@
         <h2>{t('split.items')}</h2>
         {#if items.length}
           <table class="items">
-            <thead><tr><th>{t('split.item')}</th><th class="p">{t('split.price')}</th><th>{t('split.shared_by')}</th><th class="del"></th></tr></thead>
+            <thead><tr><th>{t('split.item')}</th><th class="p">{t('split.price')}</th><th>{t('split.shared_by')}</th><td class="del"></td></tr></thead>
             <tbody>
               {#each items as it, idx (it.id)}
                 <tr>
@@ -416,7 +427,7 @@
                       {/each}
                     </div>
                   </td>
-                  <td class="del"><button type="button" class="btn btn--sm btn--ghost btn--icon" style="width:28px;height:28px" aria-label={t('split.remove', { name: it.name })} onclick={() => (items = items.filter((x) => x.id !== it.id))}>&times;</button></td>
+                  <td class="del"><button type="button" class="btn btn--sm btn--ghost btn--icon" style="width:28px;height:28px" aria-label={t('split.remove', { name: it.name })} onclick={() => removeItem(it)}>&times;</button></td>
                 </tr>
               {/each}
             </tbody>

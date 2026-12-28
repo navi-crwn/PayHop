@@ -64,10 +64,17 @@
     if (!target || busy) return;
     busy = true;
     const tg = target;
+    const list = tg.kind === 'bill' ? saved.bills : saved.methods;
+    const at = list.findIndex((x) => x.id === tg.id);
     const r = tg.kind === 'all' ? await deleteEverything() : tg.kind === 'method' ? await deleteMethod(tg.id!) : await deleteBill(tg.id!);
     busy = false;
     err = failure(r, 'dash.err_delete');
     close();
+    // the row went, and its button with it: go on at the next row, or at the tab when nothing is left
+    await tick();
+    if (!r.ok || document.activeElement !== document.body) return;
+    const rows = tg.kind === 'all' ? [] : [...document.querySelectorAll<HTMLElement>((tg.kind === 'bill' ? '#history' : '#methods') + ' .srows li > button')];
+    (rows[Math.min(at, rows.length - 1)] ?? document.getElementById('tab-' + tab))?.focus();
   }
 </script>
 
@@ -107,7 +114,7 @@
                 <span class="s-sub"><span class="chip chip--brand">{fmtName(m.format)}</span>{#if m.label}<span class="mono">{maskId(m.values[(ID_KEY as Record<string, string>)[m.format]])}</span>{/if}<span>{t('dash.saved_on', { date: date(m.created_at) })}</span></span>
                 {#if doubtful.has(m.id)}<span class="hint doubt">{t('dash.check_name', { name: doubtful.get(m.id)! })}</span>{/if}
               </div>
-              <button class="btn btn--sm btn--outline" type="button" onclick={() => ask({ kind: 'method', id: m.id, name: methodTitle(m) })}>{t('dash.delete')}</button>
+              <button class="btn btn--sm btn--outline" type="button" aria-label={`${t('dash.delete')}: ${methodTitle(m)}`} onclick={() => ask({ kind: 'method', id: m.id, name: methodTitle(m) })}>{t('dash.delete')}</button>
             </li>
           {/each}
         </ul>
@@ -128,7 +135,7 @@
                 <b>{b.receiver || fmtName(b.format)}</b>
                 <span class="s-sub"><span class="chip chip--brand">{fmtName(b.format)}</span><span class="num">{b.amount ? `${b.amount} ${b.currency}` : t('gen.no_amount')}</span>{#if billAddress(b)}<span class="mono">{billAddress(b)}</span>{/if}<span>{t('dash.saved_on', { date: date(b.created_at) })}</span></span>
               </div>
-              <button class="btn btn--sm btn--outline" type="button" onclick={() => ask({ kind: 'bill', id: b.id, name: b.receiver || fmtName(b.format) })}>{t('dash.delete')}</button>
+              <button class="btn btn--sm btn--outline" type="button" aria-label={`${t('dash.delete')}: ${b.receiver || fmtName(b.format)}`} onclick={() => ask({ kind: 'bill', id: b.id, name: b.receiver || fmtName(b.format) })}>{t('dash.delete')}</button>
             </li>
           {/each}
         </ul>

@@ -313,7 +313,7 @@
         <button class="btn btn--sm btn--outline btn--icon shell-burger" type="button" style="width:32px" aria-label={t('side.menu')} aria-controls="shell-side" aria-expanded={sideOpen} onclick={() => (sideOpen = !sideOpen)}><Icon name={sideOpen ? 'x' : 'menu'} /></button>
         <p class="shell-title">{t(TITLE[path] ?? 'nav.dashboard')}</p>
         <span class="sp"></span>
-        <a class="btn btn--sm btn--primary" href="/generate"><Icon name="qr" /><span class="hide-sm">{t('nav.generate')}</span></a>
+        <a class="btn btn--sm btn--primary" href="/generate" aria-label={t('nav.generate')}><Icon name="qr" /><span class="hide-sm">{t('nav.generate')}</span></a>
         {@render tools()}
       </header>
     {:else}
