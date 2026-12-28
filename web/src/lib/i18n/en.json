@@ -218,7 +218,7 @@
   "nf.title": "This page does not exist",
   "nf.back": "Back to the start",
   "auth.err_cookies": "Your browser did not keep the sign-in cookie, so PayHop cannot sign you in. Allow cookies for this site and try again.",
-  "err.amount_separator": "Write the amount without a thousands separator: digits only, with one decimal point for currencies that have cents. For example 50000 or 12.50.",
+  "err.amount_separator": "Write the amount without a thousands separator and with at most two decimals, or none for currencies that have no cents. For example 50000 or 12.50.",
   "err.amount_no_decimals": "This currency has no decimals. Write whole units only, for example 50000.",
   "err.currency_unsupported": "This format does not support this currency.",
   "err.percent_format": "Use a number such as 11 or 7.5 (at most two decimals).",
@@ -336,5 +336,10 @@
   "split.sum_line": "- {name} pays {payer} {amount}",
   "split.sum_paid": "{payer} paid the bill.",
   "split.sum_qr": "To pay, scan your {scheme} code in the picture.",
-  "fmt.epc": "EU bank transfer (SEPA)"
+  "fmt.epc": "EU bank transfer (SEPA)",
+  "err.sol_decimals": "Solana takes at most 9 decimals. Remove the extra digits.",
+  "err.amount_too_small": "This amount is smaller than the currency's smallest unit.",
+  "saved.err_rate": "Too many changes in a short time. Wait {n} seconds, then try again.",
+  "saved.bills_full": "Your history is full at {n} bills. Saving another one removes the oldest.",
+  "dash.show_more": "Show more"
 }

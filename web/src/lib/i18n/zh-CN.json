@@ -218,7 +218,7 @@
   "nf.title": "此页面不存在",
   "nf.back": "返回首页",
   "auth.err_cookies": "你的浏览器没有保存登录 Cookie，PayHop 无法让你登录。请允许此网站使用 Cookie 后重试。",
-  "err.amount_separator": "金额请不要使用千位分隔符：只写数字，有小数单位的币种用一个小数点。例如 50000 或 12.50。",
+  "err.amount_separator": "金额请不要使用千位分隔符，最多写两位小数；没有小数单位的币种只写整数。例如 50000 或 12.50。",
   "err.amount_no_decimals": "该币种没有小数。请只写整数金额，例如 50000。",
   "err.currency_unsupported": "此格式不支持该币种。",
   "err.percent_format": "请输入类似 11 或 7.5 的数字（最多两位小数）。",
@@ -336,5 +336,10 @@
   "split.sum_line": "- {name} 付给 {payer} {amount}",
   "split.sum_paid": "{payer} 已付账单。",
   "split.sum_qr": "付款时，请扫描图片中你的 {scheme} 码。",
-  "fmt.epc": "欧盟银行转账（SEPA）"
+  "fmt.epc": "欧盟银行转账（SEPA）",
+  "err.sol_decimals": "Solana 金额最多 9 位小数。请删除多余的数字。",
+  "err.amount_too_small": "这个金额小于该币种的最小单位。",
+  "saved.err_rate": "短时间内更改次数过多。请等待 {n} 秒后再试。",
+  "saved.bills_full": "历史记录已满（{n} 张账单）。再保存一张会删除最早的一张。",
+  "dash.show_more": "显示更多"
 }

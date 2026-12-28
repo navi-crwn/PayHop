@@ -218,7 +218,7 @@
   "nf.title": "Halaman ini tidak ada",
   "nf.back": "Kembali ke awal",
   "auth.err_cookies": "Browser Anda tidak menyimpan cookie masuk, sehingga PayHop tidak bisa memasukkan Anda. Izinkan cookie untuk situs ini lalu coba lagi.",
-  "err.amount_separator": "Tulis jumlah tanpa pemisah ribuan: hanya angka, dengan satu titik desimal untuk mata uang yang punya sen. Misalnya 50000 atau 12.50.",
+  "err.amount_separator": "Tulis jumlah tanpa pemisah ribuan dan paling banyak dua angka desimal, atau tanpa desimal untuk mata uang yang tidak punya sen. Misalnya 50000 atau 12.50.",
   "err.amount_no_decimals": "Mata uang ini tidak punya desimal. Tulis satuan utuh saja, misalnya 50000.",
   "err.currency_unsupported": "Format ini tidak mendukung mata uang ini.",
   "err.percent_format": "Pakai angka seperti 11 atau 7.5 (maksimal dua desimal).",
@@ -336,5 +336,10 @@
   "split.sum_line": "- {name} membayar {amount} ke {payer}",
   "split.sum_paid": "{payer} sudah membayar tagihannya.",
   "split.sum_qr": "Untuk membayar, pindai kode {scheme} Anda di gambar.",
-  "fmt.epc": "Transfer bank Eropa (SEPA)"
+  "fmt.epc": "Transfer bank Eropa (SEPA)",
+  "err.sol_decimals": "Solana menerima paling banyak 9 angka di belakang koma. Hapus angka yang berlebih.",
+  "err.amount_too_small": "Jumlah ini lebih kecil dari satuan terkecil mata uangnya.",
+  "saved.err_rate": "Terlalu banyak perubahan dalam waktu singkat. Tunggu {n} detik, lalu coba lagi.",
+  "saved.bills_full": "Riwayat Anda sudah penuh ({n} tagihan). Kalau Anda menyimpan satu lagi, tagihan yang paling lama akan dihapus.",
+  "dash.show_more": "Tampilkan lagi"
 }

@@ -218,7 +218,7 @@
   "nf.title": "Esta página não existe",
   "nf.back": "Voltar ao início",
   "auth.err_cookies": "Seu navegador não manteve o cookie de login, então o PayHop não consegue entrar. Permita cookies para este site e tente de novo.",
-  "err.amount_separator": "Escreva o valor sem separador de milhares: só dígitos, com um ponto decimal para moedas que têm centavos. Por exemplo 50000 ou 12.50.",
+  "err.amount_separator": "Escreva o valor sem separador de milhares e com no máximo duas casas decimais, ou nenhuma para moedas sem centavos. Por exemplo 50000 ou 12.50.",
   "err.amount_no_decimals": "Esta moeda não tem casas decimais. Escreva só unidades inteiras, por exemplo 50000.",
   "err.currency_unsupported": "Este formato não aceita esta moeda.",
   "err.percent_format": "Use um número como 11 ou 7.5 (no máximo duas casas decimais).",
@@ -336,5 +336,10 @@
   "split.sum_line": "- {name} paga {amount} para {payer}",
   "split.sum_paid": "{payer} pagou a conta.",
   "split.sum_qr": "Para pagar, escaneie o seu código {scheme} na imagem.",
-  "fmt.epc": "Transferência bancária UE (SEPA)"
+  "fmt.epc": "Transferência bancária UE (SEPA)",
+  "err.sol_decimals": "A Solana aceita no máximo 9 casas decimais. Remova os dígitos a mais.",
+  "err.amount_too_small": "Este valor é menor que a menor unidade da moeda.",
+  "saved.err_rate": "Muitas alterações em pouco tempo. Espere {n} segundos e tente de novo.",
+  "saved.bills_full": "Seu histórico está cheio, com {n} cobranças. Ao salvar outra, a mais antiga é excluída.",
+  "dash.show_more": "Mostrar mais"
 }

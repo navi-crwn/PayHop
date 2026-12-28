@@ -218,7 +218,7 @@
   "nf.title": "Cette page n’existe pas",
   "nf.back": "Retour à l’accueil",
   "auth.err_cookies": "Votre navigateur n’a pas conservé le cookie de connexion, PayHop ne peut donc pas vous connecter. Autorisez les cookies pour ce site et réessayez.",
-  "err.amount_separator": "Écrivez le montant sans séparateur de milliers : chiffres seulement, avec un seul point décimal pour les devises qui ont des centimes. Par exemple 50000 ou 12.50.",
+  "err.amount_separator": "Écrivez le montant sans séparateur de milliers et avec deux décimales au maximum, ou aucune pour les devises sans centimes. Par exemple 50000 ou 12.50.",
   "err.amount_no_decimals": "Cette devise n’a pas de décimales. Écrivez uniquement des unités entières, par exemple 50000.",
   "err.currency_unsupported": "Ce format ne prend pas en charge cette devise.",
   "err.percent_format": "Utilisez un nombre comme 11 ou 7.5 (deux décimales au plus).",
@@ -336,5 +336,10 @@
   "split.sum_line": "- {name} paie {amount} à {payer}",
   "split.sum_paid": "{payer} a payé l’addition.",
   "split.sum_qr": "Pour payer, scannez votre code {scheme} sur l’image.",
-  "fmt.epc": "Virement bancaire UE (SEPA)"
+  "fmt.epc": "Virement bancaire UE (SEPA)",
+  "err.sol_decimals": "Solana accepte 9 décimales au maximum. Retirez les chiffres en trop.",
+  "err.amount_too_small": "Ce montant est inférieur à la plus petite unité de la devise.",
+  "saved.err_rate": "Trop de modifications en peu de temps. Attendez {n} secondes, puis réessayez.",
+  "saved.bills_full": "Votre historique est plein avec {n} factures. Si vous en enregistrez une autre, la plus ancienne est supprimée.",
+  "dash.show_more": "Afficher plus"
 }

@@ -218,7 +218,7 @@
   "nf.title": "Esta página no existe",
   "nf.back": "Volver al inicio",
   "auth.err_cookies": "Tu navegador no conservó la cookie de inicio de sesión, así que PayHop no puede iniciar tu sesión. Permite las cookies de este sitio e inténtalo de nuevo.",
-  "err.amount_separator": "Escribe el importe sin separador de miles: solo dígitos, con un punto decimal en las monedas que tienen céntimos. Por ejemplo 50000 o 12.50.",
+  "err.amount_separator": "Escribe el importe sin separador de miles y con dos decimales como máximo, o ninguno en las monedas que no tienen céntimos. Por ejemplo 50000 o 12.50.",
   "err.amount_no_decimals": "Esta moneda no tiene decimales. Escribe solo unidades enteras, por ejemplo 50000.",
   "err.currency_unsupported": "Este formato no admite esta moneda.",
   "err.percent_format": "Usa un número como 11 o 7.5 (como máximo dos decimales).",
@@ -336,5 +336,10 @@
   "split.sum_line": "- {name} paga {amount} a {payer}",
   "split.sum_paid": "{payer} pagó la cuenta.",
   "split.sum_qr": "Para pagar, escanea tu código {scheme} en la imagen.",
-  "fmt.epc": "Transferencia bancaria UE (SEPA)"
+  "fmt.epc": "Transferencia bancaria UE (SEPA)",
+  "err.sol_decimals": "Solana admite como máximo 9 decimales. Quita los dígitos que sobran.",
+  "err.amount_too_small": "Este importe es menor que la unidad más pequeña de la moneda.",
+  "saved.err_rate": "Demasiados cambios en poco tiempo. Espera {n} segundos e inténtalo de nuevo.",
+  "saved.bills_full": "Tu historial está lleno con {n} facturas. Si guardas otra, se elimina la más antigua.",
+  "dash.show_more": "Mostrar más"
 }

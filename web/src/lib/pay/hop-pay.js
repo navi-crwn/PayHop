@@ -63,6 +63,8 @@ const EXP0 = new Set(['JPY', 'KRW', 'VND', 'CLP', 'ISK', 'UGX', 'XAF', 'XOF', 'X
 const EXP3 = new Set(['BHD', 'KWD', 'OMR', 'JOD', 'TND', 'IQD', 'LYD']);
 const exponent = (cur) => EXP0.has(cur) ? 0 : EXP3.has(cur) ? 3 : 2;
 const MAX_DIGITS = 13;
+/** "1.000", "50,000": one separator that may just as well split thousands. Never when the integer part starts with 0. */
+const looksGrouped = (int, frac) => frac.length === 3 && int.length <= 3 && !int.startsWith('0');
 
 function parseCurrency(cur, field) {
   const c = String(cur || '').trim().toUpperCase();
@@ -77,6 +79,8 @@ function parseCurrency(cur, field) {
  * `amount_separator`; a currency without minor units (IDR, JPY, ...) refuses any decimal part
  * (`amount_no_decimals`). More decimals than the currency has are rounded half up and reported in `warnings`
  * (`amount_rounded`); a three-digit tail after a short integer ("1.005") is the thousands look-alike and is refused.
+ * "0.125" is no look-alike (no thousands group starts with 0), so it is rounded like "12.3456"; an amount that rounds
+ * to nothing ("0.004") is `amount_too_small`, not "must be more than zero".
  * Returns BigInt minor units, or null for an empty field.
  */
 function parseAmount(raw, cur, warnings) {
@@ -89,8 +93,8 @@ function parseAmount(raw, cur, warnings) {
   if (seps === 1) {
     const [a, b] = s.split(/[.,]/);
     if (a === '' || b === '') fail('amount_format', 'amount'); // ".5", "5."
-    if (exp === 0) fail(b.length === 3 && a.length <= 3 ? 'amount_separator' : 'amount_no_decimals', 'amount'); // "50.000", "50,5"
-    if (b.length === 3 && a.length <= 3 && exp < 3) fail('amount_separator', 'amount'); // "1.000", "1,005"
+    if (exp === 0) fail(looksGrouped(a, b) ? 'amount_separator' : 'amount_no_decimals', 'amount'); // "50.000", "50,5"
+    if (exp < 3 && looksGrouped(a, b)) fail('amount_separator', 'amount'); // "1.000", "1,005"
   }
   const [int, frac = ''] = s.split(/[.,]/);
   let minor;
@@ -103,7 +107,7 @@ function parseAmount(raw, cur, warnings) {
   } else {
     minor = BigInt(int + frac.padEnd(exp, '0'));
   }
-  if (minor <= 0n) fail('amount_not_positive', 'amount');
+  if (minor <= 0n) fail(/[1-9]/.test(s) ? 'amount_too_small' : 'amount_not_positive', 'amount');
   if (minor.toString().length > MAX_DIGITS) fail('amount_too_large', 'amount');
   return minor;
 }
@@ -184,6 +188,27 @@ function base58Length(s) {
   return len + zeros;
 }
 
+/**
+ * Solana Pay: a plain decimal in whole units, sent as typed (no minor units, no rounding), with at most 9 decimals.
+ * A decimal comma is read like everywhere else in the app. Every refusal has its own code, so the form can say why.
+ */
+const SOL_DECIMALS = 9, SOL_MAX_INT = 20; // a token amount is a 64-bit number on the chain: 20 digits at most
+function solAmount(raw) {
+  if (raw === '' || raw == null) return null;
+  const s = String(raw).trim();
+  if (!/^[\d.,]+$/.test(s)) fail('amount_format', 'amount'); // also "1e3"
+  if ((s.match(/[.,]/g) || []).length > 1) fail('amount_separator', 'amount'); // "1,000.50"
+  const m = /^(\d+)(?:([.,])(\d+))?$/.exec(s);
+  if (!m) fail('amount_format', 'amount'); // ".5", "5."
+  const [, a, sep, frac = ''] = m;
+  if (sep === ',' && looksGrouped(a, frac)) fail('amount_separator', 'amount'); // "1,500": 1500 or 1.5?
+  if (!/[1-9]/.test(s)) fail('amount_not_positive', 'amount');
+  if (frac.length > SOL_DECIMALS) fail('sol_decimals', 'amount', 'at most 9 decimals');
+  const int = a.replace(/^0+(?=\d)/, '');
+  if (int.length > SOL_MAX_INT) fail('amount_too_large', 'amount');
+  return int + (frac ? '.' + frac : '');
+}
+
 FORMATS.solana = {
   group: 1, confidence: 'medium', country: '', currencies: ['SOL'],
   build(p, w) {
@@ -191,12 +216,7 @@ FORMATS.solana = {
     if (base58Length(recipient) !== 32) fail('bad_address', 'recipient', 'a Solana address is 32 bytes in base58');
     const mint = String(p.splToken || '').trim();
     if (mint && base58Length(mint) !== 32) fail('bad_address', 'splToken');
-    let amount = null;
-    if (p.amount !== '' && p.amount != null) {
-      amount = String(p.amount).trim();
-      // Solana Pay: a plain non-negative decimal in whole units, never scientific notation.
-      if (!/^\d+(\.\d{1,9})?$/.test(amount) || /^0+(\.0+)?$/.test(amount)) fail('amount_format', 'amount');
-    }
+    const amount = solAmount(p.amount);
     const label = cleanText(p.label, 'label', w, 80), message = cleanText(p.message, 'message', w, 140), memo = cleanText(p.memo, 'memo', w, 80);
     const q = [];
     if (amount) q.push('amount=' + amount);

@@ -218,7 +218,7 @@
   "nf.title": "このページは存在しません",
   "nf.back": "最初に戻る",
   "auth.err_cookies": "ブラウザがログイン用のCookieを保持しなかったため、PayHopにログインできません。このサイトのCookieを許可してもう一度お試しください。",
-  "err.amount_separator": "金額は桁区切りなしで入力してください。数字のみで、補助通貨単位のある通貨は小数点を1つだけ使います。例：50000、12.50。",
+  "err.amount_separator": "金額は桁区切りなしで、小数点以下は2桁まで入力してください。補助単位のない通貨では小数を使えません。例：50000、12.50。",
   "err.amount_no_decimals": "この通貨には小数がありません。整数の単位だけで入力してください（例：50000）。",
   "err.currency_unsupported": "この形式はこの通貨に対応していません。",
   "err.percent_format": "11や7.5のような数字を入力してください（小数は2桁まで）。",
@@ -336,5 +336,10 @@
   "split.sum_line": "- {name} → {payer}：{amount}",
   "split.sum_paid": "{payer} が支払いました。",
   "split.sum_qr": "支払うには、画像の自分の {scheme} コードを読み取ってください。",
-  "fmt.epc": "EU 銀行振込（SEPA）"
+  "fmt.epc": "EU 銀行振込（SEPA）",
+  "err.sol_decimals": "Solana の金額は小数点以下 9 桁までです。余分な桁を削除してください。",
+  "err.amount_too_small": "この金額は通貨の最小単位より小さいです。",
+  "saved.err_rate": "短時間に変更が多すぎます。{n} 秒待ってから、もう一度お試しください。",
+  "saved.bills_full": "履歴は上限の {n} 件に達しています。新しく保存すると、いちばん古い請求が削除されます。",
+  "dash.show_more": "さらに表示"
 }

@@ -1,5 +1,6 @@
 // Run: npm test (node --test). Pure library tests: no DOM, no network.
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import * as H from './index.js';
 import jsQR from 'jsqr';
@@ -28,7 +29,7 @@ test('amounts: minor units, rounding with a warning, rejects', () => {
   assert.deepEqual(w, ['amount_rounded']);
   assert.equal(H.parseAmount('', 'USD', []), null);
   throwsCode(() => H.parseAmount('0', 'USD', []), 'amount_not_positive');
-  throwsCode(() => H.parseAmount("0.0004", "USD", []), "amount_not_positive"); // rounds to zero
+  throwsCode(() => H.parseAmount('0.0004', 'USD', []), 'amount_too_small'); // more than zero, but rounds to nothing
   throwsCode(() => H.parseAmount('-5', 'USD', []), 'amount_format');
   throwsCode(() => H.parseAmount('1e3', 'USD', []), 'amount_format');
   throwsCode(() => H.parseAmount('1,000.50', 'USD', []), 'amount_separator');
@@ -86,7 +87,53 @@ test('Solana Pay', () => {
   throwsCode(() => H.build('solana', { recipient: sys + 'x' }), 'bad_address');
   throwsCode(() => H.build('solana', { recipient: '0OIl' + sys }), 'bad_address'); // 0, O, I, l are not base58
   throwsCode(() => H.build('solana', { recipient: sys, amount: '1e3' }), 'amount_format');
-  throwsCode(() => H.build('solana', { recipient: sys, amount: '0' }), 'amount_format');
+  throwsCode(() => H.build('solana', { recipient: sys, amount: '0' }), 'amount_not_positive');
+});
+
+test('Solana Pay amounts: every refusal says its own reason', () => {
+  const sys = '11111111111111111111111111111111';
+  const sol = (amount) => H.build('solana', { recipient: sys, amount, label: 'Ana' }).display.amount;
+  assert.equal(sol('0.123456789'), '0.123456789'); // 9 decimals are fine
+  throwsCode(() => sol('0.1234567891'), 'sol_decimals');
+  throwsCode(() => sol('1.0000000001'), 'sol_decimals');
+  throwsCode(() => sol('0.00'), 'amount_not_positive');
+  assert.equal(sol('1,5'), '1.5'); // a decimal comma, as in every other format
+  assert.equal(sol('0,125'), '0.125');
+  assert.equal(sol('1.500'), '1.500'); // three decimals are ordinary for SOL
+  throwsCode(() => sol('1,500'), 'amount_separator'); // 1500 or 1.5? never guessed
+  throwsCode(() => sol('1,000.50'), 'amount_separator');
+  throwsCode(() => sol('1'.repeat(21)), 'amount_too_large');
+  for (const bad of ['.5', '5.', 'abc', '-1', '1 000']) throwsCode(() => sol(bad), 'amount_format');
+});
+
+test('decimal rules of the other formats: too many decimals are rounded with a notice or refused with the reason', () => {
+  const E = { iban: 'DE89370400440532013000', name: 'Ana' };
+  const two = {
+    paypal: { user: 'jdoe', currency: 'USD' }, cashapp: { cashtag: 'jdoe' }, venmo: { user: 'jane-doe' },
+    upi: { vpa: 'ana@okbank', name: 'Ana' }, epc: E, promptpay: { name: 'Ana', phone: '0812345678' }
+  };
+  for (const [f, v] of Object.entries(two)) {
+    const r = H.build(f, { ...v, amount: '12.3456' });
+    assert.equal(r.display.amount, '12.35', f);
+    assert.ok(r.warnings.includes('amount_rounded'), f);
+    // "0.125" cannot be a thousands group, so it is a third decimal, not a separator mistake
+    const z = H.build(f, { ...v, amount: '0.125' });
+    assert.equal(z.display.amount, '0.13', f);
+    assert.ok(z.warnings.includes('amount_rounded'), f);
+    throwsCode(() => H.build(f, { ...v, amount: '12.345' }), 'amount_separator');
+    throwsCode(() => H.build(f, { ...v, amount: '0.001' }), 'amount_too_small');
+    throwsCode(() => H.build(f, { ...v, amount: '0.00' }), 'amount_not_positive');
+  }
+  const none = { vietqr: { name: 'Ana', bin: '970436', account: '123456' }, qris: { qris: SAMPLE_QRIS }, paypal: { user: 'jdoe', currency: 'JPY' } };
+  for (const [f, v] of Object.entries(none)) for (const a of ['50.5', '0.500', '1000.500']) throwsCode(() => H.build(f, { ...v, amount: a }), 'amount_no_decimals');
+});
+
+test('every amount code of the library has its own message in the dictionary', () => {
+  const src = readFileSync(new URL('./hop-pay.js', import.meta.url), 'utf8');
+  const en = JSON.parse(readFileSync(new URL('../i18n/en.json', import.meta.url), 'utf8'));
+  const codes = new Set([...src.matchAll(/'((?:amount|sol)_[a-z_]+)'/g)].map((m) => m[1]).filter((c) => c !== 'amount_rounded'));
+  assert.ok(codes.size >= 7);
+  for (const c of codes) assert.ok(en['err.' + c], c);
 });
 
 test('UPI', () => {
