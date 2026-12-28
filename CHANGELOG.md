@@ -4,6 +4,8 @@ What changed in PayHop, newest release first. Each entry says what changed, wher
 
 ## [Unreleased]
 
+## [0.0.9] - 2026-12-29 - Right amounts, offline for real, and bills that stay
+
 ### Added
 
 - **Dashboard, bill history.** A long history now opens with the 20 newest bills and a "Show more" button for the next 20. Before, up to 200 bills were drawn at once, which made the page very long on a phone.
@@ -179,7 +181,8 @@ The first release: payment QR codes and a bill splitter that run in your browser
 ### Fixed
 - **Downloaded picture.** The receiver name printed on the picture is cut at a whole character, never in the middle of an emoji.
 
-[Unreleased]: https://github.com/navi-crwn/PayHop/compare/v0.0.8...HEAD
+[Unreleased]: https://github.com/navi-crwn/PayHop/compare/v0.0.9...HEAD
+[0.0.9]: https://github.com/navi-crwn/PayHop/compare/v0.0.8...v0.0.9
 [0.0.8]: https://github.com/navi-crwn/PayHop/compare/v0.0.7...v0.0.8
 [0.0.7]: https://github.com/navi-crwn/PayHop/compare/v0.0.6...v0.0.7
 [0.0.6]: https://github.com/navi-crwn/PayHop/compare/v0.0.5...v0.0.6
