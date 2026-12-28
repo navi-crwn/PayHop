@@ -914,6 +914,7 @@ try {
     for (const [how, who, before] of [['here', GUEST, signOut], ['at the hub', { ...GUEST, signed_out: true }, async () => {}], ['here, and the same person signs in again', ME, signOut], ['here, and the network goes away', null, signOut]]) {
       await load(page, ME); await fill(page, 'Goes away');
       await before(); await load(page, who);
+      if (who?.signed_out) await page.waitForTimeout(2000); // it asks once more before anything kept goes away
       check(`signed out ${how}: the kept bill and the switch are gone, without a notice`, (await people(page)) === '' && (await kept(page)) === null && !(await page.locator('#keptHidden').count()) && !(await page.isChecked('#keepDraft')) && !(await note()), JSON.stringify({ people: await people(page), left: await kept(page), note: await note() }));
     }
 
