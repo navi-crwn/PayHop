@@ -38,15 +38,27 @@ const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
 const name = (v) => cleanText(str(v, 40), 'name', []);
 const id = (v) => (typeof v === 'string' && /^[pi]\d{1,9}$/.test(v) ? v : '');
 
-/** Was the kept bill made by somebody who was signed in? Then it goes when they sign out (forgetAccountDraft). */
-export function isAccountDraft(store) {
-  try { return JSON.parse(get(store, DRAFT_KEY) || 'null')?.own === true; } catch { return false; }
+/** Whose bill it is, for the kept copy: '' for a guest, else a short number made from the e-mail address, which cannot be
+ *  read back from it. */
+export function ownerMark(email) {
+  let h = 0x811c9dc5; // FNV-1a
+  for (const ch of String(email ?? '').trim().toLowerCase()) h = Math.imul(h ^ ch.codePointAt(0), 0x01000193) >>> 0;
+  return email ? h.toString(16).padStart(8, '0') : '';
 }
 
-/** Nobody is signed in any more: a bill made with an account is removed from this browser, and so is the switch, so the
- *  next person's bill is not kept without being asked. A bill a guest made stays. */
-export function forgetAccountDraft(store) {
-  if (isAccountDraft(store)) setKeep(store, false);
+const owner = (d) => (typeof d?.own === 'string' ? d.own : '');
+
+/** Was the kept bill made by somebody who was signed in? Then it goes when they sign out (forgetOthersDraft). */
+export function isAccountDraft(store) {
+  try { return owner(JSON.parse(get(store, DRAFT_KEY) || 'null')) !== ''; } catch { return false; }
+}
+
+/** It is known who is here (`mark`, '' for nobody): a bill made with another account is removed from this browser, and so
+ *  is the switch, so the next person's bill is not kept without being asked. A bill a guest made stays. */
+export function forgetOthersDraft(store, mark) {
+  let own = '';
+  try { own = owner(JSON.parse(get(store, DRAFT_KEY) || 'null')); } catch { /* broken: loadDraft drops it */ }
+  if (own && own !== mark) setKeep(store, false);
 }
 
 /** The parts of the form that are kept: who, what, tax, tip, currency, who paid, rounding and the method name. */
@@ -61,7 +73,7 @@ export function pickDraft(s) {
     payerId: s.payerId,
     roundTo: s.roundTo,
     method: s.method,
-    ...(s.own ? { own: true } : {})
+    ...(s.own ? { own: s.own } : {})
   };
 }
 
@@ -101,7 +113,7 @@ export function loadDraft(store, { currencies, methods }) {
     payerId: known.has(d.payerId) ? d.payerId : (people[0]?.id ?? ''),
     roundTo: ['0', '1', '5', '10', '100', '1000'].includes(d.roundTo) ? d.roundTo : '0',
     method: methods.includes(d.method) ? d.method : null,
-    own: d.own === true
+    own: owner(d)
   };
 }
 

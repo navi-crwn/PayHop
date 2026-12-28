@@ -42,8 +42,8 @@ const SAVED = { enabled: true, max_methods: 20, keep_bills: 200, unreadable: 0, 
   methods: [{ id: 1, format: 'paypal', label: 'PayPal personal', values: { user: 'helena' }, created_at: 1760000000, consent_at: 1760000000 }] };
 
 const browser = await chromium.launch(process.env.SMOKE_CHANNEL ? { channel: process.env.SMOKE_CHANNEL } : {});
-async function open({ width, height = 900, lang = 'en', scheme = 'light', path = '/dashboard', cookies = [], member = true, announcement = null, me = null }) {
-  const ctx = await browser.newContext({ viewport: { width, height }, colorScheme: scheme });
+async function open({ width, height = 900, lang = 'en', scheme = 'light', path = '/dashboard', cookies = [], member = true, announcement = null, me = null, worker = true }) {
+  const ctx = await browser.newContext({ viewport: { width, height }, colorScheme: scheme, serviceWorkers: worker ? 'allow' : 'block' });
   await ctx.addCookies([{ name: 'hop_lang', value: lang, url: BASE }, { name: 'hop_theme', value: scheme, url: BASE }, ...cookies.map((c) => ({ ...c, url: BASE }))]);
   const page = await ctx.newPage();
   await page.route('**/api/v1/me', (r) => r.fulfill({ json: me ?? (member ? ME : GUEST) }));
@@ -199,7 +199,7 @@ try {
     }
     // another installation: the server gave the page its own address, or no canonical when it has no public one
     for (const own of ['https://pay.example.test', '']) {
-      const c = await open({ width: 1024, path: '/', member: false });
+      const c = await open({ width: 1024, path: '/', member: false, worker: false }); // the offline worker would fetch the page itself
       await c.page.route('**/generate*', async (r) => {
         const res = await r.fetch();
         const html = await res.text();
@@ -846,11 +846,20 @@ try {
     await fill(page, 'Helena friend');
     await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(400);
     const back = await page.locator('.person').allTextContents();
-    check('kept bill, signed in: back after a reload', back.length === 1 && back[0].includes('Helena friend') && (await store(page)).includes('"own":true'), JSON.stringify(back));
-    const dash = await ctx.newPage(); // the dashboard in another tab
+    check('kept bill, signed in: back after a reload', back.length === 1 && back[0].includes('Helena friend') && (await store(page)).includes('"own":"') && !(await store(page)).includes(ME.email), JSON.stringify(back));
+    const dash = await ctx.newPage(), gen = await ctx.newPage(); // the dashboard and Payment QR in other tabs
     let me = ME, slow = 0;
-    for (const p of [page, dash]) { await p.route('**/api/v1/me', async (r) => { await new Promise((f) => setTimeout(f, slow)); return r.fulfill({ json: me }); }); await p.route('**/api/v1/saved', (r) => r.fulfill({ json: SAVED })); await p.route('**/api/v1/announcement', (r) => r.fulfill({ json: { item: null } })); }
+    for (const p of [page, dash, gen]) { await p.route('**/api/v1/me', async (r) => { await new Promise((f) => setTimeout(f, slow)); return r.fulfill({ json: me }); }); await p.route('**/api/v1/saved', (r) => r.fulfill({ json: SAVED })); await p.route('**/api/v1/announcement', (r) => r.fulfill({ json: { item: null } })); }
     await dash.goto(BASE + '/dashboard'); await dash.waitForSelector('#methods .srows li');
+    await gen.goto(BASE + '/generate'); await gen.waitForSelector('#useSaved');
+    await gen.fill('#f_user', 'halftyped');
+    const shown = (p) => p.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    me = { ...GUEST, stale: true }; // the hub has not vouched for a while: not a sign-out
+    await shown(dash); await shown(gen); await dash.waitForTimeout(400);
+    const still = [await dash.locator('#methods .srows li').count(), await gen.locator('#useSaved').count()];
+    await page.route('**/auth/sso**', (r) => r.fulfill({ contentType: 'text/html', body: 'the hub' }));
+    await page.goto(BASE + '/split'); await page.waitForURL('**/auth/sso**');
+    check('stale sign-in: nothing goes, the kept bill stays while the hub is asked', still[0] > 0 && still[1] === 1 && !!(await store(page))?.includes('Helena friend'), JSON.stringify(still));
     me = GUEST; slow = 600;
     await page.goto(BASE + '/split'); await page.waitForSelector('#newPerson');
     const early = await page.locator('.person').count();
@@ -861,6 +870,9 @@ try {
     await dash.waitForFunction(() => !document.querySelector('#methods .srows li'), null, { timeout: 5000 }).catch(() => {});
     await dash.waitForTimeout(300);
     check('dashboard in another tab: back in it after signing out, the account is gone', !(await dash.locator('#methods .srows li').count()) && !(await dash.evaluate(() => document.body.innerText)).includes(ME.name));
+    await shown(gen); await gen.waitForFunction(() => !document.querySelector('#useSaved'), null, { timeout: 5000 }).catch(() => {});
+    check('Payment QR in another tab: the saved methods go, what was typed stays', !(await gen.locator('#useSaved').count()) && (await gen.inputValue('#f_user')) === 'halftyped' && !(await gen.evaluate(() => document.body.innerText)).includes(ME.name));
+    await gen.close();
     await fill(page, 'Guest friend');
     me = ME; await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(400); // signs in, then out again
     me = GUEST; await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(400);

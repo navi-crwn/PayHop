@@ -13,7 +13,7 @@
   import { methodTitle, applyMethod } from '../saved-model.js';
   import { splitSummary } from '../split-share.js';
   import { isSample, sampleValues, dropSampleRest, livePayload, pngText } from '../sample.js';
-  import { readKeep, setKeep, saveDraft, loadDraft, clearDraft, maxSeq, isAccountDraft } from '../split-draft.js';
+  import { readKeep, setKeep, saveDraft, loadDraft, clearDraft, maxSeq, isAccountDraft, ownerMark } from '../split-draft.js';
   import Icon from '../Icon.svelte';
   import SigninAgain from '../SigninAgain.svelte';
 
@@ -80,9 +80,8 @@
   const store: Storage | typeof noStore = (() => { try { return localStorage; } catch { return noStore; } })();
   let keep = $state(readKeep(store));
   let restored = $state(was?.restored ?? false);
-  // whose bill it is: null until the first thing is in it, then true when that person was signed in. A guest's bill
-  // stays a guest's after signing in.
-  let own: boolean | null = was?.own ?? null;
+  // whose bill it is (ownerMark): null until the first thing is in it. A guest's bill stays a guest's after signing in.
+  let own: string | null = was?.own ?? null;
   function restore() {
     const d = loadDraft(store, { currencies: CURRENCIES, methods: METHODS });
     if (d) {
@@ -104,7 +103,7 @@
   let waiting = $state(!was && isAccountDraft(store) && !account.ready);
   if (!was && !untrack(() => waiting)) restore();
   $effect(() => {
-    if (!waiting || !account.ready) return;
+    if (!waiting || !account.ready || account.stale) return; // stale: the page is on its way to the hub to ask
     waiting = false;
     keep = readKeep(store); // switched off with the bill when nobody is signed in any more
     if (!untrack(() => people.length || items.length)) restore();
@@ -116,8 +115,12 @@
     const bill = { people, items, tax, tip, currency, payerId, roundTo, method };
     if (!account.ready || waiting) return;
     if (!people.length && !items.length) own = null;
-    else own ??= account.signedIn;
+    else own ??= account.signedIn ? ownerMark(account.email) : '';
     if (keep && JSON.stringify(bill) !== example) saveDraft(store, { ...bill, own });
+  });
+  // signed out in another tab: the kept copy is gone, and the switch with it
+  $effect(() => {
+    if (account.ready && !account.signedIn && !account.stale && untrack(() => own)) keep = readKeep(store);
   });
   function toggleKeep(e: Event) {
     keep = (e.currentTarget as HTMLInputElement).checked;

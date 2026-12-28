@@ -1,6 +1,6 @@
 import { mount } from 'svelte';
 import App from './App.svelte';
-import { account, recheckAfterBack } from './lib/account.svelte';
+import { recheckAfterBack, recheckWhenShown } from './lib/account.svelte';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('missing #root');
@@ -15,10 +15,8 @@ export default mount(App, { target: root });
 window.addEventListener('pageshow', (e) => {
   if (e.persisted) void recheckAfterBack();
 });
-// Signed out in another tab or at the hub: the dashboard shows it when somebody comes back to this tab. The other pages
-// may hold a half-typed form, so they say it when saving (SigninAgain).
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && account.signedIn && location.pathname === '/dashboard') void recheckAfterBack(false);
+  if (!document.hidden) void recheckWhenShown();
 });
 
 // Offline: the service worker is written by vite.config.ts at build time (dist/sw.js).

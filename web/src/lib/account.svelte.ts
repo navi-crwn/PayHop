@@ -6,7 +6,8 @@
    answer with the HTML shell instead, which is read as "sign-in not set up" and
    hides the control, so the standalone build keeps working unchanged. */
 
-import { forgetAccountDraft } from './split-draft.js';
+import { forgetSaved } from './saved.svelte';
+import { forgetOthersDraft, ownerMark } from './split-draft.js';
 
 export interface Account {
   ready: boolean;
@@ -43,8 +44,8 @@ export async function loadAccount(onlyIfSignedIn = false): Promise<boolean> {
     if (!res.ok || !(res.headers.get('content-type') ?? '').includes('application/json')) return false;
     const me = await res.json();
     if (onlyIfSignedIn && me.signed_in !== true) return false;
-    if (me.sso === true && me.signed_in !== true) {
-      try { forgetAccountDraft(localStorage); } catch { /* blocked: nothing was kept */ }
+    if (me.sso === true && me.stale !== true) {
+      try { forgetOthersDraft(localStorage, me.signed_in === true ? ownerMark(me.email) : ''); } catch { /* blocked: nothing was kept */ }
     }
     account.sso = me.sso === true;
     account.signedIn = me.signed_in === true;
@@ -64,27 +65,44 @@ export async function loadAccount(onlyIfSignedIn = false): Promise<boolean> {
   }
 }
 
+/** The server's answer now, or null when there is none: a lost connection is not a sign-out. */
+async function askWho(): Promise<{ signedIn: boolean; stale: boolean; email: string } | null> {
+  try {
+    const res = await fetch('/api/v1/me', { headers: { accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(5000) });
+    const me = await res.json();
+    return res.ok ? { signedIn: me.signed_in === true, stale: me.stale === true, email: me.email ?? '' } : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The browser's Back button can bring a page back as it was, with the name, the saved methods and the history of
  *  somebody who has signed out since. So the page stays out of sight until the server says that this person is still
- *  signed in, and is loaded again when not. Without an answer it is shown: a lost connection is not a sign-out. */
-export async function recheckAfterBack(hide = true): Promise<void> {
+ *  signed in, and is loaded again when not. */
+export async function recheckAfterBack(): Promise<void> {
   if (!account.signedIn) {
     await loadAccount();
     return;
   }
   const page = document.documentElement;
-  if (hide) page.style.visibility = 'hidden';
-  try {
-    const res = await fetch('/api/v1/me', { headers: { accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(5000) });
-    const me = await res.json();
-    if (res.ok && (me.signed_in !== true || (me.email ?? '') !== account.email)) {
-      location.reload();
-      return;
-    }
-  } catch {
-    /* no answer */
+  page.style.visibility = 'hidden';
+  const now = await askWho();
+  if (now && (!now.signedIn || now.email !== account.email)) location.reload();
+  else page.style.visibility = '';
+}
+
+/** Somebody comes back to this tab. If they signed out meanwhile, in another tab or at the hub, the dashboard is loaded
+ *  again. The other pages may hold a half-typed form: there only the name and the saved methods go. A sign-in that the
+ *  hub has not vouched for lately ("stale") is not a sign-out; the next page load asks the hub. */
+export async function recheckWhenShown(): Promise<void> {
+  if (!account.signedIn) return;
+  const now = await askWho();
+  if (!now || now.stale || (now.signedIn && now.email === account.email)) return;
+  if (location.pathname === '/dashboard') location.reload();
+  else {
+    await loadAccount();
+    forgetSaved();
   }
-  page.style.visibility = '';
 }
 
 /** Two letters for the avatar circle; no remote picture (the content policy allows none). */

@@ -37,6 +37,11 @@ export const saved = $state({
   keepBills: KEEP_BILLS
 });
 
+/** Nobody, or somebody else, is signed in now: what was read for the person before goes from the page. */
+export function forgetSaved(): void {
+  Object.assign(saved, { loaded: false, error: '', enabled: false, methods: [], bills: [], unreadable: 0, methodsTotal: 0, billsTotal: 0 });
+}
+
 /** `wait`: how many seconds to wait, when the code is rate_limited. */
 export type Result = { ok: true } | { ok: false; code: string; wait?: number };
 
