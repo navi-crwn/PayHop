@@ -20,7 +20,7 @@
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
-body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
+body { overflow-wrap: break-word; margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
 img, svg, canvas { max-width: 100%; }
 a { color: var(--accent); text-underline-offset: 3px; }
 h1, h2, h3, p { margin: 0; }
@@ -450,7 +450,8 @@ dialog.confirm .actions { justify-content: flex-end; }
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 50; padding: 10px 16px; border-radius: var(--hop-ctl-radius); background: var(--text); color: var(--bg); font-size: 14px; box-shadow: var(--shadow); }
 .who .k.mono { overflow-wrap: anywhere; }
 .method-box { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
-.mini-qr .n { font-weight: 650; overflow-wrap: anywhere; }
+.mini-qr .n { font-weight: 650; }
+.mini-qr .n, .mini-qr .mono, .mini-qr .amt2 { overflow-wrap: anywhere; } /* a UPI ID can have 80 characters and no space */
 /* a chip in a narrow column breaks its text instead of leaving the card */
 .mini-qr .chip, .who .chip { height: auto; min-height: 24px; padding-block: 2px; border-radius: 12px; line-height: 1.35; white-space: normal; }
 .mini-qr .amt2 { font: 700 20px var(--sans); font-variant-numeric: tabular-nums; margin: 2px 0 6px; }

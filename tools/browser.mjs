@@ -1073,6 +1073,60 @@ try {
     check(`split layout ${width} ${lang}`, bad.length === 0 && (await overflowX(page)) <= 0, JSON.stringify(bad));
     await ctx.close();
   }
+  // ---- the longest receivers, names and amounts on small phones: nothing leaves its card, and no page scrolls sideways ----
+  for (const lang of LANGS) {
+    const W = 'W'.repeat(40), bad = [];
+    const LONG = {
+      paypal: { user: 'mwmwmwmwmwmwmwmwmwmw' }, cashapp: { cashtag: 'mwmwmwmwmwmwmwmwmwmw' }, venmo: { user: 'mwmwmwmwmwmwmwmwmwmwmwmwmwmwmw' },
+      upi: { vpa: 'bartholomaeus.maximilian.von.hohenlohe.schillingsfuerst.1234567890@averylongbankhandle', name: W },
+      epc: { name: 'W'.repeat(70), iban: 'MT84MALT011000012345MTLCAST001S' }, vietqr: { name: W, bin: '970436', account: '1234567890123456789' }
+    };
+    const look = async (page, what) => {
+      for (const width of [320, 360, 375, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        await page.waitForTimeout(60);
+        const out = await page.evaluate(() => {
+          const list = [], W = document.documentElement.clientWidth;
+          if (document.documentElement.scrollWidth > W) list.push('the page is ' + document.documentElement.scrollWidth + ' wide');
+          for (const e of document.querySelectorAll('.card *, .srows *')) {
+            if (e.closest('svg, .vh, thead, .tbl-wrap, .copybox')) continue;
+            const r = e.getBoundingClientRect(), c = (e.closest('.card') ?? document.documentElement).getBoundingClientRect();
+            if (r.width && r.right > Math.min(c.right, W) + 0.5) list.push('outside: ' + e.tagName + '.' + e.className + ' ' + e.textContent.trim().slice(0, 24));
+          }
+          return list.slice(0, 3);
+        });
+        if (out.length) bad.push(what + ' ' + width + ': ' + out.join(', '));
+      }
+    };
+    const { ctx, page } = await open({ width: 390, height: 844, lang, path: '/split', member: false });
+    for (const n of [W, 'Budi']) { await page.fill('#newPerson', n); await page.click('#addPerson'); }
+    await page.selectOption('#cur', 'USD');
+    await page.fill('#newItem', W); await page.fill('#newPrice', '999999.99'); await page.click('#addItem');
+    for (const [m, v] of Object.entries(LONG)) {
+      await page.selectOption('#cur', { paypal: 'USD', cashapp: 'USD', venmo: 'USD', upi: 'INR', epc: 'EUR', vietqr: 'VND' }[m]);
+      await page.fill('.items .p input', m === 'vietqr' ? '9999999999' : m === 'cashapp' || m === 'venmo' ? '4999.99' : '999999.99');
+      await page.locator('.method-box [role=radio]', { hasText: { paypal: 'PayPal', cashapp: 'Cash App', venmo: 'Venmo', upi: 'UPI', epc: 'SEPA', vietqr: 'VietQR' }[m] }).click();
+      for (const [k, x] of Object.entries(v)) await page.fill('#m_' + k, x);
+      await page.waitForSelector('#qrList .mini-qr', { timeout: 3000 }).catch(() => bad.push('split ' + m + ': no code'));
+      await look(page, 'split ' + m);
+    }
+    await page.goto(BASE + '/generate'); await page.waitForSelector('[data-fmt=paypal]');
+    for (const [m, v] of Object.entries(LONG)) {
+      await page.click(`[data-fmt=${m}]`);
+      for (const [k, x] of Object.entries(v)) await page.fill('#f_' + k, x);
+      await page.fill('#f_amount', m === 'vietqr' ? '9999999999' : m === 'cashapp' || m === 'venmo' ? '4999.99' : '999999.99');
+      await page.waitForSelector('.qrcard svg', { timeout: 3000 }).catch(() => bad.push('generate ' + m + ': no code'));
+      await look(page, 'generate ' + m);
+    }
+    await ctx.close();
+    const d = await open({ width: 390, height: 844, lang });
+    await d.page.route('**/api/v1/saved', (r) => r.fulfill({ json: { ...SAVED, methods: Object.entries(LONG).map(([format, values], i) => ({ id: i + 1, format, label: i % 2 ? 'W'.repeat(60) : '', values, created_at: 1760000000, consent_at: 1760000000 })),
+      bills: Object.entries(LONG).map(([format, v], i) => ({ id: i + 1, format, receiver: v.name ?? v.user ?? v.cashtag, amount: '999999999999.99', currency: 'EUR', payload: 'x', note: W + W, created_at: 1760000000 })) } }));
+    await d.page.reload(); await d.page.waitForSelector('#methods .srows li'); await look(d.page, 'dashboard');
+    await d.page.goto(BASE + '/dashboard#history'); await d.page.waitForSelector('#history .srows li, #history tr'); await look(d.page, 'history');
+    await d.ctx.close();
+    check(`long receivers, names and amounts ${lang}: nothing leaves its card at 320 to 390 px`, !bad.length, bad.length + ' ' + JSON.stringify(bad.slice(0, 6)));
+  }
   for (const lang of LANGS) { // both tabs of the dashboard can be read on a small phone
     const { ctx, page } = await open({ width: 360, lang });
     const w = await page.evaluate(() => { const t = document.querySelector('.dash-tabs'); return Math.max(t.scrollWidth - t.clientWidth, ...[...t.children].map((b) => b.scrollWidth - b.clientWidth)); });
