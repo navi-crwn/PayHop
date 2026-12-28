@@ -123,6 +123,8 @@ function display(scheme, o) {
 }
 
 // ---------------------------------------------------------------- format builders
+/** A name typed as such or pasted as the link of its page: without what comes before the name, a question mark or a slash after it. */
+const fromLink = (v, before) => String(v || '').trim().replace(before, '').replace(/[?#].*$/, '').replace(/\/+$/, '');
 // Currencies PayPal.me accepts in a link (recalled from PayPal's list, see docs/WALLET-MATRIX.md: unverified).
 const PAYPAL_CUR = ['AUD', 'BRL', 'CAD', 'CHF', 'CNY', 'CZK', 'DKK', 'EUR', 'GBP', 'HKD', 'HUF', 'ILS', 'JPY', 'MXN', 'MYR', 'NOK', 'NZD', 'PHP', 'PLN', 'SEK', 'SGD', 'THB', 'TWD', 'USD'];
 const FORMATS = {};
@@ -130,7 +132,7 @@ const FORMATS = {};
 FORMATS.paypal = {
   group: 1, confidence: 'high', country: '', currencies: PAYPAL_CUR,
   build(p, w) {
-    const user = String(p.user || '').trim().replace(/^.*paypal\.me\//i, '').replace(/^@/, '');
+    const user = fromLink(p.user, /^.*paypal\.(me|com\/paypalme)\//i).replace(/^@/, '');
     if (!/^[A-Za-z0-9]{1,20}$/.test(user)) fail('bad_handle', 'user', 'PayPal.me names are 1-20 letters or digits');
     const cur = p.currency ? parseCurrency(p.currency) : '';
     if (cur && !PAYPAL_CUR.includes(cur)) fail('currency_unsupported', 'currency');
@@ -147,7 +149,7 @@ FORMATS.paypal = {
 FORMATS.cashapp = {
   group: 1, confidence: 'medium', country: 'US', currencies: ['USD'],
   build(p, w) {
-    const tag = String(p.cashtag || '').trim().replace(/^.*cash\.app\//i, '').replace(/^\$/, '');
+    const tag = fromLink(p.cashtag, /^.*cash\.app\//i).replace(/^\$/, '');
     if (!/^[A-Za-z0-9_]{1,20}$/.test(tag) || !/[A-Za-z]/.test(tag)) fail('bad_handle', 'cashtag');
     const minor = parseAmount(p.amount, 'USD', w);
     const amount = minor ? formatMinor(minor, 'USD') : null;
@@ -161,7 +163,7 @@ FORMATS.cashapp = {
 FORMATS.venmo = {
   group: 1, confidence: 'medium-low', country: 'US', currencies: ['USD'],
   build(p, w) {
-    const user = String(p.user || '').trim().replace(/^@/, '');
+    const user = fromLink(p.user, /^.*venmo\.com\/(u\/)?/i).replace(/^@/, '');
     if (!/^[A-Za-z0-9_-]{5,30}$/.test(user)) fail('bad_handle', 'user');
     const note = cleanText(p.note, 'note', w, 200);
     const minor = parseAmount(p.amount, 'USD', w);
@@ -192,8 +194,8 @@ function base58Length(s) {
  * Solana Pay: a plain decimal in whole units, sent as typed (no minor units, no rounding), with at most 9 decimals.
  * A decimal comma is read like everywhere else in the app. Every refusal has its own code, so the form can say why.
  */
-const SOL_DECIMALS = 9, SOL_MAX_INT = 20; // a token amount is a 64-bit number on the chain: 20 digits at most
-function solAmount(raw) {
+const SOL_DECIMALS = 9, U64 = 2n ** 64n - 1n; // the chain counts in a 64-bit number of smallest units
+function solAmount(raw, token) {
   if (raw === '' || raw == null) return null;
   const s = String(raw).trim();
   if (!/^[\d.,]+$/.test(s)) fail('amount_format', 'amount'); // also "1e3"
@@ -205,7 +207,8 @@ function solAmount(raw) {
   if (!/[1-9]/.test(s)) fail('amount_not_positive', 'amount');
   if (frac.length > SOL_DECIMALS) fail('sol_decimals', 'amount', 'at most 9 decimals');
   const int = a.replace(/^0+(?=\d)/, '');
-  if (int.length > SOL_MAX_INT) fail('amount_too_large', 'amount');
+  // SOL has 9 decimals. A token may have none, so only its whole units are known to be too many.
+  if (int.length > 20 || (token ? BigInt(int) : BigInt(int + frac.padEnd(SOL_DECIMALS, '0'))) > U64) fail('amount_too_large', 'amount');
   return int + (frac ? '.' + frac : '');
 }
 
@@ -216,7 +219,7 @@ FORMATS.solana = {
     if (base58Length(recipient) !== 32) fail('bad_address', 'recipient', 'a Solana address is 32 bytes in base58');
     const mint = String(p.splToken || '').trim();
     if (mint && base58Length(mint) !== 32) fail('bad_address', 'splToken');
-    const amount = solAmount(p.amount);
+    const amount = solAmount(p.amount, !!mint);
     const label = cleanText(p.label, 'label', w, 80), message = cleanText(p.message, 'message', w, 140), memo = cleanText(p.memo, 'memo', w, 80);
     const q = [];
     if (amount) q.push('amount=' + amount);
@@ -237,7 +240,9 @@ FORMATS.upi = {
   group: 1, confidence: 'medium', country: 'IN', currencies: ['INR'],
   build(p, w) {
     const vpa = String(p.vpa || '').trim();
-    if (!/^[A-Za-z0-9._-]{2,256}@[A-Za-z]{2,64}$/.test(vpa)) fail('bad_handle', 'vpa', 'a UPI ID looks like name@bank');
+    // name@bank, also with digits in the bank's part, and the long form for an account number (…@HDFC0000001.ifsc.npci).
+    // Another part with a dot is an e-mail address, not a UPI ID.
+    if (!/^[A-Za-z0-9._-]{2,256}@([A-Za-z][A-Za-z0-9]{1,63}|[A-Za-z0-9]+(\.[A-Za-z0-9]+)?\.npci)$/i.test(vpa)) fail('bad_handle', 'vpa', 'a UPI ID looks like name@bank');
     const name = needName(cleanText(p.name, 'name', w, 99), 'name');
     const note = cleanText(p.note, 'note', w, 80);
     const minor = parseAmount(p.amount, 'INR', w);
@@ -338,8 +343,8 @@ function parseTlv(text) {
 }
 /** True when the payload ends in a tag 63 whose CRC matches everything before it. */
 function checkCrc(payload) {
-  const m = /^([\s\S]*6304)([0-9A-F]{4})$/.exec(String(payload));
-  return !!m && crc16(m[1]).toString(16).toUpperCase().padStart(4, '0') === m[2];
+  const m = /^([\s\S]*6304)([0-9A-Fa-f]{4})$/.exec(String(payload));
+  return !!m && crc16(m[1]).toString(16).toUpperCase().padStart(4, '0') === m[2].toUpperCase();
 }
 /** A payload as { tag: value }, with the two account templates (26-51) opened one level. Throws if the CRC is wrong. */
 function parseEmv(payload) {
@@ -392,11 +397,12 @@ FORMATS.vietqr = {
     const bin = String(p.bin || '').trim();
     if (!/^\d{6}$/.test(bin)) fail('bad_bin', 'bin', 'a bank BIN has 6 digits');
     const account = String(p.account || '').replace(/[\s-]/g, '');
-    if (!/^\d{1,19}$/.test(account)) fail('bad_account', 'account', 'an account number is 1 to 19 digits');
-    const ascii = asciiName(name);
+    // virtual accounts, which shops get from their bank, have letters too; letters alone are a name in the wrong field
+    if (!/^(?=.*\d)[A-Za-z0-9]{1,19}$/.test(account)) fail('bad_account', 'account', 'an account number is 1 to 19 digits, or letters and digits');
+    const plain = asciiName(name), ascii = plain.slice(0, 25).trim(); // field 59 holds 25 characters
     if (!ascii) fail('bad_name', 'name');
-    if (ascii.length > 25) fail('too_long', 'name', 'the name in the code is at most 25 characters');
-    if (ascii !== name) w.push('name_ascii');
+    if (plain !== name) w.push('name_ascii');
+    if (ascii !== plain) w.push('name_cut');
     const minor = parseAmount(p.amount, 'VND', w);
     const amount = minor ? emvAmount(minor, 'VND') : null;
     const fields = [tlv('00', '01'), tlv('01', amount ? '12' : '11'),

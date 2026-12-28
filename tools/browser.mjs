@@ -914,6 +914,18 @@ try {
     check('focus: visible in the forced colours of the system too', gone.length === 0, gone.join());
     await ctx.close();
   }
+  // ---- names on a split bill: hidden and right-to-left characters go, as in the receiver's name ----
+  {
+    const { ctx, page } = await open({ width: 1100, path: '/split', member: false });
+    await page.waitForSelector('#newPerson');
+    for (const n of ['\u202EanaA\u202C', '\u200B\u2060', 'Bo']) { await page.fill('#newPerson', n); await page.click('#addPerson'); }
+    await page.fill('#newItem', 'Te\u200Ba'); await page.fill('#newPrice', '4'); await page.click('#addItem');
+    await page.locator('.items .nm input').first().fill('\u2067Tea'); await page.keyboard.press('Tab');
+    const people = (await page.locator('.person').allTextContents()).map((x) => x.replace('×', ''));
+    const item = await page.locator('.items .nm input').first().inputValue();
+    check('split: names have no hidden characters, and a name of nothing else is not added', JSON.stringify(people) === '["anaA","Bo"]' && item === 'Tea', JSON.stringify({ people, item }));
+    await ctx.close();
+  }
   // ---- a removed row takes its button along: the keyboard goes on at the next one, never at the top of the page ----
   {
     const { ctx, page } = await open({ width: 390 });

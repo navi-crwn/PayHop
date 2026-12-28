@@ -133,3 +133,14 @@ test('a bill made while signed in goes at sign-out, with the switch; the bill of
   s.setItem(DRAFT_KEY, '{broken');
   assert.doesNotThrow(() => forgetAccountDraft(s));
 });
+
+test('names from a kept bill come back without hidden characters', () => {
+  const s = mem(), b = bill();
+  setKeep(s, true);
+  b.people[0].name = '\u202Eana\u200B';
+  b.items[0].name = 'Te\u2066a';
+  saveDraft(s, b);
+  const d = loadDraft(s, OPTS);
+  assert.equal(d.people[0].name, 'ana');
+  assert.equal(d.items[0].name, 'Te a');
+});

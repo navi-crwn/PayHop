@@ -421,3 +421,27 @@ test('audit: PayPal.me refuses a currency PayPal does not list; IBAN of Andorra 
   assert.equal(H.ibanValid('AD1200012030200359100100'), true);
   assert.equal(H.ibanValid('GI75NWBK000000007099453'), true);
 });
+
+test('a name may be pasted as the link of its page', () => {
+  const user = (f, v, k = 'user') => H.build(f, { [k]: v, currency: 'USD' }).display.receiverId;
+  for (const v of ['jdoe', '@jdoe', 'paypal.me/jdoe', 'https://paypal.me/jdoe/', 'https://www.paypal.me/jdoe?locale.x=en_US', 'https://www.paypal.com/paypalme/jdoe']) assert.equal(user('paypal', v), 'paypal.me/jdoe', v);
+  for (const v of ['jane-doe', '@jane-doe', 'venmo.com/jane-doe', 'https://venmo.com/u/jane-doe', 'https://account.venmo.com/u/jane-doe/', 'https://venmo.com/jane-doe?txn=pay']) assert.equal(user('venmo', v), '@jane-doe', v);
+  for (const v of ['$jdoe', 'https://cash.app/$jdoe', 'https://cash.app/$jdoe/']) assert.equal(user('cashapp', v, 'cashtag'), '$jdoe', v);
+  throwsCode(() => H.build('paypal', { user: 'paypal.me/jdoe/25EUR', currency: 'EUR' }), 'bad_handle'); // an amount in the link is not dropped silently
+  throwsCode(() => H.build('venmo', { user: 'https://venmo.com/code?user_id=123456' }), 'bad_handle'); // no name in it
+});
+
+test('UPI IDs: digits in the bank part and the long account form pass, an e-mail address does not', () => {
+  const upi = (vpa) => H.build('upi', { vpa, name: 'A' }).payload;
+  for (const v of ['asha@okbank', '9876543210@bank2', 'a.b-c@y1', '001234567890@HDFC0000001.ifsc.npci', '123456789012@aadhaar.npci']) assert.ok(upi(v).startsWith('upi://pay?pa=' + v + '&'), v);
+  for (const v of ['asha@example.com', 'asha@mail.example.org', 'asha@1bank', 'asha@', 'asha@b', '@bank', 'a b@bank', 'asha@npci.example']) throwsCode(() => upi(v), 'bad_handle');
+});
+
+test('Solana: no more than the chain can count', () => {
+  const sol = (amount, splToken) => H.build('solana', { recipient: '11111111111111111111111111111111', amount, splToken }).display.amount;
+  assert.equal(sol('18446744073.709551615'), '18446744073.709551615');
+  for (const v of ['18446744073.709551616', '18446744074', '12345678901234567890']) throwsCode(() => sol(v), 'amount_too_large');
+  const mint = 'So11111111111111111111111111111111111111112'; // a token may have no decimals
+  assert.equal(sol('18446744073709551615', mint), '18446744073709551615');
+  throwsCode(() => sol('18446744073709551616', mint), 'amount_too_large');
+});

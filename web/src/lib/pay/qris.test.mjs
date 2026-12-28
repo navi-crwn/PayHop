@@ -110,3 +110,10 @@ test('QRIS is in the format list, takes IDR only, and is the start format for In
   assert.equal(defaultFormat('en'), 'paypal');
   assert.equal(defaultCurrency('de'), 'USD');
 });
+
+test('a checksum in small letters is the same checksum', () => {
+  const small = SAMPLE_QRIS.slice(0, -4) + SAMPLE_QRIS.slice(-4).toLowerCase();
+  assert.notEqual(small, SAMPLE_QRIS);
+  assert.equal(H.build('qris', { qris: small, amount: '25000' }).payload, q({ amount: '25000' }).payload);
+  assert.equal(H.build('qris', { qris: small }).payload, SAMPLE_QRIS);
+});

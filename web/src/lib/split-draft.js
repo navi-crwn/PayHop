@@ -2,7 +2,7 @@
    Everything lives in this browser's localStorage and is never sent anywhere. The payment details
    (account numbers, wallet ids) are left out on purpose: a shared or borrowed device should not keep them.
    Plain functions over a `store` (localStorage or a stand-in); tested in tools/split-draft.test.mjs. */
-
+import { cleanText } from './pay/index.js';
 export const KEEP_KEY = 'payhop-split-keep';
 export const DRAFT_KEY = 'payhop-split-draft';
 // Only against a broken or foreign entry. A bill the page can hold must come back whole: a person left out changes what
@@ -35,6 +35,7 @@ export function setKeep(store, on) {
 }
 
 const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
+const name = (v) => cleanText(str(v, 40), 'name', []);
 const id = (v) => (typeof v === 'string' && /^[pi]\d{1,9}$/.test(v) ? v : '');
 
 /** Was the kept bill made by somebody who was signed in? Then it goes when they sign out (forgetAccountDraft). */
@@ -84,11 +85,11 @@ export function loadDraft(store, { currencies, methods }) {
     return null;
   }
   if (!d || typeof d !== 'object' || d.v !== 1 || !Array.isArray(d.people) || !Array.isArray(d.items)) return null;
-  const people = d.people.slice(0, MAX_PEOPLE).map((p) => ({ id: id(p?.id), name: str(p?.name, 40).trim() })).filter((p) => p.id && p.name);
+  const people = d.people.slice(0, MAX_PEOPLE).map((p) => ({ id: id(p?.id), name: name(p?.name) })).filter((p) => p.id && p.name);
   const known = new Set(people.map((p) => p.id));
   const items = d.items.slice(0, MAX_ITEMS).map((i) => {
     const shares = Array.isArray(i?.shares) ? i.shares.filter((x) => known.has(x)) : [];
-    return { id: id(i?.id), name: str(i?.name, 40).trim(), price: str(i?.price, 24), shares, ...(i?.orphan === true && !shares.length ? { orphan: true } : {}) };
+    return { id: id(i?.id), name: name(i?.name), price: str(i?.price, 24), shares, ...(i?.orphan === true && !shares.length ? { orphan: true } : {}) };
   }).filter((i) => i.id && (i.name || i.price.trim())); // an item without a name still costs something
   if (!people.length && !items.length) return null;
   return {

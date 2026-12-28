@@ -2,7 +2,7 @@
   import { onMount, tick, untrack } from 'svelte';
   import { i18n } from '../i18n/index.svelte';
   import en from '../i18n/en.json';
-  import { build, splitBill, parseAmount, formatMinor, exponent, formats, HopPayError } from '../pay';
+  import { build, splitBill, parseAmount, formatMinor, exponent, formats, cleanText, HopPayError } from '../pay';
   import { FORMAT_BY_ID, emptyValues, defaultCurrency, warnText } from '../formats';
   import { typed } from '../typed';
   import { fileSlug } from '../text.js';
@@ -248,7 +248,7 @@
   const calc = $derived(work.calc);
 
   function addPerson() {
-    const name = newPerson.trim();
+    const name = cleanText(newPerson, 'name', []);
     if (!name) return;
     const id = uid('p');
     people.push({ id, name });
@@ -277,7 +277,7 @@
     items = items.filter((x) => x.id !== it.id);
   }
   function addItem() {
-    const name = newItem.trim();
+    const name = cleanText(newItem, 'name', []);
     if (!name) return;
     const r = parseItem(newPrice);
     if (r.err) {
@@ -434,7 +434,7 @@
             <tbody>
               {#each items as it, idx (it.id)}
                 <tr>
-                  <td class="nm"><input class="input input--cell" aria-label={t('split.item')} bind:value={it.name} maxlength="40"></td>
+                  <td class="nm"><input class="input input--cell" aria-label={t('split.item')} bind:value={it.name} onchange={() => (it.name = cleanText(it.name, 'name', []))} maxlength="40"></td>
                   <td class="p"><input class="input input--cell num" aria-label={t('split.price')} bind:value={it.price} inputmode="decimal" aria-invalid={parsed[idx]?.err ? 'true' : undefined}></td>
                   <td class="by">
                     <div class="who-t" role="group" aria-label={t('split.shared_by')}>

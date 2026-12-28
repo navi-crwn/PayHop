@@ -24,7 +24,7 @@
 </p>
 
 > [!IMPORTANT]
-> PayHop does not process money. It writes a QR code from what you type, shows who that code pays, and prints it on the PNG. Every format is still marked **not tested in a wallet yet** (see [docs/WALLET-MATRIX.md](docs/WALLET-MATRIX.md)): scan with a small amount first.
+> PayHop does not process money. It writes a QR code from what you type, shows who that code pays, and prints it on the PNG. **No format has been tested in a wallet yet** (see [docs/WALLET-MATRIX.md](docs/WALLET-MATRIX.md)): scan with a small amount first.
 
 ## What it does
 
