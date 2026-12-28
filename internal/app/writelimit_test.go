@@ -101,7 +101,7 @@ func TestTotalsCountUnreadableRows(t *testing.T) {
 	signIn(t, c, srv.URL, "1", "Ana", "wl-4", "")
 	call(t, c, "POST", srv.URL+"/api/v1/methods", epcMethod(true))
 	u, _ := a.db.UserBySub("1")
-	if _, err := a.db.AddMethod(u.ID, "epc", []byte("not ours"), MaxMethods); err != nil {
+	if _, err := a.db.AddMethod(u.ID, "epc", []byte("not ours"), "", MaxMethods); err != nil {
 		t.Fatal(err)
 	}
 	got := list(t, c, srv.URL)

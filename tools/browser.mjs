@@ -487,6 +487,26 @@ try {
     check(`methods ${width}: a full list says so`, (await page.textContent('#methodsFull')).includes('20'));
     await ctx.close();
   }
+  // ---- a save whose answer got lost: pressing Save again sends the same key, a later save a new one ----
+  {
+    const { ctx, page } = await open({ width: 1440, path: '/generate' });
+    const keys = [];
+    await page.route('**/api/v1/bills', (r) => {
+      keys.push(r.request().headers()['idempotency-key']);
+      if (keys.length === 1) return r.abort('timedout');
+      if (keys.length === 2) return r.fulfill({ status: 504, body: 'gateway timeout' });
+      return r.fulfill({ status: 201, json: { id: 1 } });
+    });
+    await page.locator('button', { hasText: 'EU bank transfer' }).first().click();
+    await page.fill('#f_name', 'Ana'); await page.fill('#f_iban', 'DE89370400440532013000');
+    for (let i = 0; i < 4; i++) {
+      await page.check('#consentBill');
+      await page.click('#saveBill');
+      await page.waitForTimeout(200);
+    }
+    check('save: the same key until there is an answer, then a new one', keys.length === 4 && /^[0-9a-f]{32}$/.test(keys[0]) && keys[0] === keys[1] && keys[1] === keys[2] && keys[3] !== keys[0], JSON.stringify(keys));
+    await ctx.close();
+  }
 } catch (e) {
   results.push(false);
   console.error('browser: ' + (e?.stack ?? e));

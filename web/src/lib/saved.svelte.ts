@@ -39,10 +39,11 @@ export const saved = $state({
 /** `wait`: how many seconds to wait, when the code is rate_limited. */
 export type Result = { ok: true } | { ok: false; code: string; wait?: number };
 
-async function call(method: string, path: string, body?: unknown): Promise<{ status: number; data: any }> {
+async function call(method: string, path: string, body?: unknown, key?: string): Promise<{ status: number; data: any }> {
   const init: RequestInit = { method, credentials: 'same-origin', headers: { accept: 'application/json' } };
   if (method !== 'GET') {
     (init.headers as Record<string, string>)['X-Requested-With'] = 'payhop';
+    if (key) (init.headers as Record<string, string>)['Idempotency-Key'] = key;
     if (body !== undefined) {
       (init.headers as Record<string, string>)['content-type'] = 'application/json';
       init.body = JSON.stringify(body);
@@ -77,9 +78,19 @@ export async function loadSaved(): Promise<Result> {
   }
 }
 
+/* A save whose answer never came (a timeout, a dropped connection) may have been stored all the same. Every save
+   carries a random key, and pressing Save again for the same thing sends the same key, so the server stores it once.
+   Any clear answer ends that: saving the same thing once more is then a new save. */
+const unanswered = new Map<string, string>();
+// not crypto.randomUUID: that one is missing on plain http, as on a home network
+const newKey = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+
 async function change(method: string, path: string, body?: unknown): Promise<Result> {
   try {
-    const r = await call(method, path, body);
+    const what = method === 'POST' ? path + '\n' + JSON.stringify(body) : '';
+    if (what && !unanswered.has(what)) unanswered.set(what, newKey());
+    const r = await call(method, path, body, unanswered.get(what));
+    if (r.status < 500) unanswered.delete(what);
     // deleting something another tab or device already deleted: it is gone, which is what was asked
     if ((r.status >= 200 && r.status < 300) || (method === 'DELETE' && r.status === 404)) {
       await loadSaved();

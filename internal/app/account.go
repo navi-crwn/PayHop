@@ -119,6 +119,22 @@ func readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
 	return true
 }
 
+// requestName names one save, so that sending it again after a lost answer (a timeout, a dropped connection) does not
+// store it twice. The browser gives every save a random Idempotency-Key and keeps it until it has an answer. What is
+// stored is a hash of that key together with the content: other content under the same key is another save, and the
+// hash says nothing about the content, because the key itself is not kept. No key: "", every request is its own.
+func requestName(w http.ResponseWriter, r *http.Request, format string, plain []byte) (string, bool) {
+	key := r.Header.Get("Idempotency-Key")
+	if key == "" {
+		return "", true
+	}
+	if len(key) > 200 {
+		apiErr(w, http.StatusBadRequest, "bad_request")
+		return "", false
+	}
+	return hashHex(key + "\n" + format + "\n" + string(plain)), true
+}
+
 func tooLong(s string, n int) bool { return len(s) > n || !utf8.ValidString(s) }
 
 // savedList is everything the account keeps, decrypted for its owner. With no key the
@@ -196,12 +212,16 @@ func (a *App) methodAdd(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	plain, _ := json.Marshal(methodPlain{Label: in.Label, Values: in.Values})
+	request, ok := requestName(w, r, in.Format, plain)
+	if !ok {
+		return
+	}
 	sealed, err := a.cfg.Vault.Seal(plain, vault.AAD("method", u.ID))
 	if err != nil {
 		serverErr(w, "seal method", err)
 		return
 	}
-	id, err := a.db.AddMethod(u.ID, in.Format, sealed, MaxMethods)
+	id, err := a.db.AddMethod(u.ID, in.Format, sealed, request, MaxMethods)
 	if errors.Is(err, db.ErrLimit) {
 		apiErr(w, http.StatusConflict, "limit_methods")
 		return
@@ -267,12 +287,16 @@ func (a *App) billAdd(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	plain, _ := json.Marshal(p)
+	request, ok := requestName(w, r, p.Format, plain)
+	if !ok {
+		return
+	}
 	sealed, err := a.cfg.Vault.Seal(plain, vault.AAD("bill", u.ID))
 	if err != nil {
 		serverErr(w, "seal bill", err)
 		return
 	}
-	id, err := a.db.AddBill(u.ID, sealed, KeepBills)
+	id, err := a.db.AddBill(u.ID, sealed, request, KeepBills)
 	if err != nil {
 		serverErr(w, "add bill", err)
 		return

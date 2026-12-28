@@ -1,6 +1,7 @@
 package db
 
 import (
+	"database/sql"
 	"errors"
 	"time"
 )
@@ -31,19 +32,29 @@ type Row struct {
 }
 
 // AddMethod stores a sealed method unless the account already has max of them. One statement, so two
-// requests at the same moment cannot both take the last place.
-func (d *DB) AddMethod(userID int64, format string, data []byte, max int) (int64, error) {
+// requests at the same moment cannot both take the last place. request names the save ("" when the browser
+// gave it no name): the same one again stores nothing and returns the id of the row that is there.
+func (d *DB) AddMethod(userID int64, format string, data []byte, request string, max int) (int64, error) {
 	now := time.Now().Unix()
-	res, err := d.sql.Exec(`INSERT INTO methods (user_id, format, data, consent_at, created_at)
-		SELECT ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM methods WHERE user_id = ?) < ?`,
-		userID, format, data, now, now, userID, max)
+	res, err := d.sql.Exec(`INSERT INTO methods (user_id, format, data, consent_at, created_at, request)
+		SELECT ?, ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM methods WHERE user_id = ?) < ?
+		ON CONFLICT (user_id, request) WHERE request <> '' DO NOTHING`,
+		userID, format, data, now, now, request, userID, max)
 	if err != nil {
 		return 0, err
 	}
-	if n, _ := res.RowsAffected(); n == 0 {
+	if n, _ := res.RowsAffected(); n > 0 {
+		return res.LastInsertId()
+	}
+	if request == "" {
 		return 0, ErrLimit
 	}
-	return res.LastInsertId()
+	var id int64
+	err = d.sql.QueryRow(`SELECT id FROM methods WHERE user_id = ? AND request = ?`, userID, request).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, ErrLimit
+	}
+	return id, err
 }
 
 func (d *DB) ListMethods(userID int64) ([]Row, error) {
@@ -76,18 +87,23 @@ func (d *DB) DeleteMethods(userID int64) (int64, error) {
 	return res.RowsAffected()
 }
 
-// AddBill stores a sealed bill and drops the account's oldest ones beyond keep.
-func (d *DB) AddBill(userID int64, data []byte, keep int) (int64, error) {
+// AddBill stores a sealed bill and drops the account's oldest ones beyond keep. request is as in AddMethod.
+func (d *DB) AddBill(userID int64, data []byte, request string, keep int) (int64, error) {
 	tx, err := d.sql.Begin()
 	if err != nil {
 		return 0, err
 	}
 	defer tx.Rollback()
-	res, err := tx.Exec(`INSERT INTO bills (user_id, data, created_at) VALUES (?, ?, ?)`, userID, data, time.Now().Unix())
+	res, err := tx.Exec(`INSERT INTO bills (user_id, data, created_at, request) VALUES (?, ?, ?, ?)
+		ON CONFLICT (user_id, request) WHERE request <> '' DO NOTHING`, userID, data, time.Now().Unix(), request)
 	if err != nil {
 		return 0, err
 	}
 	id, _ := res.LastInsertId()
+	if n, _ := res.RowsAffected(); n == 0 {
+		err := tx.QueryRow(`SELECT id FROM bills WHERE user_id = ? AND request = ?`, userID, request).Scan(&id)
+		return id, err
+	}
 	if _, err := tx.Exec(`DELETE FROM bills WHERE user_id = ? AND id NOT IN
 		(SELECT id FROM bills WHERE user_id = ? ORDER BY id DESC LIMIT ?)`, userID, userID, keep); err != nil {
 		return 0, err

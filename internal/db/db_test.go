@@ -75,10 +75,10 @@ func TestOpenAddsSavedTablesOnceAndKeepsRows(t *testing.T) {
 			t.Fatalf("open #%d: %v", i, err)
 		}
 		if i == 0 {
-			if _, err := d.AddMethod(1, "epc", []byte("sealed"), 20); err != nil {
+			if _, err := d.AddMethod(1, "epc", []byte("sealed"), "", 20); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := d.AddBill(1, []byte("sealed"), 200); err != nil {
+			if _, err := d.AddBill(1, []byte("sealed"), "", 200); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -98,15 +98,15 @@ func TestSavedRowsGoWithTheAccountAndHonourLimits(t *testing.T) {
 	defer d.Close()
 	u, _ := d.UpsertUser("s", "a@example.org", "A", StatusActive, 1)
 	for i := 0; i < 3; i++ {
-		if _, err := d.AddMethod(u.ID, "epc", []byte{byte(i)}, 3); err != nil {
+		if _, err := d.AddMethod(u.ID, "epc", []byte{byte(i)}, "", 3); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, err := d.AddMethod(u.ID, "epc", []byte{9}, 3); err != ErrLimit {
+	if _, err := d.AddMethod(u.ID, "epc", []byte{9}, "", 3); err != ErrLimit {
 		t.Fatalf("4th with max 3: %v", err)
 	}
 	for i := 0; i < 7; i++ {
-		if _, err := d.AddBill(u.ID, []byte{byte(i)}, 5); err != nil {
+		if _, err := d.AddBill(u.ID, []byte{byte(i)}, "", 5); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -141,6 +141,14 @@ func TestAnEarlierVersionCanStillWriteTheDatabase(t *testing.T) {
 	for _, sub := range []string{"1", "2"} { // the sign-in of 0.0.8: a known account and a new one
 		if _, err := old.Exec(`INSERT INTO users (sub, email, name, created_at, seen_at) VALUES (?, ?, ?, ?, ?)
 			ON CONFLICT(sub) DO UPDATE SET email = excluded.email, name = excluded.name, seen_at = excluded.seen_at`, sub, "b@example.org", "B", 5, 5); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := 0; i < 2; i++ { // and its two saves, which know nothing of named requests
+		if _, err := old.Exec(`INSERT INTO methods (user_id, format, data, consent_at, created_at) VALUES (1, 'epc', 'x', 1, 1)`); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := old.Exec(`INSERT INTO bills (user_id, data, created_at) VALUES (1, 'x', 1)`); err != nil {
 			t.Fatal(err)
 		}
 	}

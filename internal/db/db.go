@@ -56,14 +56,16 @@ CREATE TABLE IF NOT EXISTS methods (
   format     TEXT NOT NULL,
   data       BLOB NOT NULL,
   consent_at INTEGER NOT NULL,
-  created_at INTEGER NOT NULL
+  created_at INTEGER NOT NULL,
+  request    TEXT NOT NULL DEFAULT '' -- which save made this row (see AddMethod)
 );
 CREATE INDEX IF NOT EXISTS methods_user ON methods(user_id);
 CREATE TABLE IF NOT EXISTS bills (
   id         INTEGER PRIMARY KEY,
   user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   data       BLOB NOT NULL,
-  created_at INTEGER NOT NULL
+  created_at INTEGER NOT NULL,
+  request    TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS bills_user ON bills(user_id, id);
 CREATE TABLE IF NOT EXISTS events (
@@ -90,17 +92,26 @@ func Open(path string) (*DB, error) {
 	// can still open and write this database after a rollback.
 	//   verified_at            0: never verified, so the first visit re-checks the session
 	//   status_at, profile_at  0: the time is not known, so the next event or ticket counts as newer
-	for _, c := range [][2]string{{"sessions", "verified_at"}, {"users", "status_at"}, {"users", "profile_at"}} {
+	//   request                '': a save without a name, never the same as another one
+	const integer, text = "INTEGER NOT NULL DEFAULT 0", "TEXT NOT NULL DEFAULT ''"
+	for _, c := range [][3]string{{"sessions", "verified_at", integer}, {"users", "status_at", integer}, {"users", "profile_at", integer},
+		{"methods", "request", text}, {"bills", "request", text}} {
 		var has int
 		if err := s.QueryRow(`SELECT COUNT(*) FROM pragma_table_info(?) WHERE name = ?`, c[0], c[1]).Scan(&has); err != nil {
 			s.Close()
 			return nil, fmt.Errorf("migrate: %w", err)
 		}
 		if has == 0 {
-			if _, err := s.Exec(`ALTER TABLE ` + c[0] + ` ADD COLUMN ` + c[1] + ` INTEGER NOT NULL DEFAULT 0`); err != nil {
+			if _, err := s.Exec(`ALTER TABLE ` + c[0] + ` ADD COLUMN ` + c[1] + ` ` + c[2]); err != nil {
 				s.Close()
 				return nil, fmt.Errorf("migrate: %w", err)
 			}
+		}
+	}
+	for _, t := range []string{"methods", "bills"} { // after the columns: an older database gets them just above
+		if _, err := s.Exec(`CREATE UNIQUE INDEX IF NOT EXISTS ` + t + `_request ON ` + t + `(user_id, request) WHERE request <> ''`); err != nil {
+			s.Close()
+			return nil, fmt.Errorf("migrate: %w", err)
 		}
 	}
 	return &DB{sql: s}, nil
