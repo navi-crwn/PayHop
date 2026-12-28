@@ -777,7 +777,7 @@ try {
   }
   for (const lang of LANGS) { // both tabs of the dashboard can be read on a small phone
     const { ctx, page } = await open({ width: 360, lang });
-    const w = await page.evaluate(() => { const t = document.querySelector('.dash-tabs'); return t.scrollWidth - t.clientWidth; });
+    const w = await page.evaluate(() => { const t = document.querySelector('.dash-tabs'); return Math.max(t.scrollWidth - t.clientWidth, ...[...t.children].map((b) => b.scrollWidth - b.clientWidth)); });
     check(`dashboard tabs 360 ${lang}: both are on the screen`, w <= 0, String(w));
     await ctx.close();
   }

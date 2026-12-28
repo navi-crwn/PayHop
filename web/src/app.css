@@ -388,7 +388,7 @@ section.blk { padding: 56px 0; }
 .cards .card + .card { margin-top: 0; }
 .dash-tabs { display: flex; gap: 4px; margin-top: 20px; border-bottom: 1px solid var(--line); overflow-x: auto; }
 .dash-tabs [role="tab"] { display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; background: none; color: var(--muted); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
-@media (max-width: 480px) { .dash-tabs [role="tab"] { flex: 0 1 auto; min-width: 0; padding: 10px 8px; gap: 6px; font-size: 13.5px; line-height: 1.3; text-align: start; white-space: normal; } .dash-tabs .chip { display: none; /* the count is in the card below too */ } }
+@media (max-width: 480px) { .dash-tabs [role="tab"] { flex: 0 1 auto; min-width: min-content; padding: 10px 8px; gap: 6px; font-size: 13.5px; line-height: 1.3; text-align: start; white-space: normal; } .dash-tabs .chip { display: none; /* the count is in the card below too */ } }
 .dash-tabs [role="tab"][aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
 .dash-tabs [role="tab"]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .dash-panels { grid-template-columns: minmax(0, 1fr); margin-top: 16px; max-width: 52rem; }
